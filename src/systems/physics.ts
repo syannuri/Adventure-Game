@@ -29,6 +29,8 @@ export interface WorldPhysics {
   colliders: CircleCollider[];
   platforms: Platform[];
   boundaryRadius: number;
+  /** optional non-circular play area: pull a point back inside it (replaces boundaryRadius) */
+  clampBounds?: (pos: { x: number; z: number }) => void;
   /** what the ground is made of (for footstep sounds) */
   surfaceAt?: (x: number, z: number) => Surface;
 }
@@ -89,6 +91,10 @@ export function resolveCollisions(pos: { x: number; y: number; z: number }, radi
   }
   for (const p of world.platforms) {
     if (pos.y < p.top - STEP) pushOut(pos, p.x, p.z, p.r + radius * 0.6);
+  }
+  if (world.clampBounds) {
+    world.clampBounds(pos);
+    return;
   }
   const r = Math.hypot(pos.x, pos.z);
   if (r > world.boundaryRadius) {

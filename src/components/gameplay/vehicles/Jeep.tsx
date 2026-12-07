@@ -1,0 +1,600 @@
+/**
+ * Anet's little magic jeep (World 1).
+ *
+ * It waits at the start of the dirt road beside the spawn point. Get in, push the joystick (or WASD)
+ * where you want to go (camera-relative, like walking), and the jeep steers there; pull back to
+ * reverse. The jump button honks the horn ("tin tin!"), which makes the forest friends cheer.
+ * The road runs east through the hills to Happy Valley, where the festival is. Balloons float over
+ * the road: drive through them to pop them (a little rally, never a failure).
+ */
+import { useEffect, useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
+import * as THREE from 'three';
+import { useGame, type DialogueLine } from '../../../systems/store';
+import { cameraState, player } from '../../../systems/playerState';
+import { input } from '../../../systems/input';
+import { getWorldPhysics, resolveCollisions } from '../../../systems/physics';
+import { registerInteractable, rideAction } from '../interaction/interactions';
+import { ROAD, JEEP_HOME, VALLEY, streamQuery, STREAM_HALF } from '../../worlds/EnchantedForest/layout';
+import { angleDelta, clamp, damp } from '../../../utils/math';
+import { audio } from '../../audio/audioEngine';
+import { spawnBurst, spawnDust } from '../../effects/Bursts';
+import { tr } from '../../../i18n';
+import { writeSave } from '../../../systems/save';
+import { rewardAcorns } from '../shop/KikiShopQuest';
+
+/** shared with the crowd: when the horn was last honked / when the festival cheered (performance.now ms) */
+export const jeepEvents = { honk: -1e9, cheer: -1e9 };
+/** the jeep's live position (the crowd turns to look at it) */
+export const jeepState = { x: JEEP_HOME.x, z: JEEP_HOME.z, heading: JEEP_HOME.facing, speed: 0 };
+
+const HALF_BASE = 1.0; // front / rear axle from the centre
+const HALF_TRACK = 0.78;
+const WHEEL_R = 0.38;
+/** driver's seat (right-hand drive, like in Indonesia), local to the jeep */
+const SEAT = new THREE.Vector3(-0.36, 0.78, -0.12);
+/** Anet's hips sit this high above her feet */
+const HIP = 0.5;
+const MAX_FWD = 8.5;
+const MAX_TURBO = 11.5;
+const MAX_REV = 3.2;
+
+// ------------------------------------------------------------------ balloon rally
+
+function roadPoint(f: number) {
+  const seg: number[] = [];
+  let total = 0;
+  for (let i = 0; i < ROAD.length - 1; i++) {
+    const l = Math.hypot(ROAD[i + 1][0] - ROAD[i][0], ROAD[i + 1][1] - ROAD[i][1]);
+    seg.push(l);
+    total += l;
+  }
+  let d = f * total;
+  let i = 0;
+  while (i < seg.length - 1 && d > seg[i]) d -= seg[i++];
+  const t = d / seg[i];
+  const [ax, az] = ROAD[i];
+  const [bx, bz] = ROAD[i + 1];
+  const l = seg[i];
+  return { x: ax + (bx - ax) * t, z: az + (bz - az) * t, nx: -(bz - az) / l, nz: (bx - ax) / l };
+}
+const BALLOON_COLORS = ['#ff5a6e', '#ffd23f', '#4aa8ff', '#7be07a', '#c58bff', '#ff9f43'];
+export const BALLOONS = Array.from({ length: 12 }, (_, i) => {
+  const p = roadPoint(0.12 + (i / 11) * 0.84);
+  const side = [0, 0.9, -0.9, 0.5, -0.5, 0][i % 6];
+  return { id: `balloon-${i}`, x: p.x + p.nx * side, z: p.z + p.nz * side, color: BALLOON_COLORS[i % BALLOON_COLORS.length] };
+});
+
+const jeepLevel = () => useGame.getState().level.jeep;
+const setJeep = (p: Partial<ReturnType<typeof jeepLevel>>) => useGame.setState((s) => ({ level: { ...s.level, jeep: { ...s.level.jeep, ...p }, lastProgressAt: performance.now() } }));
+
+function toast(title: string, text: string, icon: string) {
+  useGame.setState((s) => ({ toasts: [...s.toasts, { id: Date.now() + Math.random(), title, text, icon }] }));
+  const id = useGame.getState().toasts.at(-1)!.id;
+  window.setTimeout(() => useGame.getState().dismissToast(id), 2400);
+}
+
+/** HUD chip while the rally is going */
+export function jeepStatus() {
+  const j = jeepLevel();
+  if (j.arrived || (!j.driving && j.balloons.length === 0)) return null;
+  return '🎈 ' + tr().jeep.balloonCount(j.balloons.length, BALLOONS.length);
+}
+
+/** Reaching Happy Valley: the crowd cheers, Pip and Kiki say hello (the first time gives acorns). */
+function arrive() {
+  const g = useGame.getState();
+  const j = jeepLevel();
+  setJeep({ arrived: true });
+  jeepEvents.cheer = performance.now();
+  audio.sfx('cheer');
+  audio.sfx('achievement');
+  toast(tr().jeep.welcomeTitle, tr().jeep.welcomeText, '🎪');
+  const colors = ['#ff8fb3', '#ffd23f', '#9df07a', '#7fd6ff', '#c9a7ff'];
+  let n = 0;
+  const iv = window.setInterval(() => {
+    const a = Math.random() * Math.PI * 2;
+    spawnBurst(VALLEY.x + Math.cos(a) * 6, 3 + Math.random() * 3, VALLEY.z + Math.sin(a) * 6, colors[n % colors.length], 30, { speed: 3 });
+    if (++n > 16) window.clearInterval(iv);
+  }, 200);
+  const save = g.save;
+  const best = Math.max(save.balloonBest ?? 0, j.balloons.length);
+  if (!save.festivalDone || best !== save.balloonBest) {
+    const next = { ...useGame.getState().save, festivalDone: true, balloonBest: best };
+    writeSave(next);
+    useGame.setState({ save: next });
+    if (!save.festivalDone) rewardAcorns(5);
+  }
+  const lines = [...(tr().jeep.arrive as DialogueLine[])];
+  if (j.balloons.length > 0) lines.push({ speaker: 'anett', text: tr().jeep.rallyDone(j.balloons.length) });
+  g.openDialogue(lines);
+}
+
+// ------------------------------------------------------------------ the jeep model
+
+function useJeepMaterials() {
+  return useMemo(
+    () => ({
+      body: new THREE.MeshStandardMaterial({ color: '#ffc23d', roughness: 0.45, metalness: 0.05 }),
+      trim: new THREE.MeshStandardMaterial({ color: '#2f8f5b', roughness: 0.6 }),
+      dark: new THREE.MeshStandardMaterial({ color: '#2b2b33', roughness: 0.85 }),
+      tyre: new THREE.MeshStandardMaterial({ color: '#26262c', roughness: 0.95 }),
+      hub: new THREE.MeshStandardMaterial({ color: '#f4f4f6', roughness: 0.35, metalness: 0.3 }),
+      seat: new THREE.MeshStandardMaterial({ color: '#a8582f', roughness: 0.8 }),
+      bar: new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.35, metalness: 0.2 }),
+      glass: new THREE.MeshStandardMaterial({ color: '#bfe8ff', roughness: 0.05, transparent: true, opacity: 0.35 }),
+      light: new THREE.MeshStandardMaterial({ color: '#fff6c8', emissive: '#fff1a0', emissiveIntensity: 1.2 }),
+      tail: new THREE.MeshStandardMaterial({ color: '#ff5a5a', emissive: '#ff3030', emissiveIntensity: 0.6 }),
+      pink: new THREE.MeshStandardMaterial({ color: '#ff7fb0', roughness: 0.6 }),
+      white: new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.6 }),
+    }),
+    [],
+  );
+}
+
+function Wheel({ m, spinRef }: { m: ReturnType<typeof useJeepMaterials>; spinRef: (g: THREE.Group | null) => void }) {
+  return (
+    <group ref={spinRef}>
+      <mesh material={m.tyre} rotation-z={Math.PI / 2} castShadow>
+        <cylinderGeometry args={[WHEEL_R, WHEEL_R, 0.3, 18]} />
+      </mesh>
+      <mesh material={m.hub} rotation-z={Math.PI / 2}>
+        <cylinderGeometry args={[0.2, 0.2, 0.32, 12]} />
+      </mesh>
+      {/* chunky tread blocks so the spin shows */}
+      {[0, 1, 2, 3, 4, 5].map((k) => (
+        <mesh key={k} material={m.dark} position={[0, Math.cos((k / 6) * Math.PI * 2) * WHEEL_R, Math.sin((k / 6) * Math.PI * 2) * WHEEL_R]} rotation-x={(k / 6) * Math.PI * 2}>
+          <boxGeometry args={[0.31, 0.05, 0.12]} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+function Balloon({ id, x, z, color }: { id: string; x: number; z: number; color: string }) {
+  const ref = useRef<THREE.Group>(null!);
+  const popped = useGame((s) => s.level.jeep.balloons.includes(id));
+  const y = useMemo(() => getWorldPhysics().height(x, z), [x, z]);
+  const phase = useMemo(() => Math.random() * 6, []);
+  useFrame(({ clock }) => {
+    if (!ref.current) return;
+    const t = clock.elapsedTime + phase;
+    ref.current.position.set(x, y + 1.6 + Math.sin(t * 1.6) * 0.12, z);
+    ref.current.rotation.z = Math.sin(t * 1.1) * 0.08;
+  });
+  if (popped) return null;
+  return (
+    <group ref={ref} position={[x, y + 1.6, z]}>
+      <mesh scale={[0.42, 0.52, 0.42]} castShadow>
+        <sphereGeometry args={[1, 16, 12]} />
+        <meshStandardMaterial color={color} roughness={0.25} metalness={0.05} emissive={color} emissiveIntensity={0.12} />
+      </mesh>
+      <mesh position={[0, -0.55, 0]}>
+        <coneGeometry args={[0.07, 0.1, 8]} />
+        <meshStandardMaterial color={color} />
+      </mesh>
+      <mesh position={[0, -1.05, 0]}>
+        <cylinderGeometry args={[0.008, 0.008, 0.95, 4]} />
+        <meshStandardMaterial color="#ffffff" />
+      </mesh>
+      <mesh position={[0.13, 0.2, 0.33]} scale={[0.08, 0.12, 0.05]}>
+        <sphereGeometry args={[1, 8, 6]} />
+        <meshBasicMaterial color="#ffffff" transparent opacity={0.7} />
+      </mesh>
+    </group>
+  );
+}
+
+export function Jeep() {
+  const m = useJeepMaterials();
+  const root = useRef<THREE.Group>(null!);
+  const body = useRef<THREE.Group>(null!);
+  const wheel = useRef<THREE.Group>(null!);
+  const flag = useRef<THREE.Group>(null!);
+  const spins = useRef<(THREE.Group | null)[]>([]);
+  const steerL = useRef<THREE.Group>(null!);
+  const steerR = useRef<THREE.Group>(null!);
+  const st = useRef({ x: JEEP_HOME.x, z: JEEP_HOME.z, y: 0, heading: JEEP_HOME.facing, speed: 0, steer: 0, pitch: 0, roll: 0, spin: 0, bonk: 0, dust: 0, splash: 0, bounce: 0, camDist: 0, introShown: false });
+  const seatW = useMemo(() => new THREE.Vector3(), []);
+
+  const getOut = () => {
+    const s = st.current;
+    setJeep({ driving: false });
+    rideAction.current = null;
+    player.ride = null;
+    audio.setEngine(0);
+    // step out on the driver's side (or the other side if something is in the way)
+    const c = Math.cos(s.heading);
+    const sn = Math.sin(s.heading);
+    for (const side of [-1, 1]) {
+      const p = { x: s.x + c * 1.35 * side, y: 0, z: s.z - sn * 1.35 * side };
+      const before = { ...p };
+      resolveCollisions(p, 0.35);
+      if (side === 1 || Math.hypot(p.x - before.x, p.z - before.z) < 0.05) {
+        player.teleport(p.x, getWorldPhysics().height(p.x, p.z), p.z, s.heading);
+        break;
+      }
+    }
+    if (s.camDist) cameraState.distance = s.camDist;
+  };
+
+  const getIn = () => {
+    const s = st.current;
+    setJeep({ driving: true });
+    s.camDist = cameraState.distance;
+    rideAction.current = { label: () => tr().jeep.getOut, verb: 'drive', onPress: getOut };
+    audio.sfx('horn', { volume: 0.6 });
+    const g = useGame.getState();
+    if (!s.introShown && !g.save.festivalDone) {
+      s.introShown = true;
+      g.openDialogue(tr().jeep.intro as DialogueLine[]);
+    }
+  };
+
+  useEffect(() => {
+    // test hook: the jeep's live state (place it, read its speed)
+    (window as unknown as { __anettJeep: unknown }).__anettJeep = { st: st.current, BALLOONS };
+    const it = {
+      id: 'jeep',
+      x: JEEP_HOME.x,
+      z: JEEP_HOME.z,
+      radius: 2.6,
+      approach: 1.2,
+      label: () => tr().jeep.getIn,
+      verb: 'drive' as const,
+      enabled: () => !jeepLevel().driving && !useGame.getState().level.picnic.holding && !useGame.getState().level.hasCan,
+      onInteract: getIn,
+    };
+    const off = registerInteractable(it);
+    // the prompt follows the jeep wherever it was parked
+    const iv = window.setInterval(() => {
+      it.x = st.current.x;
+      it.z = st.current.z;
+    }, 200);
+    // the jeep is solid while parked (two circles along its length)
+    const w = getWorldPhysics();
+    const cols = [
+      { x: 0, z: 0, r: 0.95 },
+      { x: 0, z: 0, r: 0.95 },
+    ];
+    w.colliders.push(...cols);
+    const place = () => {
+      const s = st.current;
+      const d = jeepLevel().driving ? 1e4 : 0; // moved far away while driving
+      cols[0].x = s.x + Math.sin(s.heading) * 0.7 + d;
+      cols[0].z = s.z + Math.cos(s.heading) * 0.7;
+      cols[1].x = s.x - Math.sin(s.heading) * 0.7 + d;
+      cols[1].z = s.z - Math.cos(s.heading) * 0.7;
+    };
+    place();
+    const iv2 = window.setInterval(place, 100);
+    return () => {
+      off();
+      window.clearInterval(iv);
+      window.clearInterval(iv2);
+      w.colliders = w.colliders.filter((c) => !cols.includes(c));
+      if (jeepLevel().driving) {
+        player.ride = null;
+        rideAction.current = null;
+      }
+      audio.setEngine(0);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useFrame(({ clock }, rawDt) => {
+    const dt = Math.min(rawDt, 1 / 20);
+    const g = useGame.getState();
+    const s = st.current;
+    const world = getWorldPhysics();
+    const driving = g.level.jeep.driving;
+    const locked = g.paused || !!g.dialogue || !!g.cinematic || g.screen !== 'playing';
+
+    // ---------------------------------------------------------------- input -> throttle and steering
+    let target = 0;
+    let steerTarget = 0;
+    if (driving && !locked) {
+      const yaw = cameraState.yaw;
+      const mx = input.move.x;
+      const my = input.move.y;
+      const mlen = Math.min(1, Math.hypot(mx, my));
+      if (mlen > 0.1) {
+        const dx = Math.cos(yaw) * mx - Math.sin(yaw) * my;
+        const dz = -Math.sin(yaw) * mx - Math.cos(yaw) * my;
+        const want = Math.atan2(dx, dz);
+        const diff = angleDelta(s.heading, want);
+        const max = input.run ? MAX_TURBO : MAX_FWD;
+        if (Math.abs(diff) > 2.45 && s.speed < 1.5) {
+          // pulling back: reverse, swinging the tail toward where the stick points
+          const back = angleDelta(s.heading + Math.PI, want);
+          steerTarget = clamp(-back * 1.4, -1, 1);
+          target = -MAX_REV * mlen;
+        } else {
+          steerTarget = clamp(diff * 1.6, -1, 1);
+          target = max * mlen * (1 - 0.6 * clamp(Math.abs(diff) - 0.7, 0, 1));
+        }
+      }
+      if (player.rideJump) {
+        player.rideJump = false;
+        jeepEvents.honk = performance.now();
+        audio.sfx('horn');
+        s.bounce = 1;
+      }
+    } else player.rideJump = false;
+
+    if (!g.paused) {
+      s.steer += (steerTarget - s.steer) * damp(6, dt);
+      const accel = Math.abs(target) > Math.abs(s.speed) && Math.sign(target || 1) === Math.sign(s.speed || target || 1) ? 5.5 : 9;
+      const dv = target - s.speed;
+      s.speed += clamp(dv, -accel * dt, accel * dt);
+      s.heading += s.steer * 2.0 * clamp(s.speed / 2.5, -1, 1) * dt;
+
+      // ---------------------------------------------------------------- move + collide
+      const fx = Math.sin(s.heading);
+      const fz = Math.cos(s.heading);
+      s.x += fx * s.speed * dt;
+      s.z += fz * s.speed * dt;
+      if (driving) {
+        const front = { x: s.x + fx * 0.85, y: world.height(s.x + fx * 0.85, s.z + fz * 0.85), z: s.z + fz * 0.85 };
+        const rear = { x: s.x - fx * 0.85, y: world.height(s.x - fx * 0.85, s.z - fz * 0.85), z: s.z - fz * 0.85 };
+        const f0 = { ...front };
+        const r0 = { ...rear };
+        resolveCollisions(front, 0.8);
+        resolveCollisions(rear, 0.8);
+        const px = (front.x - f0.x + rear.x - r0.x) / 2;
+        const pz = (front.z - f0.z + rear.z - r0.z) / 2;
+        const push = Math.hypot(px, pz);
+        if (push > 0.0005) {
+          s.x += px;
+          s.z += pz;
+          // ran into something: a soft bonk
+          if (push > 0.03 && Math.abs(s.speed) > 2.5 && clock.elapsedTime - s.bonk > 0.6) {
+            s.bonk = clock.elapsedTime;
+            audio.sfx('land', { pitch: 0.7 });
+            s.bounce = 1;
+          }
+          s.speed *= 1 - clamp(push * 4, 0, 0.5);
+        }
+      }
+
+      // ---------------------------------------------------------------- suspension: follow the ground
+      const rx = Math.cos(s.heading);
+      const rz = -Math.sin(s.heading);
+      const h = (a: number, b: number) => world.height(s.x + fx * a + rx * b, s.z + fz * a + rz * b);
+      const fl = h(HALF_BASE, HALF_TRACK);
+      const fr = h(HALF_BASE, -HALF_TRACK);
+      const bl = h(-HALF_BASE, HALF_TRACK);
+      const br = h(-HALF_BASE, -HALF_TRACK);
+      const gy = (fl + fr + bl + br) / 4;
+      s.y += (gy - s.y) * (s.y === 0 ? 1 : damp(18, dt));
+      const pitch = -Math.atan2((fl + fr) / 2 - (bl + br) / 2, HALF_BASE * 2);
+      const roll = Math.atan2((fl + bl) / 2 - (fr + br) / 2, HALF_TRACK * 2);
+      s.pitch += (pitch - s.pitch) * damp(10, dt);
+      s.roll += (roll - s.roll) * damp(10, dt);
+      s.spin += (s.speed / WHEEL_R) * dt;
+      s.bounce = Math.max(0, s.bounce - dt * 3);
+
+      // dust behind the wheels, splashes in the stream
+      const sp = Math.abs(s.speed);
+      if (sp > 3) {
+        s.dust += dt * sp;
+        if (s.dust > 1.6) {
+          s.dust = 0;
+          spawnDust(s.x - fx * 1.4, s.y + 0.1, s.z - fz * 1.4, 3, Math.min(1.4, sp / 6));
+        }
+      }
+      const q = streamQuery(s.x, s.z);
+      if (q && q.d < STREAM_HALF && sp > 1.5) {
+        s.splash += dt;
+        if (s.splash > 0.12) {
+          s.splash = 0;
+          spawnBurst(s.x + (Math.random() - 0.5) * 1.6, q.level + 0.15, s.z + (Math.random() - 0.5) * 1.6, '#cdefff', 8, { speed: 2, up: 3, life: 0.6 });
+          if (Math.random() < 0.3) audio.sfx('splash', { volume: 0.4 });
+        }
+      }
+
+      audio.setEngine(driving ? 1 : 0, clamp(sp / MAX_TURBO, 0, 1));
+    }
+
+    // ---------------------------------------------------------------- place the model
+    const r = root.current;
+    r.position.set(s.x, s.y, s.z);
+    r.rotation.set(s.pitch, s.heading, s.roll, 'YXZ');
+    const t = clock.elapsedTime;
+    const rumble = driving ? Math.sin(t * 38) * 0.008 + Math.sin(t * 11) * 0.004 * Math.min(1, Math.abs(s.speed) / 3) : 0;
+    body.current.position.y = rumble + Math.sin(s.bounce * Math.PI) * 0.08;
+    body.current.rotation.z = -s.steer * clamp(s.speed / MAX_FWD, -1, 1) * 0.05;
+    spins.current.forEach((w) => w && (w.rotation.x = s.spin));
+    steerL.current.rotation.y = s.steer * 0.45;
+    steerR.current.rotation.y = s.steer * 0.45;
+    wheel.current.rotation.z = -s.steer * 1.4;
+    flag.current.rotation.y = Math.sin(t * 6) * 0.3 - clamp(s.speed, 0, 10) * 0.05;
+    jeepState.x = s.x;
+    jeepState.z = s.z;
+    jeepState.heading = s.heading;
+    jeepState.speed = s.speed;
+
+    if (!driving) return;
+    // ---------------------------------------------------------------- Anet in the driver's seat
+    r.updateMatrixWorld();
+    seatW.copy(SEAT).applyMatrix4(r.matrixWorld);
+    player.ride = { x: seatW.x, y: seatW.y - HIP, z: seatW.z, facing: s.heading, pose: 'drive', phase: s.steer };
+
+    // camera: a little further back, easing round behind the jeep while it drives
+    if (!g.paused && !g.cinematic) {
+      const since = performance.now() - input.lastLookTime;
+      if (since > 1500 && Math.abs(s.speed) > 1 && !g.dialogue) {
+        const behind = s.heading + (s.speed < 0 ? 0 : Math.PI);
+        cameraState.yaw += angleDelta(cameraState.yaw, behind) * damp(1.6, dt);
+        cameraState.pitch += (0.34 - cameraState.pitch) * damp(1.2, dt);
+      }
+      cameraState.distance += (Math.max(7.2, Math.min(9.5, 7.2 + Math.abs(s.speed) * 0.2)) - cameraState.distance) * damp(1.5, dt);
+    }
+
+    // ---------------------------------------------------------------- balloons and the festival
+    if (locked) return;
+    const jl = g.level.jeep;
+    for (const b of BALLOONS) {
+      if (jl.balloons.includes(b.id)) continue;
+      if (Math.hypot(b.x - s.x, b.z - s.z) < 1.7) {
+        const n = jl.balloons.length + 1;
+        setJeep({ balloons: [...jl.balloons, b.id] });
+        audio.sfx('pop', { pitch: 1 + n * 0.06 });
+        audio.sfx('star', { pitch: 1 + n * 0.05, volume: 0.6 });
+        spawnBurst(b.x, world.height(b.x, b.z) + 1.7, b.z, b.color, 34, { speed: 3.2 });
+        if (n === BALLOONS.length) toast(tr().jeep.allBalloons, tr().jeep.balloonCount(n, BALLOONS.length), '🎈');
+        break;
+      }
+    }
+    if (!jl.arrived && Math.hypot(s.x - VALLEY.x, s.z - VALLEY.z) < VALLEY.r - 5) arrive();
+  });
+
+  return (
+    <>
+      {BALLOONS.map((b) => (
+        <Balloon key={b.id} {...b} />
+      ))}
+      <group ref={root} position={[JEEP_HOME.x, 0, JEEP_HOME.z]}>
+        {/* wheels stay on the ground; the body rocks on top */}
+        {[
+          [HALF_TRACK + 0.08, HALF_BASE, steerL],
+          [-HALF_TRACK - 0.08, HALF_BASE, steerR],
+          [HALF_TRACK + 0.08, -HALF_BASE, null],
+          [-HALF_TRACK - 0.08, -HALF_BASE, null],
+        ].map(([x, z, sref], i) => (
+          <group key={i} position={[x as number, WHEEL_R, z as number]} ref={(sref as React.RefObject<THREE.Group> | null) ?? undefined}>
+            <Wheel m={m} spinRef={(gr) => (spins.current[i] = gr)} />
+          </group>
+        ))}
+        <group ref={body}>
+          {/* chassis tub */}
+          <mesh material={m.body} position={[0, 0.62, -0.05]} castShadow receiveShadow>
+            <boxGeometry args={[1.62, 0.42, 2.7]} />
+          </mesh>
+          {/* bonnet */}
+          <mesh material={m.body} position={[0, 0.88, 0.85]} castShadow>
+            <boxGeometry args={[1.5, 0.22, 1.0]} />
+          </mesh>
+          {/* green stripe and bumpers */}
+          <mesh material={m.trim} position={[0, 0.72, -0.05]}>
+            <boxGeometry args={[1.64, 0.08, 2.72]} />
+          </mesh>
+          <mesh material={m.dark} position={[0, 0.45, 1.42]}>
+            <boxGeometry args={[1.7, 0.16, 0.16]} />
+          </mesh>
+          <mesh material={m.dark} position={[0, 0.45, -1.43]}>
+            <boxGeometry args={[1.7, 0.16, 0.16]} />
+          </mesh>
+          {/* mudguards over the wheels */}
+          {[
+            [0.86, 1.0],
+            [-0.86, 1.0],
+            [0.86, -1.0],
+            [-0.86, -1.0],
+          ].map(([x, z], i) => (
+            <mesh key={i} material={m.trim} position={[x, 0.86, z]} castShadow>
+              <boxGeometry args={[0.34, 0.08, 0.9]} />
+            </mesh>
+          ))}
+          {/* grille + headlights + tail lights */}
+          <mesh material={m.dark} position={[0, 0.78, 1.36]}>
+            <boxGeometry args={[0.9, 0.3, 0.06]} />
+          </mesh>
+          {[0.52, -0.52].map((x) => (
+            <mesh key={x} material={m.light} position={[x, 0.84, 1.37]} rotation-x={Math.PI / 2}>
+              <cylinderGeometry args={[0.13, 0.13, 0.08, 14]} />
+            </mesh>
+          ))}
+          {[0.62, -0.62].map((x) => (
+            <mesh key={x} material={m.tail} position={[x, 0.7, -1.41]}>
+              <boxGeometry args={[0.18, 0.1, 0.04]} />
+            </mesh>
+          ))}
+          {/* a pink flower on the bonnet */}
+          <group position={[0.35, 1.0, 0.95]}>
+            {[0, 1, 2, 3, 4].map((k) => (
+              <mesh key={k} material={m.pink} position={[Math.cos((k / 5) * Math.PI * 2) * 0.09, 0, Math.sin((k / 5) * Math.PI * 2) * 0.09]} scale={[0.08, 0.02, 0.08]}>
+                <sphereGeometry args={[1, 8, 6]} />
+              </mesh>
+            ))}
+            <mesh material={m.body} scale={[0.05, 0.03, 0.05]}>
+              <sphereGeometry args={[1, 8, 6]} />
+            </mesh>
+          </group>
+          {/* windscreen */}
+          <group position={[0, 1.0, 0.36]} rotation-x={-0.2}>
+            <mesh material={m.bar} position={[0.72, 0.25, 0]}>
+              <boxGeometry args={[0.06, 0.55, 0.06]} />
+            </mesh>
+            <mesh material={m.bar} position={[-0.72, 0.25, 0]}>
+              <boxGeometry args={[0.06, 0.55, 0.06]} />
+            </mesh>
+            <mesh material={m.bar} position={[0, 0.52, 0]}>
+              <boxGeometry args={[1.5, 0.06, 0.06]} />
+            </mesh>
+            <mesh material={m.glass} position={[0, 0.25, 0]}>
+              <boxGeometry args={[1.38, 0.48, 0.02]} />
+            </mesh>
+          </group>
+          {/* seats: two in front, a bench behind */}
+          {[0.36, -0.36].map((x) => (
+            <group key={x} position={[x, 0, -0.12]}>
+              <mesh material={m.seat} position={[0, 0.86, 0]} castShadow>
+                <boxGeometry args={[0.5, 0.12, 0.48]} />
+              </mesh>
+              <mesh material={m.seat} position={[0, 1.12, -0.24]} rotation-x={-0.12} castShadow>
+                <boxGeometry args={[0.5, 0.5, 0.1]} />
+              </mesh>
+            </group>
+          ))}
+          <mesh material={m.seat} position={[0, 0.86, -0.95]}>
+            <boxGeometry args={[1.3, 0.12, 0.45]} />
+          </mesh>
+          {/* steering wheel (right-hand drive) */}
+          <group position={[-0.36, 1.12, 0.3]} rotation-x={-1.05}>
+            <group ref={wheel}>
+              <mesh material={m.dark}>
+                <torusGeometry args={[0.17, 0.03, 8, 20]} />
+              </mesh>
+              <mesh material={m.dark} rotation-z={Math.PI / 2}>
+                <boxGeometry args={[0.03, 0.32, 0.03]} />
+              </mesh>
+            </group>
+            <mesh material={m.dark} position={[0, 0, -0.18]} rotation-x={Math.PI / 2}>
+              <cylinderGeometry args={[0.025, 0.025, 0.34, 6]} />
+            </mesh>
+          </group>
+          {/* roll bar */}
+          {[0.74, -0.74].map((x) => (
+            <mesh key={x} material={m.bar} position={[x, 1.25, -0.55]} castShadow>
+              <cylinderGeometry args={[0.045, 0.045, 0.85, 8]} />
+            </mesh>
+          ))}
+          <mesh material={m.bar} position={[0, 1.67, -0.55]} rotation-z={Math.PI / 2} castShadow>
+            <cylinderGeometry args={[0.045, 0.045, 1.52, 8]} />
+          </mesh>
+          {/* spare wheel on the back */}
+          <group position={[0, 0.95, -1.55]} rotation-y={Math.PI / 2}>
+            <mesh material={m.tyre} rotation-z={Math.PI / 2}>
+              <cylinderGeometry args={[0.3, 0.3, 0.18, 16]} />
+            </mesh>
+            <mesh material={m.body} rotation-z={Math.PI / 2}>
+              <cylinderGeometry args={[0.15, 0.15, 0.2, 12]} />
+            </mesh>
+          </group>
+          {/* antenna with a little pink flag */}
+          <group position={[0.74, 1.67, -0.55]}>
+            <mesh material={m.dark} position={[0, 0.35, 0]}>
+              <cylinderGeometry args={[0.012, 0.012, 0.7, 4]} />
+            </mesh>
+            <group ref={flag} position={[0, 0.62, 0]}>
+              <mesh material={m.pink} position={[0, 0, -0.14]}>
+                <boxGeometry args={[0.01, 0.16, 0.28]} />
+              </mesh>
+            </group>
+          </group>
+        </group>
+      </group>
+    </>
+  );
+}

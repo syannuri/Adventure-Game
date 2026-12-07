@@ -49,6 +49,7 @@ export type AnimState =
   | 'jump'
   | 'leap'
   | 'climb'
+  | 'drive'
   | 'apex'
   | 'fall'
   | 'land'
@@ -260,6 +261,29 @@ export const POSES: Record<AnimState, (t: number, phase: number) => Pose> = {
     p.joints.hips = [0, s * 0.08, s * 0.04];
     p.joints.neck = [-0.3, 0, 0];
     p.bodyY = -0.02;
+    return p;
+  },
+
+  /**
+   * Sitting behind the jeep's steering wheel: thighs forward, shins down, both hands on the wheel.
+   * `ph` is the steering (-1 = right .. 1 = left): the hands turn the wheel and she looks into the bend.
+   */
+  drive: (t, ph) => {
+    const p = emptyPose();
+    const st = Math.max(-1, Math.min(1, ph));
+    const bump = S(t * 9) * 0.02;
+    p.joints.legL = [-1.5, 0, 0.12];
+    p.joints.kneeL = [1.5, 0, 0];
+    p.joints.legR = [-1.5, 0, -0.12];
+    p.joints.kneeR = [1.5, 0, 0];
+    p.joints.shoulderL = [-1.0 + st * 0.3, 0, 0.12 - st * 0.08];
+    p.joints.shoulderR = [-1.0 - st * 0.3, 0, -0.12 - st * 0.08];
+    p.joints.elbowL = [-0.75, 0, 0];
+    p.joints.elbowR = [-0.75, 0, 0];
+    p.joints.spine = [0.06 + bump, st * 0.1, st * 0.06];
+    p.joints.neck = [-0.04, st * 0.35 + S(t * 0.7) * 0.05, 0];
+    p.mouth = 0.25 + S(t * 1.3) * 0.15;
+    p.brow = 0.2;
     return p;
   },
 

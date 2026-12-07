@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import * as THREE from 'three';
-import { distToPath, MEADOW, POND, STREAM_HALF, streamQuery, terrainHeight } from './layout';
+import { distToPath, distToRoad, MEADOW, PLAZA, POND, ROAD_HALF, STREAM_HALF, streamQuery, terrainHeight, VALLEY } from './layout';
 import { mulberry32, smoothstep } from '../../../utils/math';
 
 /** Adds natural variation to the ground colour: soft grass patches, mossy spots and fine speckle. */
@@ -37,10 +37,10 @@ function groundDetailShader(shader: { vertexShader: string; fragmentShader: stri
 /** Height-mapped ground with painted vertex colours: grass variation, dirt path, shore, meadow. */
 export function Terrain() {
   const geo = useMemo(() => {
-    const size = 150;
-    const seg = 190;
-    const g = new THREE.PlaneGeometry(size, size, seg, seg);
+    // the forest (-75..75) plus the road and Happy Valley to the east (up to x = 115)
+    const g = new THREE.PlaneGeometry(190, 150, 240, 190);
     g.rotateX(-Math.PI / 2);
+    g.translate(20, 0, 0);
     const pos = g.attributes.position as THREE.BufferAttribute;
     const colors = new Float32Array(pos.count * 3);
     const grassA = new THREE.Color('#6fbf55');
@@ -62,7 +62,17 @@ export function Terrain() {
       const n2 = Math.sin(x * 0.9 + z * 0.7) * 0.5 + 0.5;
       c.copy(grassA).lerp(grassB, n * 0.75).lerp(grassC, n2 * 0.25 + rnd() * 0.06);
       const r = Math.hypot(x, z);
-      c.lerp(hill, smoothstep(34, 55, r) * 0.7);
+      const dv = Math.hypot(x - VALLEY.x, z - VALLEY.z);
+      const dr = distToRoad(x, z);
+      c.lerp(hill, Math.min(smoothstep(34, 55, r), smoothstep(VALLEY.r, VALLEY.r + 18, dv), smoothstep(5, 16, dr)) * 0.7);
+      // Happy Valley: a sunny meadow and the trodden festival square
+      c.lerp(meadow, (1 - smoothstep(VALLEY.r - 6, VALLEY.r + 2, dv)) * 0.35);
+      c.lerp(pathEdge, (1 - smoothstep(PLAZA.r - 1.5, PLAZA.r + 1, dv)) * 0.3);
+      c.lerp(path, (1 - smoothstep(PLAZA.r - 3, PLAZA.r - 0.5, dv)) * 0.55);
+      // the jeep road: two wheel ruts with grass between them
+      const rutW = (1 - smoothstep(ROAD_HALF - 0.5, ROAD_HALF + 0.3, dr)) * (0.9 - 0.4 * (1 - smoothstep(0.2, 0.6, dr)));
+      c.lerp(pathEdge, (1 - smoothstep(ROAD_HALF, ROAD_HALF + 0.9, dr)) * 0.35);
+      c.lerp(path, rutW * (0.75 + n2 * 0.15));
       const dm = Math.hypot(x - MEADOW.x, z - MEADOW.z);
       c.lerp(meadow, (1 - smoothstep(MEADOW.r * 0.4, MEADOW.r + 2, dm)) * 0.6);
       const dp = distToPath(x, z);

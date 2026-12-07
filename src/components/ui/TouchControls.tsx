@@ -21,6 +21,7 @@ export function TouchControls() {
   const active = useRef<number | null>(null);
   const prompt = useGame((s) => s.prompt);
   const verb = useGame((s) => s.promptVerb);
+  const driving = useGame((s) => s.level.jeep.driving);
   const [running, setRunning] = useState(false);
   const t = useT();
 
@@ -87,13 +88,13 @@ export function TouchControls() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14, alignItems: 'center' }}>
           <button
             className={'tbtn act' + (prompt ? ' ready' : '')}
-            aria-label={prompt ? (verb === 'take' ? t.touch.take : verb === 'open' ? t.touch.open : verb === 'touch' ? t.touch.touchFlower : t.touch.talk) : t.touch.action}
+            aria-label={prompt ? (verb === 'take' ? t.touch.take : verb === 'open' ? t.touch.open : verb === 'touch' ? t.touch.touchFlower : verb === 'drive' ? t.touch.drive : t.touch.talk) : t.touch.action}
             onPointerDown={press(() => (input.interactPressed = true))}
           >
-            <Icon name={prompt ? (verb === 'take' ? 'take' : verb === 'open' ? 'open' : verb === 'touch' ? 'flower' : 'talk') : 'sparkle'} size={30} />
+            <Icon name={prompt ? (verb === 'take' ? 'take' : verb === 'open' ? 'open' : verb === 'touch' ? 'flower' : verb === 'drive' ? 'car' : 'talk') : 'sparkle'} size={30} />
           </button>
-          <button className="tbtn jump" aria-label={t.touch.jump} onPointerDown={press(() => (input.jumpPressed = true))}>
-            <Icon name="jump" size={42} />
+          <button className={'tbtn jump' + (driving ? ' horn' : '')} aria-label={driving ? t.touch.horn : t.touch.jump} onPointerDown={press(() => (input.jumpPressed = true))}>
+            <Icon name={driving ? 'horn' : 'jump'} size={42} />
           </button>
         </div>
       </div>

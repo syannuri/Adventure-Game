@@ -28,6 +28,8 @@ export type SfxName =
   | 'giggle'
   | 'note'
   | 'peep'
+  | 'horn'
+  | 'cheer'
   | 'splash'
   | 'shutter'
   | 'quack';
@@ -582,7 +584,55 @@ class AudioEngine {
       case 'whoosh':
         this.noiseHit(t, 0.6, 1200, 0.12 * v, out, 'bandpass');
         break;
+      case 'horn': {
+        // a friendly two-note "tin tin!" jeep horn
+        for (const [dt, len] of [[0, 0.16], [0.2, 0.3]]) {
+          this.tone('square', 392 * p, 392 * p, t + dt, len, 0.05 * v, out);
+          this.tone('square', 494 * p, 494 * p, t + dt, len, 0.04 * v, out);
+        }
+        break;
+      }
+      case 'cheer': {
+        // a crowd of little animals cheering: a swell of bright noise and many tiny "yay" chirps
+        this.noiseHit(t, 1.4, 1800, 0.08 * v, out, 'bandpass');
+        for (let i = 0; i < 9; i++) {
+          const f = (520 + Math.random() * 520) * p;
+          this.tone('triangle', f, f * 1.5, t + Math.random() * 0.9, 0.16, 0.035 * v, out);
+        }
+        break;
+      }
     }
+  }
+
+  private engine: { osc: OscillatorNode; osc2: OscillatorNode; gain: GainNode; f: BiquadFilterNode } | null = null;
+  /** Jeep engine hum: `level` 0 = off, `rev` 0..1 raises the pitch with the speed. */
+  setEngine(level: number, rev = 0) {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    if (!this.engine) {
+      if (level <= 0) return;
+      const osc = ctx.createOscillator();
+      osc.type = 'sawtooth';
+      const osc2 = ctx.createOscillator();
+      osc2.type = 'square';
+      const f = ctx.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.value = 420;
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
+      osc.connect(f);
+      osc2.connect(f);
+      f.connect(gain).connect(this.sfxBus);
+      osc.start();
+      osc2.start();
+      this.engine = { osc, osc2, gain, f };
+    }
+    const e = this.engine;
+    const now = ctx.currentTime;
+    e.osc.frequency.setTargetAtTime(46 + rev * 60, now, 0.12);
+    e.osc2.frequency.setTargetAtTime(23 + rev * 30, now, 0.12);
+    e.f.frequency.setTargetAtTime(380 + rev * 500, now, 0.15);
+    e.gain.gain.setTargetAtTime(level * 0.09, now, 0.2);
   }
 
   // ------------------------------------------------------------------ ambience
@@ -639,6 +689,7 @@ class AudioEngine {
   }
 
   stopAmbience() {
+    this.setEngine(0);
     for (const k of Object.keys(this.ambience)) this.setAmbience(k as 'waterfall', 0);
     this.setBirds(false);
   }

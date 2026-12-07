@@ -28,6 +28,9 @@ export interface SaveData {
   picnicDone?: boolean;
   /** the first full rainbow gives a few acorns */
   rainbowDone?: boolean;
+  /** first drive to the festival valley (gives acorns), and the best balloon rally */
+  festivalDone?: boolean;
+  balloonBest?: number;
   treehouse?: { stage: number; twigs: string[]; seen: boolean };
 }
 

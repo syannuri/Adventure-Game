@@ -70,6 +70,8 @@ interface LevelState {
   match: { round: number; anet: number; kusut: number; losses: number; results: (boolean | null)[] };
   /** picnic for the forest friends: food found, guests fed, food Anet is carrying */
   picnic: { stage: 'none' | 'collect' | 'serve' | 'done'; foods: string[]; served: string[]; holding: string | null };
+  /** jeep safari: driving or parked, balloons popped on the rally road, reached the festival */
+  jeep: { driving: boolean; balloons: string[]; arrived: boolean };
   /** rain shower and the rainbow: weather step and the colour drops found */
   rain: { stage: 'none' | 'rain' | 'after'; colors: string[] };
   /** duckling escort side quest */
@@ -97,7 +99,7 @@ interface GameState {
   dialogue: { lines: DialogueLine[]; index: number; onComplete?: () => void } | null;
   prompt: string | null;
   /** what the action button does right now (label on the touch button) */
-  promptVerb: 'talk' | 'take' | 'open' | 'touch' | null;
+  promptVerb: 'talk' | 'take' | 'open' | 'touch' | 'drive' | null;
   cinematic: Cinematic | null;
   emote: { name: AnettEmote; id: number; duration: number } | null;
   toasts: { id: number; title: string; text: string; icon: string }[];
@@ -112,7 +114,7 @@ interface GameState {
   setHasWand: (v: boolean) => void;
   openDialogue: (lines: DialogueLine[], onComplete?: () => void) => void;
   advanceDialogue: () => void;
-  setPrompt: (p: string | null, verb?: 'talk' | 'take' | 'open' | 'touch' | null) => void;
+  setPrompt: (p: string | null, verb?: 'talk' | 'take' | 'open' | 'touch' | 'drive' | null) => void;
   playCinematic: (c: Omit<Cinematic, 'start'>) => void;
   endCinematic: () => void;
   playEmote: (name: AnettEmote, duration?: number) => void;
@@ -160,6 +162,7 @@ const freshLevel = (worldId: string | null = null, night = false, kusut = false)
   water: 0,
   picnic: { stage: 'none', foods: [], served: [], holding: null },
   rain: { stage: 'none', colors: [] },
+  jeep: { driving: false, balloons: [], arrived: false },
   kusutStage: 'arrive',
   brambles: [],
   bells: 0,

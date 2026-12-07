@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { interactables, type Interactable } from './interactions';
+import { interactables, rideAction, type Interactable } from './interactions';
 import { input } from '../../../systems/input';
 import { player } from '../../../systems/playerState';
 import { useGame } from '../../../systems/store';
@@ -12,6 +12,17 @@ export function InteractionSystem() {
     const g = useGame.getState();
     if (g.paused) return;
     const busy = !!player.ride || !!g.dialogue || (!!g.cinematic && g.cinematic.kind !== 'finale') || g.screen !== 'playing' || g.level.stage === 'done';
+    const ra = rideAction.current;
+    if (player.ride && ra && !g.dialogue && !g.cinematic && g.screen === 'playing') {
+      current.current = null;
+      g.setPrompt(ra.label(), ra.verb ?? 'talk');
+      if (input.interactPressed) {
+        input.interactPressed = false;
+        audio.sfx('pop');
+        ra.onPress();
+      }
+      return;
+    }
     if (busy) {
       input.interactPressed = false;
       if (current.current) {

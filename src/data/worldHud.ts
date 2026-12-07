@@ -21,6 +21,7 @@ import { gardenStatus } from '../components/gameplay/sidequests/MagicGarden';
 import { treehouseStatus } from '../components/gameplay/sidequests/TreeHouse';
 import { picnicStatus } from '../components/gameplay/sidequests/PicnicQuest';
 import { rainStatus } from '../components/gameplay/sidequests/RainbowQuest';
+import { jeepStatus } from '../components/gameplay/vehicles/Jeep';
 import type { ForestStage } from '../systems/store';
 
 export interface WorldHud {
@@ -38,6 +39,8 @@ export interface WorldHud {
     pathColor: string;
     /** extra map lines (e.g. the chocolate river) */
     lines?: { pts: [number, number][]; color: string; width: number }[];
+    /** extra ground beyond the main circle (e.g. the festival valley) */
+    areas?: { x: number; z: number; r: number }[];
     landmarks: { x: number; z: number; r: number; fill: string }[];
   };
   objective: () => Objective;
@@ -62,13 +65,20 @@ export const WORLD_HUD: Record<string, WorldHud> = {
       ground: '#bfe6a8',
       paths: Forest.PATHS,
       pathColor: '#e7cd98',
-      lines: [{ pts: Forest.STREAM.filter((_, i) => i % 4 === 0).map((p) => [p.x, p.z] as [number, number]), color: '#7fd0e0', width: Forest.STREAM_HALF * 2 }],
+      areas: [Forest.VALLEY],
+      lines: [
+        { pts: Forest.STREAM.filter((_, i) => i % 4 === 0).map((p) => [p.x, p.z] as [number, number]), color: '#7fd0e0', width: Forest.STREAM_HALF * 2 },
+        { pts: Forest.ROAD, color: '#bfe6a8', width: 9 },
+        { pts: Forest.ROAD, color: '#d9b27a', width: Forest.ROAD_HALF * 2 },
+      ],
       landmarks: [
         { x: Forest.POND.x, z: Forest.POND.z, r: Forest.POND.r, fill: '#7fd0e0' },
         { x: Forest.FAIRY_POS.x, z: Forest.FAIRY_POS.z, r: 1.6, fill: '#b8a2ff' },
         { x: Forest.GARDEN.x, z: Forest.GARDEN.z, r: 2.3, fill: '#c9a26b' },
         { x: Forest.TREEHOUSE.x, z: Forest.TREEHOUSE.z, r: 2.4, fill: '#e0625a' },
         { x: Forest.PICNIC.x, z: Forest.PICNIC.z, r: 1.6, fill: '#ff8fb3' },
+        { x: Forest.PLAZA.x, z: Forest.PLAZA.z, r: Forest.PLAZA.r, fill: '#f1d9a0' },
+        { x: Forest.PLAZA.x, z: Forest.PLAZA.z, r: 1.6, fill: '#ff6f91' },
       ],
     },
     objective: () => {
@@ -80,7 +90,7 @@ export const WORLD_HUD: Record<string, WorldHud> = {
     hint: () => (useGame.getState().kusut ? (['match', 'done'].includes(level().kusutStage) ? '' : tr().kusut.hint) : useGame.getState().night ? (level().nightStage === 'collect' ? tr().night.hint : '') : (FOREST_HINTS()[level().stage as ForestStage] ?? '')),
     side: () => {
       const l = level();
-      const parts = [musicStatus(), riddleStatus(), duckStatus(), gardenStatus(), treehouseStatus(), picnicStatus(), rainStatus(), l.bunnyQuest === 'active' ? '🐰 ' + tr().hud.bunnies(l.bunnies.length, 3) : null].filter(Boolean);
+      const parts = [jeepStatus(), musicStatus(), riddleStatus(), duckStatus(), gardenStatus(), treehouseStatus(), picnicStatus(), rainStatus(), l.bunnyQuest === 'active' ? '🐰 ' + tr().hud.bunnies(l.bunnies.length, 3) : null].filter(Boolean);
       return parts as string[];
     },
   },

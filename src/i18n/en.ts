@@ -248,7 +248,7 @@ export const en = {
     ok: 'OK ✓',
     speakers: { anett: 'Anet', lumi: 'Lumi the Fairy', pip: 'Pip the Rabbit', olli: 'Olli the Owl', koko: 'Koko the Chef', kiki: 'Kiki the Squirrel', duck: 'Mama Duck', dragon: 'Drako the Baby Dragon', kusut: 'Grumble' },
   },
-  touch: { action: 'Action', talk: 'Talk', take: 'Take', open: 'Open', touchFlower: 'Touch', jump: 'Jump', wave: 'Wave', dance: 'Dance', run: '🏃 Run', runOn: '🏃 Running' },
+  touch: { action: 'Action', talk: 'Talk', take: 'Take', open: 'Open', touchFlower: 'Touch', drive: 'Jeep', horn: 'Horn', jump: 'Jump', wave: 'Wave', dance: 'Dance', run: '🏃 Run', runOn: '🏃 Running' },
   controls: {
     title: 'How to move',
     close: 'Got it!',
@@ -335,6 +335,25 @@ export const en = {
     go: 'Go!',
     completeTitle: 'Forest Champion!',
     completeHelped: 'You won the Great Forest Match, and Grumble became everyone’s friend!',
+  },
+  jeep: {
+    getIn: 'Get in the jeep',
+    getOut: 'Get out of the jeep',
+    balloonCount: (n: number, t: number) => `Balloons ${n} / ${t}`,
+    pop: 'Pop!',
+    welcomeTitle: 'Festival Valley!',
+    welcomeText: 'The whole forest is here',
+    allBalloons: 'All the balloons!',
+    intro: [
+      { speaker: 'lumi', text: 'Anet! Today is the Forest Festival in Happy Valley, to the east!' },
+      { speaker: 'lumi', text: 'Drive this little magic jeep along the dirt road. Steer with the joystick, and the jump button honks the horn: tin tin!' },
+      { speaker: 'anett', text: 'Yay! Pop the balloons on the road too? Let us go!' },
+    ],
+    arrive: [
+      { speaker: 'pip', text: 'Hooray! Anet came by jeep! Welcome to the Happy Valley Festival!' },
+      { speaker: 'kiki', text: 'All the forest friends are here: there is music, a ferris wheel and lots of snacks. Honk the horn and everyone will cheer!' },
+    ],
+    rallyDone: (n: number) => `You popped ${n} balloons on the road!`,
   },
   rain: {
     startTitle: 'Pitter-patter!',

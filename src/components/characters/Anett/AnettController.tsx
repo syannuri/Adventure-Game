@@ -114,6 +114,7 @@ export function AnettController({ spawn, onAfterMove }: AnettControllerProps) {
       s.grounded = true;
       s.airTime = 0;
       player.autoTarget = null;
+      if (input.jumpPressed && !locked) player.rideJump = true;
       input.jumpPressed = false;
       input.emote = null;
       let ra: AnimState | null = s.action ? s.action.name : null;

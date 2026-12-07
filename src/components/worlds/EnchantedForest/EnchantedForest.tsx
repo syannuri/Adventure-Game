@@ -16,6 +16,8 @@ import { GroundDetail } from './GroundDetail';
 import { Water } from './Water';
 import { Glade, PathStones, Platforms } from './Props';
 import { Birds, Butterflies } from './Critters';
+import { Festival } from './Festival';
+import { Jeep } from '../../gameplay/vehicles/Jeep';
 import { StickerWatcher } from '../../gameplay/stickers/StickerWatcher';
 import { AnettController } from '../../characters/Anett/AnettController';
 import { Fairy } from '../../characters/npc/Fairy';
@@ -100,6 +102,8 @@ export function EnchantedForest() {
       <Owl x={OWL_POS.x} y={terrainHeight(OWL_POS.x, OWL_POS.z) - 0.05} z={OWL_POS.z} />
 
       <Collectibles stars={night || kusut ? NO_STARS : STARS} coins={COINS} treasures={TREASURES} />
+      <Festival quality={quality} />
+      <Jeep />
       <ForestQuest />
       <InteractionSystem />
       <AnettController spawn={spawn} />
