@@ -285,7 +285,7 @@ function buildCrowd(): { festival: Villager[]; road: Villager[] } {
 const STAGE = { x: VALLEY.x - 1, z: VALLEY.z - 11.5 };
 const WHEEL = { x: VALLEY.x + 12.5, z: VALLEY.z - 6, r: 4.6 };
 const STALLS = [
-  { x: VALLEY.x - 10, z: VALLEY.z + 2, rot: Math.PI / 2, color: '#ff6f91' },
+  { x: VALLEY.x - 7, z: VALLEY.z - 7.5, rot: Math.atan2(7, 7.5), color: '#ff6f91' },
   { x: VALLEY.x - 7.5, z: VALLEY.z + 8.5, rot: Math.PI * 0.75, color: '#4aa8ff' },
   { x: VALLEY.x + 3, z: VALLEY.z + 10.8, rot: Math.PI, color: '#ffd23f' },
   { x: VALLEY.x + 10, z: VALLEY.z + 6, rot: -Math.PI * 0.7, color: '#2fbf8f' },
