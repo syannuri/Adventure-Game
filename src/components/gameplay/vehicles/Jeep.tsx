@@ -238,7 +238,7 @@ export function Jeep() {
       id: 'jeep',
       x: JEEP_HOME.x,
       z: JEEP_HOME.z,
-      radius: 2.6,
+      radius: 3.4,
       approach: 1.2,
       label: () => tr().jeep.getIn,
       verb: 'drive' as const,
