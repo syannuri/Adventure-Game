@@ -487,7 +487,7 @@ function Arch() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return (
-    <group position={[x, y, z]} rotation-y={rot + Math.PI / 2}>
+    <group position={[x, y, z]} rotation-y={rot}>
       {balls.map((b, i) => (
         <mesh key={i} geometry={GEO.ball} material={mat(b.c)} position={[b.x, b.y, 0]} scale={0.38} castShadow />
       ))}
