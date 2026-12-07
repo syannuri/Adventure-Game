@@ -26,7 +26,9 @@ export type IconName =
   | 'check'
   | 'next'
   | 'lock'
-  | 'flower';
+  | 'flower'
+  | 'car'
+  | 'horn';
 
 const PATHS: Record<IconName, ReactNode> = {
   play: <path d="M8 5.5v13a1 1 0 0 0 1.5.87l10.5-6.5a1 1 0 0 0 0-1.74L9.5 4.63A1 1 0 0 0 8 5.5Z" fill="currentColor" stroke="none" />,
@@ -145,6 +147,20 @@ const PATHS: Record<IconName, ReactNode> = {
       <circle cx="12" cy="9" r="2.3" fill="currentColor" stroke="none" />
       <path d="M12 6.7a2.6 2.6 0 1 1 2.4 1.6M14.4 8.3a2.6 2.6 0 1 1-.8 2.9M13.6 11.2a2.6 2.6 0 1 1-3.2 0M10.4 11.2a2.6 2.6 0 1 1-.8-2.9M9.6 8.3A2.6 2.6 0 1 1 12 6.7" />
       <path d="M12 12v8.5M12 17c-1.6-1.8-3.6-2.1-5-1.4 1 1.8 3 2.3 5 1.4ZM12 15.6c1.5-1.6 3.4-1.9 4.8-1.2-1 1.7-2.9 2.1-4.8 1.2Z" />
+    </>
+  ),
+  car: (
+    <>
+      <path d="M3.5 15.5v-3.2c0-.8.4-1.4 1.1-1.7L7 9.5l1.8-3.2c.3-.5.8-.8 1.4-.8h4.6c.6 0 1.1.3 1.4.8L18 9.5l1.4.9c.7.4 1.1 1 1.1 1.8v3.3" />
+      <path d="M3.5 15.5h2M9.5 15.5h5M18.5 15.5h2M7 9.5h11" />
+      <circle cx="7.5" cy="16" r="2" />
+      <circle cx="16.5" cy="16" r="2" />
+    </>
+  ),
+  horn: (
+    <>
+      <path d="M4 10v4h3l6 4.5v-13L7 10Z" />
+      <path d="M16.5 9.2a4 4 0 0 1 0 5.6M19 7a7 7 0 0 1 0 10" />
     </>
   ),
   lock: (

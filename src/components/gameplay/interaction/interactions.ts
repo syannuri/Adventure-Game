@@ -12,7 +12,7 @@ export interface Interactable {
   approach: number;
   label: () => string;
   /** label for the touch action button */
-  verb?: 'talk' | 'take' | 'open' | 'touch';
+  verb?: 'talk' | 'take' | 'open' | 'touch' | 'drive';
   enabled: () => boolean;
   onInteract: () => void;
 }
@@ -25,3 +25,9 @@ export function registerInteractable(i: Interactable) {
     interactables.delete(i.id);
   };
 }
+
+/**
+ * While Anet rides something she can steer (the jeep), the action button does this instead of the
+ * normal interactions (e.g. "get out of the jeep").
+ */
+export const rideAction: { current: null | { label: () => string; verb: Interactable['verb']; onPress: () => void } } = { current: null };

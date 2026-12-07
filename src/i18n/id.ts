@@ -250,7 +250,7 @@ export const id: Dict = {
     ok: 'Oke ✓',
     speakers: { anett: 'Anet', lumi: 'Peri Lumi', pip: 'Kelinci Pip', olli: 'Burung Hantu Olli', koko: 'Koko si Koki', kiki: 'Kiki si Tupai', duck: 'Mama Bebek', dragon: 'Drako si Naga Kecil', kusut: 'Si Kusut' },
   },
-  touch: { action: 'Aksi', talk: 'Bicara', take: 'Ambil', open: 'Buka', touchFlower: 'Sentuh', jump: 'Lompat', wave: 'Lambai', dance: 'Menari', run: '🏃 Lari', runOn: '🏃 Berlari' },
+  touch: { action: 'Aksi', talk: 'Bicara', take: 'Ambil', open: 'Buka', touchFlower: 'Sentuh', drive: 'Jeep', horn: 'Klakson', jump: 'Lompat', wave: 'Lambai', dance: 'Menari', run: '🏃 Lari', runOn: '🏃 Berlari' },
   controls: {
     title: 'Cara bergerak',
     close: 'Mengerti!',
@@ -336,6 +336,25 @@ export const id: Dict = {
     go: 'Ayo!',
     completeTitle: 'Juara Hutan!',
     completeHelped: 'Kamu memenangkan Pertandingan Besar Hutan, dan Si Kusut menjadi teman semua!',
+  },
+  jeep: {
+    getIn: 'Naik jeep',
+    getOut: 'Turun dari jeep',
+    balloonCount: (n: number, t: number) => `Balon ${n} / ${t}`,
+    pop: 'Dor!',
+    welcomeTitle: 'Lembah Festival!',
+    welcomeText: 'Semua teman hutan berkumpul',
+    allBalloons: 'Semua balon pecah!',
+    intro: [
+      { speaker: 'lumi', text: 'Anet! Hari ini ada Festival Hutan di Lembah Ceria, di sebelah timur!' },
+      { speaker: 'lumi', text: 'Kendarai jeep ajaib kecil ini lewat jalan tanah. Arahkan dengan joystick, dan tombol lompat membunyikan klakson: tin tin!' },
+      { speaker: 'anett', text: 'Asyik! Sambil pecahkan balon di jalan ya? Ayo berangkat!' },
+    ],
+    arrive: [
+      { speaker: 'pip', text: 'Hore! Anet datang naik jeep! Selamat datang di Festival Lembah Ceria!' },
+      { speaker: 'kiki', text: 'Semua teman hutan ada di sini: ada musik, bianglala, dan banyak jajanan. Bunyikan klakson, semua akan bersorak!' },
+    ],
+    rallyDone: (n: number) => `Kamu memecahkan ${n} balon di jalan!`,
   },
   rain: {
     startTitle: 'Tik tik tik!',

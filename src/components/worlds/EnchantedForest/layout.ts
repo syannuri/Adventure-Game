@@ -117,14 +117,95 @@ export function distToPath(x: number, z: number) {
   return d;
 }
 
+// --------------------------------------------------------------------- festival valley + jeep road
+
+/**
+ * Happy Valley: a wide, flat meadow beyond the eastern hills where the forest friends hold their
+ * festival. A dirt road for Anet's jeep leaves the main path near the start and runs east through a
+ * gap in the hills.
+ */
+export const VALLEY = { x: 68, z: 24, r: 20 };
+/** the festival square in the middle of the valley (kept flat) */
+export const PLAZA = { x: VALLEY.x, z: VALLEY.z, r: 9 };
+export const ROAD: [number, number][] = [
+  [2, 19.6],
+  [9, 21],
+  [17, 21.8],
+  [26, 21.2],
+  [34, 20],
+  [42, 20.8],
+  [50, 23],
+  [57, 24],
+];
+export const ROAD_HALF = 2.1;
+/** where the jeep waits at the start, facing east down the road */
+export const JEEP_HOME = { x: 5.4, z: 17.6, facing: Math.PI / 2 - 0.12 };
+
+export function distToRoad(x: number, z: number) {
+  let d = Infinity;
+  for (let i = 0; i < ROAD.length - 1; i++) d = Math.min(d, distToSegment(x, z, ROAD[i][0], ROAD[i][1], ROAD[i + 1][0], ROAD[i + 1][1]));
+  return d;
+}
+/** nearest point on the road centre line */
+function nearestOnRoad(x: number, z: number) {
+  let best = { x: ROAD[0][0], z: ROAD[0][1], d: Infinity };
+  for (let i = 0; i < ROAD.length - 1; i++) {
+    const [ax, az] = ROAD[i];
+    const [bx, bz] = ROAD[i + 1];
+    const dx = bx - ax;
+    const dz = bz - az;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+    const px = ax + dx * t;
+    const pz = az + dz * t;
+    const d = Math.hypot(x - px, z - pz);
+    if (d < best.d) best = { x: px, z: pz, d };
+  }
+  return best;
+}
+export const inValley = (x: number, z: number, pad = 0) => Math.hypot(x - VALLEY.x, z - VALLEY.z) < VALLEY.r + pad;
+
+const MAIN_R = 40;
+const ROAD_ROOM = 3.6;
+/** Play area = the forest circle + the road corridor + the valley. Pulls a point back inside it. */
+export function clampForestBounds(pos: { x: number; z: number }) {
+  const r = Math.hypot(pos.x, pos.z);
+  if (r <= MAIN_R) return;
+  const dv = Math.hypot(pos.x - VALLEY.x, pos.z - VALLEY.z);
+  const vr = VALLEY.r - 1;
+  if (dv <= vr) return;
+  const n = nearestOnRoad(pos.x, pos.z);
+  if (n.d <= ROAD_ROOM) return;
+  // nearest of the three shapes
+  const opts = [
+    { x: (pos.x * MAIN_R) / r, z: (pos.z * MAIN_R) / r },
+    { x: VALLEY.x + ((pos.x - VALLEY.x) * vr) / dv, z: VALLEY.z + ((pos.z - VALLEY.z) * vr) / dv },
+    { x: n.x + ((pos.x - n.x) * ROAD_ROOM) / n.d, z: n.z + ((pos.z - n.z) * ROAD_ROOM) / n.d },
+  ];
+  let best = opts[0];
+  let bd = Infinity;
+  for (const o of opts) {
+    const d = Math.hypot(o.x - pos.x, o.z - pos.z);
+    if (d < bd) {
+      bd = d;
+      best = o;
+    }
+  }
+  pos.x = best.x;
+  pos.z = best.z;
+}
+
 /** Ground height before the stream is carved in. */
 function baseHeight(x: number, z: number) {
   const r = Math.hypot(x, z);
   let h = Math.sin(x * 0.085) * 0.55 + Math.cos(z * 0.07 + 1.3) * 0.5 + Math.sin((x + z) * 0.16) * 0.22 + Math.cos(x * 0.31 - z * 0.23) * 0.08;
   // flat central glade where the fairy lives
   h *= lerp(0.25, 1, smoothstep(3, 13, Math.hypot(x - FAIRY_POS.x, z - FAIRY_POS.z)));
-  // rising hills around the edge of the playable area
-  h += smoothstep(33, 58, r) * 9;
+  // rising hills around the edge of the playable area, opened up for the jeep road and the valley
+  const dv = Math.hypot(x - VALLEY.x, z - VALLEY.z);
+  const hill = Math.min(smoothstep(33, 58, r), smoothstep(VALLEY.r - 2, VALLEY.r + 22, dv), r > 30 ? smoothstep(4.5, 17, distToRoad(x, z)) : 1);
+  h += hill * 9;
+  // the festival square is flat
+  h *= lerp(0.12, 1, smoothstep(PLAZA.r, PLAZA.r + 7, dv));
   // cliff behind the waterfall
   const dw = Math.hypot((x - WATERFALL.x) * 0.6, z - (WATERFALL.z - 3.5));
   h += (1 - smoothstep(2, 9, dw)) * 4.2;
@@ -444,7 +525,47 @@ const clearOfStream = (x: number, z: number, r: number) => {
   const q = streamQuery(x, z);
   return !q || q.d > STREAM_HALF + r;
 };
-export const TREES = TREES_ALL.filter((t) => clearOfStream(t.x, t.z, 0.8 + 0.45 * t.s));
+const clearOfRoad = (x: number, z: number, r: number) => distToRoad(x, z) > ROAD_HALF + 1.4 + r && !inValley(x, z, 1 + r);
+/** trees round the valley and along the road outside the forest circle */
+function genValleyTrees(): TreeDef[] {
+  const rnd = mulberry32(91);
+  const out: TreeDef[] = [];
+  const add = (x: number, z: number, s: number, gap: number) => {
+    if (Math.hypot(x, z) < 44) return;
+    if (!clearOfRoad(x, z, s * 0.9 + 0.8)) return;
+    if (out.some((t) => Math.hypot(t.x - x, t.z - z) < gap * (t.s + s) * 0.5)) return;
+    out.push({ x, z, s, hue: rnd(), variant: Math.floor(rnd() * 5), rot: rnd() * Math.PI * 2 });
+  };
+  for (let i = 0; i < 320; i++) {
+    const a = rnd() * Math.PI * 2;
+    const rr = VALLEY.r + 1.5 + rnd() * 20;
+    add(VALLEY.x + Math.cos(a) * rr, VALLEY.z + Math.sin(a) * rr, 1.0 + rnd() * 1.0, 3.2);
+  }
+  // both sides of the road through the hills
+  for (let i = 0; i < 160; i++) {
+    const k = Math.floor(rnd() * (ROAD.length - 1));
+    const t = rnd();
+    const [ax, az] = ROAD[k];
+    const [bx, bz] = ROAD[k + 1];
+    const side = rnd() < 0.5 ? -1 : 1;
+    const off = 5 + rnd() * 14;
+    const l = Math.hypot(bx - ax, bz - az);
+    add(ax + (bx - ax) * t + (-(bz - az) / l) * off * side, az + (bz - az) * t + ((bx - ax) / l) * off * side, 0.9 + rnd() * 1.0, 3.2);
+  }
+  // a few lone shade trees inside the valley (not on the square)
+  for (let i = 0; i < 40; i++) {
+    const a = rnd() * Math.PI * 2;
+    const rr = PLAZA.r + 5 + rnd() * (VALLEY.r - PLAZA.r - 6);
+    const x = VALLEY.x + Math.cos(a) * rr;
+    const z = VALLEY.z + Math.sin(a) * rr;
+    if (distToRoad(x, z) < ROAD_HALF + 3) continue;
+    if (out.some((t) => Math.hypot(t.x - x, t.z - z) < 7)) continue;
+    out.push({ x, z, s: 0.8 + rnd() * 0.5, hue: rnd(), variant: Math.floor(rnd() * 5), rot: rnd() * Math.PI * 2 });
+  }
+  return out;
+}
+export const VALLEY_TREES = genValleyTrees();
+export const TREES = [...TREES_ALL.filter((t) => clearOfStream(t.x, t.z, 0.8 + 0.45 * t.s) && clearOfRoad(t.x, t.z, 0.45 * t.s)), ...VALLEY_TREES];
 
 /** Hand-placed giant "hero" trees with glowing lanterns. */
 export const HERO_TREES = [
@@ -480,14 +601,41 @@ const notInGarden = <T extends { x: number; z: number }>(list: T[], extra = 0) =
       Math.hypot(p.x - GARDEN.x, p.z - GARDEN.z) > GARDEN.r + extra &&
       Math.hypot(p.x - TREEHOUSE.x, p.z - TREEHOUSE.z) > TREEHOUSE.clear + extra &&
       Math.hypot(p.x - PICNIC.x, p.z - PICNIC.z) > 2.6 + extra &&
-      clearOfStream(p.x, p.z, 0.35 + Math.max(0, extra * 0.5)),
+      clearOfStream(p.x, p.z, 0.35 + Math.max(0, extra * 0.5)) &&
+      distToRoad(p.x, p.z) > ROAD_HALF - 0.4 + Math.max(0, extra) &&
+      Math.hypot(p.x - JEEP_HOME.x, p.z - JEEP_HOME.z) > 2.6 + extra,
   );
-export const FLOWERS = notInGarden(scatter(11, 900, 2, 40));
-export const GRASS = notInGarden(scatter(23, 5200, 0, 44, -0.4), -1.2);
+/** meadow decoration in the valley and beside the road (kept off the road and the festival square) */
+function valleyScatter(seed: number, count: number, gap = 0) {
+  const rnd = mulberry32(seed);
+  const out: { x: number; z: number; s: number; r: number; c: number }[] = [];
+  let guard = 0;
+  while (out.length < count && guard++ < count * 20) {
+    const a = rnd() * Math.PI * 2;
+    const rr = Math.sqrt(rnd()) * (VALLEY.r + 4);
+    const onRoad = rnd() < 0.25;
+    let x = VALLEY.x + Math.cos(a) * rr;
+    let z = VALLEY.z + Math.sin(a) * rr;
+    if (onRoad) {
+      const k = 3 + Math.floor(rnd() * (ROAD.length - 4));
+      const t = rnd();
+      x = ROAD[k][0] + (ROAD[k + 1][0] - ROAD[k][0]) * t + (rnd() - 0.5) * 12;
+      z = ROAD[k][1] + (ROAD[k + 1][1] - ROAD[k][1]) * t + (rnd() - 0.5) * 12;
+    }
+    if (Math.hypot(x, z) < 42) continue;
+    if (distToRoad(x, z) < ROAD_HALF + 0.3 + gap) continue;
+    if (Math.hypot(x - PLAZA.x, z - PLAZA.z) < PLAZA.r + 0.5 + gap) continue;
+    if (VALLEY_TREES.some((t) => Math.hypot(t.x - x, t.z - z) < 0.9 * t.s)) continue;
+    out.push({ x, z, s: 0.6 + rnd() * 0.8, r: rnd() * Math.PI * 2, c: rnd() });
+  }
+  return out;
+}
+export const FLOWERS = [...notInGarden(scatter(11, 900, 2, 40)), ...valleyScatter(13, 520)];
+export const GRASS = [...notInGarden(scatter(23, 5200, 0, 44, -0.4), -1.2), ...valleyScatter(29, 2400, -0.4)];
 export const MUSHROOMS = notInGarden(scatter(31, 70, 4, 36, 0.2));
-export const ROCKS = notInGarden(scatter(41, 26, 6, 38, 0.6), 0.6);
+export const ROCKS = [...notInGarden(scatter(41, 26, 6, 38, 0.6), 0.6), ...valleyScatter(43, 14, 1.5)];
 /** Ground detail: bushes, pebbles, ferns and fallen leaves. */
-export const BUSHES = notInGarden(scatter(53, 120, 5, 38, 0.5), 0.6);
+export const BUSHES = [...notInGarden(scatter(53, 120, 5, 38, 0.5), 0.6), ...valleyScatter(57, 60, 1.2)];
 export const PEBBLES = notInGarden(scatter(61, 320, 1, 40, -0.7));
 export const FERNS = notInGarden(scatter(67, 160, 4, 40, 0.3));
 export const LEAVES = notInGarden(scatter(71, 650, 1, 40, -1.2), -1);
@@ -532,5 +680,5 @@ export function buildForestPhysics(): WorldPhysics {
     { x: GARDEN_STUMP.x, z: GARDEN_STUMP.z, r: 0.4 },
     { x: TREEHOUSE.x, z: TREEHOUSE.z, r: 1.05 }, // the tree-house oak
   ];
-  return { height: terrainHeight, colliders, platforms: [...PLATFORMS, ...LILY_PLATFORMS, ...SPRING_PLATFORMS], boundaryRadius: 40, surfaceAt: (x, z) => (distToPath(x, z) < 1.6 ? 'dirt' : 'grass') };
+  return { height: terrainHeight, colliders, platforms: [...PLATFORMS, ...LILY_PLATFORMS, ...SPRING_PLATFORMS], boundaryRadius: 40, clampBounds: clampForestBounds, surfaceAt: (x, z) => (distToPath(x, z) < 1.6 || distToRoad(x, z) < ROAD_HALF ? 'dirt' : 'grass') };
 }

@@ -63,6 +63,9 @@ function Minimap({ hud }: { hud: WorldHud }) {
       <svg ref={svg} viewBox={`${-22} ${-22} 44 44`} width="100%" height="100%">
         <g ref={world}>
           <circle cx={0} cy={0} r={MAP_R} fill={hud.map.ground} />
+          {hud.map.areas?.map((a, i) => (
+            <circle key={'a' + i} cx={a.x} cy={a.z} r={a.r} fill={hud.map.ground} />
+          ))}
           {hud.map.lines?.map((l, i) => (
             <polyline key={'l' + i} points={l.pts.map(([x, z]) => `${x},${z}`).join(' ')} fill="none" stroke={l.color} strokeWidth={l.width} strokeLinecap="round" strokeLinejoin="round" />
           ))}
