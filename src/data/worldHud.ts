@@ -23,6 +23,7 @@ import { picnicStatus } from '../components/gameplay/sidequests/PicnicQuest';
 import { rainStatus } from '../components/gameplay/sidequests/RainbowQuest';
 import { jeepStatus } from '../components/gameplay/vehicles/Jeep';
 import { festivalFunStatus } from '../components/gameplay/sidequests/FestivalFun';
+import { deliveryStatus, deliveryTarget } from '../components/gameplay/sidequests/JeepDelivery';
 import type { ForestStage } from '../systems/store';
 
 export interface WorldHud {
@@ -42,6 +43,8 @@ export interface WorldHud {
     lines?: { pts: [number, number][]; color: string; width: number }[];
     /** extra ground beyond the main circle (e.g. the festival valley) */
     areas?: { x: number; z: number; r: number }[];
+    /** a second, side-activity target (e.g. where the jeep delivery goes next) */
+    marker?: () => { x: number; z: number } | null;
     landmarks: { x: number; z: number; r: number; fill: string }[];
   };
   objective: () => Objective;
@@ -67,6 +70,7 @@ export const WORLD_HUD: Record<string, WorldHud> = {
       paths: Forest.PATHS,
       pathColor: '#e7cd98',
       areas: [Forest.VALLEY],
+      marker: deliveryTarget,
       lines: [
         { pts: Forest.STREAM.filter((_, i) => i % 4 === 0).map((p) => [p.x, p.z] as [number, number]), color: '#7fd0e0', width: Forest.STREAM_HALF * 2 },
         { pts: Forest.ROAD, color: '#bfe6a8', width: 9 },
@@ -91,7 +95,7 @@ export const WORLD_HUD: Record<string, WorldHud> = {
     hint: () => (useGame.getState().kusut ? (['match', 'done'].includes(level().kusutStage) ? '' : tr().kusut.hint) : useGame.getState().night ? (level().nightStage === 'collect' ? tr().night.hint : '') : (FOREST_HINTS()[level().stage as ForestStage] ?? '')),
     side: () => {
       const l = level();
-      const parts = [festivalFunStatus(), jeepStatus(), musicStatus(), riddleStatus(), duckStatus(), gardenStatus(), treehouseStatus(), picnicStatus(), rainStatus(), l.bunnyQuest === 'active' ? '🐰 ' + tr().hud.bunnies(l.bunnies.length, 3) : null].filter(Boolean);
+      const parts = [festivalFunStatus(), deliveryStatus(), jeepStatus(), musicStatus(), riddleStatus(), duckStatus(), gardenStatus(), treehouseStatus(), picnicStatus(), rainStatus(), l.bunnyQuest === 'active' ? '🐰 ' + tr().hud.bunnies(l.bunnies.length, 3) : null].filter(Boolean);
       return parts as string[];
     },
   },

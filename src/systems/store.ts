@@ -71,7 +71,7 @@ interface LevelState {
   /** picnic for the forest friends: food found, guests fed, food Anet is carrying */
   picnic: { stage: 'none' | 'collect' | 'serve' | 'done'; foods: string[]; served: string[]; holding: string | null };
   /** jeep safari: driving or parked, balloons popped on the rally road, reached the festival */
-  jeep: { driving: boolean; balloons: string[]; arrived: boolean };
+  jeep: { driving: boolean; balloons: string[]; arrived: boolean; job: number; cargo: boolean };
   /** rain shower and the rainbow: weather step and the colour drops found */
   rain: { stage: 'none' | 'rain' | 'after'; colors: string[] };
   /** duckling escort side quest */
@@ -162,7 +162,7 @@ const freshLevel = (worldId: string | null = null, night = false, kusut = false)
   water: 0,
   picnic: { stage: 'none', foods: [], served: [], holding: null },
   rain: { stage: 'none', colors: [] },
-  jeep: { driving: false, balloons: [], arrived: false },
+  jeep: { driving: false, balloons: [], arrived: false, job: -1, cargo: false },
   kusutStage: 'arrive',
   brambles: [],
   bells: 0,

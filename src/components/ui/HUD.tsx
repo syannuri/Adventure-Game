@@ -37,6 +37,7 @@ function Minimap({ hud }: { hud: WorldHud }) {
   const svg = useRef<SVGSVGElement>(null);
   const playerG = useRef<SVGGElement>(null);
   const target = useRef<SVGCircleElement>(null);
+  const marker = useRef<SVGCircleElement>(null);
   const world = useRef<SVGGElement>(null);
   useEffect(() => {
     let raf = 0;
@@ -47,6 +48,14 @@ function Minimap({ hud }: { hud: WorldHud }) {
       const rot = (cameraState.yaw * 180) / Math.PI;
       world.current?.setAttribute('transform', `rotate(${rot}) translate(${-player.position.x} ${-player.position.z})`);
       playerG.current?.setAttribute('transform', `rotate(${rot + 180 - (player.facing * 180) / Math.PI})`);
+      if (marker.current) {
+        const m = hud.map.marker?.();
+        if (m) {
+          marker.current.setAttribute('cx', String(m.x));
+          marker.current.setAttribute('cy', String(m.z));
+          marker.current.style.display = '';
+        } else marker.current.style.display = 'none';
+      }
       if (target.current) {
         if (obj.target) {
           target.current.setAttribute('cx', String(obj.target.x));
@@ -75,6 +84,9 @@ function Minimap({ hud }: { hud: WorldHud }) {
           {hud.map.landmarks.map((m, i) => (
             <circle key={'m' + i} cx={m.x} cy={m.z} r={m.r} fill={m.fill} />
           ))}
+          <circle ref={marker} r={2} fill="#ffc23d" stroke="white" strokeWidth={0.8} style={{ display: 'none' }}>
+            <animate attributeName="r" values="1.6;2.6;1.6" dur="1.4s" repeatCount="indefinite" />
+          </circle>
           <circle ref={target} r={2.2} fill="#ff5fa8" stroke="white" strokeWidth={0.8}>
             <animate attributeName="r" values="1.8;3;1.8" dur="1.2s" repeatCount="indefinite" />
           </circle>
