@@ -50,6 +50,7 @@ export type AnimState =
   | 'leap'
   | 'climb'
   | 'drive'
+  | 'sit'
   | 'apex'
   | 'fall'
   | 'land'
@@ -284,6 +285,27 @@ export const POSES: Record<AnimState, (t: number, phase: number) => Pose> = {
     p.joints.neck = [-0.04, st * 0.35 + S(t * 0.7) * 0.05, 0];
     p.mouth = 0.25 + S(t * 1.3) * 0.15;
     p.brow = 0.2;
+    return p;
+  },
+
+  /** Sitting in a ferris-wheel gondola: legs dangling, hands on the rim, looking around at the view (waves now and then). */
+  sit: (t) => {
+    const p = emptyPose();
+    const look = S(t * 0.5);
+    const wave = Math.max(0, S(t * 0.7 - 1)) ** 6;
+    p.joints.legL = [-1.45, 0, 0.1];
+    p.joints.kneeL = [1.25 + S(t * 2.2) * 0.2, 0, 0];
+    p.joints.legR = [-1.45, 0, -0.1];
+    p.joints.kneeR = [1.25 - S(t * 2.2) * 0.2, 0, 0];
+    p.joints.shoulderL = [-0.7, 0, 0.35];
+    p.joints.elbowL = [-0.9, 0, 0];
+    p.joints.shoulderR = [-0.7 - wave * 1.8, 0, -0.35 - wave * 0.6];
+    p.joints.elbowR = [-0.9 + wave * 0.5, S(t * 9) * wave * 0.5, 0];
+    p.joints.spine = [0.05, look * 0.15, 0];
+    p.joints.neck = [-0.12 + S(t * 0.9) * 0.05, look * 0.5, 0];
+    p.mouth = 0.3 + wave * 0.5;
+    p.brow = 0.3;
+    p.squint = wave * 0.5;
     return p;
   },
 

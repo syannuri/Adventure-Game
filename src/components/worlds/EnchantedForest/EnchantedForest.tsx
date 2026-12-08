@@ -18,6 +18,7 @@ import { Glade, PathStones, Platforms } from './Props';
 import { Birds, Butterflies } from './Critters';
 import { Festival } from './Festival';
 import { Jeep } from '../../gameplay/vehicles/Jeep';
+import { FestivalFun } from '../../gameplay/sidequests/FestivalFun';
 import { StickerWatcher } from '../../gameplay/stickers/StickerWatcher';
 import { AnettController } from '../../characters/Anett/AnettController';
 import { Fairy } from '../../characters/npc/Fairy';
@@ -104,6 +105,7 @@ export function EnchantedForest() {
       <Collectibles stars={night || kusut ? NO_STARS : STARS} coins={COINS} treasures={TREASURES} />
       <Festival quality={quality} />
       <Jeep />
+      <FestivalFun />
       <ForestQuest />
       <InteractionSystem />
       <AnettController spawn={spawn} />
