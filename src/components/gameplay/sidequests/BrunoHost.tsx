@@ -72,8 +72,9 @@ function startCeremony() {
   host.camDist = cameraState.distance;
   brunoPose.dx = -0.45;
   brunoPose.dz = 0.25;
-  // Anet stands inside the stage's own colliders: switch them off so the camera is not pulled in
-  stageCols = getWorldPhysics().colliders.filter((c) => Math.hypot(c.x - STAGE.x, c.z - STAGE.z) < 2.2);
+  // Anet stands inside the stage's own colliders, with the audience in front: switch those off while
+  // she is up there so the camera can pull back and show the whole stage
+  stageCols = getWorldPhysics().colliders.filter((c) => c.r < 2.5 && Math.abs(c.x - STAGE.x) < 6 && c.z > STAGE.z - 2.2 && c.z < STAGE.z + 11);
   stageCols.forEach((c) => {
     savedR.set(c, c.r);
     c.r = 0;
