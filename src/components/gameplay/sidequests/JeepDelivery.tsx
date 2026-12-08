@@ -55,7 +55,7 @@ export function deliveryStatus() {
   if (j.job < 0) return null;
   const t = tr().deliver;
   const job = t.jobs[j.job];
-  return '📦 ' + (j.cargo ? t.bring(job.cargo, job.to) : t.fetch(job.cargo, job.from));
+  return '📦 ' + (j.cargo ? t.bring(job.cargo, job.to) : t.fetch(job.cargo, job.from)) + ` · ${j.job + 1}/${JOBS.length}`;
 }
 
 function readBoard() {
