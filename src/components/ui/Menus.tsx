@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useNet } from '../../systems/net/session';
 import { useGame } from '../../systems/store';
 import { WORLDS } from '../../data/worlds';
 import { ACHIEVEMENTS } from '../../data/achievements';
@@ -98,6 +99,22 @@ function StarIcon({ on }: { on: boolean }) {
     <svg className={'home-star' + (on ? '' : ' off')} viewBox="0 0 24 24" aria-hidden>
       <path d="m12 2 3 6.6 7.2.8-5.4 4.9 1.5 7.1L12 17.8 5.7 21.4l1.5-7.1L1.8 9.4 9 8.6Z" fill="#ffc928" stroke="#c47f00" strokeWidth="1.2" />
     </svg>
+  );
+}
+
+/** home screen button for online play, with a count of friends in the room */
+function TogetherPill({ onClick }: { onClick: () => void }) {
+  const t = useT();
+  const online = useNet((s) => s.status === 'online');
+  const n = useNet((s) => Object.keys(s.friends).length);
+  return (
+    <button className={'home-pill' + (online ? ' live' : '')} onClick={onClick}>
+      <span className="ic" style={{ background: '#ff9f43' }}>
+        🤝
+      </span>
+      {t.together.title}
+      {online && <span className="badge-n">{n + 1}</span>}
+    </button>
   );
 }
 
@@ -222,6 +239,7 @@ export function MainMenu() {
               </span>
               {t.menu.story}
             </button>
+            <TogetherPill onClick={() => (click(), setOverlay('together'))} />
           </div>
 
           <div className="home-stars" aria-label={t.menu.starsOf(save.magicStars)}>
@@ -442,6 +460,9 @@ export function PauseMenu() {
             <button className="btn ghost" onClick={() => (click(), setOverlay('stickers'))}>
               <Icon name="sparkle" size={18} />
               {t.stickerBook.open}
+            </button>
+            <button className="btn ghost" onClick={() => (click(), setOverlay('together'))}>
+              🤝 {t.together.title}
             </button>
             <button className="btn teal" onClick={() => (click(), worldId && startWorld(worldId))}>
               <Icon name="restart" size={18} />

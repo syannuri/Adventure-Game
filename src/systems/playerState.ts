@@ -17,6 +17,8 @@ export const player = {
   lookAt: null as null | { x: number; z: number },
   /** riding something (the leaf race): the controller just places Anet here, no walking physics */
   ride: null as null | { x: number; y: number; z: number; facing: number; pose?: AnimState; phase?: number },
+  /** the vehicle Anet is driving (shared with friends in online play) */
+  vehicle: null as null | { kind: 'jeep'; x: number; y: number; z: number; heading: number },
   /** jump pressed while riding (the jeep honks its horn); the ride clears it */
   rideJump: false,
   /** reset hook set by the controller */

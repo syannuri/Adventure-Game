@@ -18,6 +18,8 @@ import { cameraState, player } from './systems/playerState';
 import { input } from './systems/input';
 import { groundHeightAt } from './systems/physics';
 import { audio } from './components/audio/audioEngine';
+import { RemotePlayers } from './components/gameplay/multiplayer/RemotePlayers';
+import { FriendsHud } from './components/ui/FriendsHud';
 import { preloadAnettHD } from './components/characters/Anett/AnettHD';
 
 // start downloading the sculpted Anet model as soon as the 3D engine loads
@@ -83,6 +85,7 @@ export default function GameView({ review = false }: { review?: boolean }) {
       >
         <Suspense fallback={null}>
           {review ? <MenuScene /> : inWorld ? worldId === 'candy-village' ? <CandyVillage key={runId} /> : worldId === 'crystal-cave' ? <CrystalCave key={runId} /> : <EnchantedForest key={runId} /> : null}
+          {inWorld && !review && <RemotePlayers />}
           <DeferredPostFX quality={quality} inWorld={inWorld} />
         </Suspense>
       </Canvas>
@@ -92,6 +95,7 @@ export default function GameView({ review = false }: { review?: boolean }) {
           <div className="passthrough" style={{ position: 'absolute', inset: 0 }}>
             {playing && <HUD />}
             {playing && <DialogueBox />}
+            {playing && !paused && <FriendsHud />}
             {playing && !dialogue && !paused && (!cinematic || cinematic.kind === 'finale') && <ControlsCard isTouch={isTouch} />}
             {playing && isTouch && !dialogue && (!cinematic || cinematic.kind === 'finale') && !paused && <TouchControls />}
             {screen === 'complete' && <LevelComplete />}

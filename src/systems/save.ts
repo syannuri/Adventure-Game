@@ -15,6 +15,8 @@ export interface SaveData {
   /** cosmetics bought at the shop, and which one is worn in each slot */
   owned: string[];
   equipped: Record<string, string>;
+  /** the animal badge shown over Anet's head when playing online with friends */
+  mpAnimal?: string;
   /** Kiki gives a little welcome gift on the first visit */
   metKiki: boolean;
   /** animal stickers collected in the sticker book */
