@@ -21,6 +21,7 @@ import { tr } from '../../../i18n';
 import { writeSave } from '../../../systems/save';
 import { rewardAcorns } from '../shop/KikiShopQuest';
 import { angleDelta, damp } from '../../../utils/math';
+import { patchSave } from '../../../systems/festivalStamps';
 
 type Mode = 'none' | 'ferris' | 'ring' | 'dance';
 interface Ring {
@@ -262,6 +263,7 @@ export function FestivalFun() {
       }
       if (turned >= Math.PI * 2) {
         ferris.speed = 0.22;
+        if (!g.save.ferrisDone) patchSave({ ferrisDone: true });
         release(BOARD.x, BOARD.z, WHEEL.rotY);
         jeepEvents.cheer = performance.now() - 1500;
       }
@@ -281,6 +283,7 @@ export function FestivalFun() {
         audio.sfx('note', { pitch: [1, 1.12, 1.26, 1.5][fun.beat % 4] });
       }
       if (el > 10) {
+        if (!g.save.danceDone) patchSave({ danceDone: true });
         jeepEvents.cheer = performance.now();
         audio.sfx('cheer');
         toast(tr().fun.danceTitle, tr().fun.danceText, '💃');

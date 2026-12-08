@@ -22,6 +22,7 @@ export const SPEAKERS: Record<DialogueLine['speaker'], { name: string; color: st
   duck: { name: 'Mama Duck', color: '#3a9ec7' },
   dragon: { name: 'Drako the Baby Dragon', color: '#7b5cff' },
   kusut: { name: 'Grumble', color: '#7a3fb8' },
+  bruno: { name: 'Mr Bruno Bear', color: '#b0452e' },
 };
 
 /** Si Kusut: a round, fuzzy purple monster with little yellow horns and big eyes (cheeky, not scary). */
@@ -52,6 +53,42 @@ export function KusutPortrait({ happy = false }: { happy?: boolean }) {
       )}
       <circle cx="28" cy="64" r="5" fill="#ff9fc8" opacity="0.6" />
       <circle cx="72" cy="64" r="5" fill="#ff9fc8" opacity="0.6" />
+    </svg>
+  );
+}
+
+/** Pak Bruno the bear, the festival host: top hat, bow tie and a microphone. */
+export function BrunoPortrait() {
+  return (
+    <svg viewBox="0 0 100 100">
+      <rect width="100" height="100" fill="#fff1c9" />
+      {/* red jacket and white shirt */}
+      <path d="M14 100 C16 82 30 74 50 74 C70 74 84 82 86 100Z" fill="#d9442e" />
+      <path d="M40 74 L50 92 L60 74Z" fill="#ffffff" />
+      <path d="M42 78 L50 82 L42 86Z M58 78 L50 82 L58 86Z" fill="#ffd23f" />
+      <circle cx="50" cy="82" r="2.6" fill="#e0a800" />
+      {/* head */}
+      <circle cx="30" cy="34" r="10" fill="#8a5a3a" />
+      <circle cx="70" cy="34" r="10" fill="#8a5a3a" />
+      <circle cx="30" cy="34" r="5" fill="#d9a77a" />
+      <circle cx="70" cy="34" r="5" fill="#d9a77a" />
+      <circle cx="50" cy="50" r="25" fill="#8a5a3a" />
+      <ellipse cx="50" cy="60" rx="13" ry="10" fill="#e6c49a" />
+      <ellipse cx="50" cy="54" rx="5" ry="3.6" fill="#2a160c" />
+      <path d="M43 62 Q50 68 57 62" stroke="#2a160c" strokeWidth="2" fill="none" strokeLinecap="round" />
+      <circle cx="40" cy="46" r="3.6" fill="#2a160c" />
+      <circle cx="60" cy="46" r="3.6" fill="#2a160c" />
+      <circle cx="41.2" cy="44.8" r="1.2" fill="#fff" />
+      <circle cx="61.2" cy="44.8" r="1.2" fill="#fff" />
+      <ellipse cx="32" cy="56" rx="4" ry="2.4" fill="#ff9e8f" opacity="0.6" />
+      <ellipse cx="68" cy="56" rx="4" ry="2.4" fill="#ff9e8f" opacity="0.6" />
+      {/* top hat */}
+      <rect x="30" y="24" width="40" height="5" rx="2.5" fill="#2b2b33" />
+      <rect x="37" y="4" width="26" height="22" rx="3" fill="#2b2b33" />
+      <rect x="37" y="19" width="26" height="4" fill="#d9442e" />
+      {/* microphone */}
+      <rect x="76" y="66" width="5" height="22" rx="2.5" fill="#6b6680" transform="rotate(-20 78 77)" />
+      <circle cx="82" cy="63" r="6" fill="#3b3b44" />
     </svg>
   );
 }
@@ -251,5 +288,7 @@ export function Portrait({ speaker }: { speaker: DialogueLine['speaker'] }) {
       return <DragonPortrait />;
     case 'kusut':
       return <KusutPortrait />;
+    case 'bruno':
+      return <BrunoPortrait />;
   }
 }

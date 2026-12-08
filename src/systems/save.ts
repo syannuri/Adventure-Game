@@ -40,6 +40,11 @@ export interface SaveData {
   rallyBest?: number;
   /** let all the wish lanterns fly at the night festival (acorns once) */
   nightFest?: boolean;
+  /** festival passport (Pak Bruno): ferris ride and maypole dance done, met Bruno, crowned festival champion */
+  ferrisDone?: boolean;
+  danceDone?: boolean;
+  brunoMet?: boolean;
+  festChamp?: boolean;
   /** Kiki's garage: the jeep's paint, bonnet decoration, horn and flag (ids from data/jeepParts) and what was bought */
   jeepStyle?: { paint: string; deco: string; horn: string; flag: string; owned: string[] };
   treehouse?: { stage: number; twigs: string[]; seen: boolean };
