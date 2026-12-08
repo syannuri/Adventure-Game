@@ -206,7 +206,7 @@ export function KikiGarage() {
       return;
     }
     // look at the jeep from the front-left so the bonnet, the paint and the flag all show
-    cameraState.distance += (5.6 - cameraState.distance) * damp(2, dt);
+    cameraState.distance += (6.6 - cameraState.distance) * damp(2, dt);
     cameraState.pitch += (0.32 - cameraState.pitch) * damp(2, dt);
     cameraState.yaw += angleDelta(cameraState.yaw, GARAGE.rot - 0.6) * damp(2, dt);
   });
