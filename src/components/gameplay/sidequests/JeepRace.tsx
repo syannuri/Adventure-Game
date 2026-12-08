@@ -33,10 +33,10 @@ const dirAt = (f: number) => {
   return { ...p, dx: p.nz, dz: -p.nx };
 };
 /** the order of flag gates: down the road, the turning flag, back up, the finish under the arch */
-const GATE_F = [0.72, 0.48, 0.26, 0.07, 0.26, 0.48, 0.72, 0.935];
+const GATE_F = [0.66, 0.46, 0.26, 0.07, 0.26, 0.46, 0.66, 0.935];
 const TURN = 3;
 const UNIQUE_F = [...new Set(GATE_F)];
-const START_F = 0.9;
+const START_F = 0.8;
 const LANE = 1.0;
 const startGrid = (side: number) => {
   const p = dirAt(START_F);
@@ -92,7 +92,7 @@ function pathAt(s: number) {
 }
 /** Grumble waits here (on the grass beside the road) until someone races him */
 const WAIT = (() => {
-  const p = dirAt(0.86);
+  const p = dirAt(0.76);
   return { x: p.x - p.nx * 3.2, z: p.z - p.nz * 3.2, heading: Math.atan2(-p.dx, -p.dz) };
 })();
 

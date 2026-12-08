@@ -139,6 +139,8 @@ export function LeafRace() {
   const kusut = useRef<THREE.Group>(null!);
   const bubbleRefs = useRef<(THREE.Group | null)[]>([]);
   const lastHud = useRef(0);
+  /** only clear the race overlay if this race put it up (the jeep race shares it) */
+  const hudOwned = useRef(false);
   const BUBBLE_Y = useMemo(() => BUBBLES.map((b) => at(b.s, b.lat).y + 0.55), []);
 
   useEffect(() => {
@@ -267,8 +269,10 @@ export function LeafRace() {
     if (now - lastHud.current > 120) {
       lastHud.current = now;
       if (!riding) {
-        if (useRaceHud.getState().hud) useRaceHud.setState({ hud: null });
-      } else
+        if (hudOwned.current) useRaceHud.setState({ hud: null });
+        hudOwned.current = false;
+      } else {
+        hudOwned.current = true;
         useRaceHud.setState({ hud: {
           phase: race.phase,
           count: Math.ceil(COUNT - race.t),
@@ -278,6 +282,7 @@ export function LeafRace() {
           duck: Math.min(1, (race.duckS - RACE_START_S) / RACE_LEN),
           total: BUBBLES.length,
         } });
+      }
     }
   });
 
