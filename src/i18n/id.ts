@@ -551,7 +551,7 @@ export const id: Dict = {
     twig: 'Ranting ditemukan!',
     twigCount: (n, t) => `${n} dari ${t} ikat`,
   },
-  race: { go: 'Ayo!', sec: 'dtk', ahead: 'Kamu di depan!', behind: 'Bebek di depan!', behindKusut: 'Kusut di depan!' },
+  race: { behindFriend: 'Teman di depan!', getReady: 'Siap-siap, teman sedang bergabung…', go: 'Ayo!', sec: 'dtk', ahead: 'Kamu di depan!', behind: 'Bebek di depan!', behindKusut: 'Kusut di depan!' },
   shop: {
     title: 'Toko Kiki',
     pouch: 'Kantongmu',
@@ -577,6 +577,12 @@ export const id: Dict = {
     },
   },
   together: {
+    raceFlag: 'Ajak teman balap jip',
+    raceSent: 'Ajakan balap terkirim! Teman bisa ikut sebelum mulai.',
+    raceInvite: (n: string) => `${n} mengajak balap jip!`,
+    raceJoin: 'Ikut!',
+    raceLater: 'Nanti',
+    racePlace: (n: number) => (n === 1 ? 'Juara 1!' : `Juara ${n}!`),
     lookPick: 'Tampil sebagai',
     looks: { anet: 'Anet', monster: 'Monster Daun' } as Record<string, string>,
     title: 'Main Bersama',
