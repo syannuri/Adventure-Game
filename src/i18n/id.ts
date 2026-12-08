@@ -337,6 +337,25 @@ export const id: Dict = {
     completeTitle: 'Juara Hutan!',
     completeHelped: 'Kamu memenangkan Pertandingan Besar Hutan, dan Si Kusut menjadi teman semua!',
   },
+  nightFest: {
+    release: 'Terbangkan lampion harapan',
+    readDay: 'Lihat meja lampion',
+    day: [
+      { speaker: 'kiki', text: 'Ini lampion harapan untuk Festival Malam! Saat malam tiba, lampion diterbangkan ke langit dan ada pesta kembang api.' },
+      { speaker: 'kiki', text: 'Datanglah lagi saat malam: pilih 🌙 Hutan Malam di peta dunia (terbuka setelah misi hutan selesai).' },
+    ],
+    intro: [
+      { speaker: 'kiki', text: 'Selamat datang di Festival Malam, Anet! Lihat, bianglalanya bercahaya!' },
+      { speaker: 'kiki', text: 'Terbangkan kelima lampion harapan ini satu per satu. Kalau semuanya sudah di langit… ada kejutan besar!' },
+    ],
+    flew: 'Lampion terbang!',
+    count: (n: number, t: number) => `${n} dari ${t} lampion di langit`,
+    status: (n: number, t: number) => `Lampion ${n}/${t}`,
+    finale: [{ speaker: 'kiki', text: 'Lihat ke langit! Kembang api untuk semua lampion harapan. Terima kasih, Anet!' }],
+    finaleTitle: 'Festival Malam!',
+    finaleText: 'Langit penuh lampion dan kembang api',
+    again: 'Lampionnya diisi lagi. Terbangkan lagi kapan saja!',
+  },
   jeepRace: {
     talk: 'Tantang Si Kusut lomba jeep',
     intro: [

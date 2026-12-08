@@ -20,6 +20,7 @@ import { getWorldPhysics, type CircleCollider } from '../../../systems/physics';
 import { jeepEvents, jeepState } from '../../gameplay/vehicles/Jeep';
 import { angleDelta, damp, mulberry32 } from '../../../utils/math';
 import { useEffect } from 'react';
+import { useGame } from '../../../systems/store';
 
 // ------------------------------------------------------------------ shared geometry + materials
 
@@ -331,7 +332,42 @@ function Stall({ x, z, rot, color, game }: (typeof STALLS)[number]) {
   );
 }
 
+/** night: a ring of chasing light bulbs on each rim of the ferris wheel */
+const BULBS = 40;
+function WheelLights() {
+  const ref = useRef<THREE.InstancedMesh>(null!);
+  const geo = useMemo(() => new THREE.SphereGeometry(0.11, 8, 6), []);
+  const matl = useMemo(() => new THREE.MeshBasicMaterial({ toneMapped: false }), []);
+  const cols = useMemo(() => ['#ff5a6e', '#ffd23f', '#7fe8ff', '#7be07a', '#ff7fc0'].map((c) => new THREE.Color(c)), []);
+  useEffect(() => {
+    const m = new THREE.Matrix4();
+    for (let i = 0; i < BULBS * 2; i++) {
+      const a = ((i % BULBS) / BULBS) * Math.PI * 2;
+      m.makeTranslation(Math.cos(a) * (WHEEL.r + 0.02), Math.sin(a) * (WHEEL.r + 0.02), i < BULBS ? 0.52 : -0.52);
+      ref.current.setMatrixAt(i, m);
+      ref.current.setColorAt(i, cols[0]);
+    }
+    ref.current.instanceMatrix.needsUpdate = true;
+    ref.current.computeBoundingSphere();
+  }, [cols]);
+  const c = useMemo(() => new THREE.Color(), []);
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime;
+    for (let i = 0; i < BULBS * 2; i++) {
+      const k = i % BULBS;
+      // colour bands chase round the rim; every other bulb twinkles
+      const band = Math.floor((k + t * 6) / 4) % cols.length;
+      const on = 0.55 + 0.45 * Math.max(0, Math.sin(t * 5 + k * 0.9));
+      c.copy(cols[band]).multiplyScalar(on * 1.6);
+      ref.current.setColorAt(i, c);
+    }
+    if (ref.current.instanceColor) ref.current.instanceColor.needsUpdate = true;
+  });
+  return <instancedMesh ref={ref} args={[geo, matl, BULBS * 2]} />;
+}
+
 function FerrisWheel() {
+  const night = useGame((s) => s.night);
   const wheel = useRef<THREE.Group>(null!);
   const cars = useRef<THREE.Group[]>([]);
   const y = terrainHeight(WHEEL.x, WHEEL.z);
@@ -355,7 +391,8 @@ function FerrisWheel() {
       )}
       <mesh geometry={GEO.box} material={mat('#5aa0e0')} position={[0, 0.15, 0]} scale={[4.4, 0.3, 2.2]} receiveShadow />
       <group ref={wheel} position={[0, hub, 0]}>
-        <mesh geometry={GEO.cyl} material={mat('#ffd23f')} rotation-x={Math.PI / 2} scale={[0.35, 1.7, 0.35]} />
+        <mesh geometry={GEO.cyl} material={mat('#ffd23f', { emissive: night ? 1.2 : 0 })} rotation-x={Math.PI / 2} scale={[0.35, 1.7, 0.35]} />
+        {night && <WheelLights />}
         {[-0.45, 0.45].map((zz) => (
           <mesh key={zz} position={[0, 0, zz]} material={mat('#ff6f91')}>
             <torusGeometry args={[WHEEL.r, 0.07, 8, 48]} />
@@ -420,6 +457,7 @@ function Stage() {
 
 /** bunting: little flag triangles on strings between poles round the square */
 function Bunting() {
+  const night = useGame((s) => s.night);
   const { poles, flags } = useMemo(() => {
     const poles: { x: number; z: number }[] = [];
     const n = 10;
@@ -481,8 +519,31 @@ function Bunting() {
         <mesh key={c} geometry={GEO.cyl} material={mat(c)} position={[PLAZA.x, my + 1.2 + i * 1.0, PLAZA.z]} scale={[0.14, 0.25, 0.14]} />
       ))}
       <instancedMesh ref={ref} args={[GEO.tri, mat('#ffffff', { double: true }), flags.length]} />
+      {night && <StringLanterns flags={flags} />}
     </>
   );
+}
+
+/** night: little glowing paper lanterns hang between the bunting flags */
+function StringLanterns({ flags }: { flags: { x: number; y: number; z: number; color: string }[] }) {
+  const ref = useRef<THREE.InstancedMesh>(null!);
+  const list = useMemo(() => flags.filter((_, i) => i % 3 === 1), [flags]);
+  const geo = useMemo(() => new THREE.SphereGeometry(1, 10, 8), []);
+  const matl = useMemo(() => new THREE.MeshBasicMaterial({ toneMapped: false }), []);
+  useEffect(() => {
+    const m = new THREE.Matrix4();
+    const c = new THREE.Color();
+    const warm = ['#ffb35a', '#ff7a6e', '#ffd27a', '#ff9fd0'];
+    list.forEach((f, i) => {
+      m.makeScale(0.14, 0.18, 0.14).setPosition(f.x, f.y - 0.32, f.z);
+      ref.current.setMatrixAt(i, m);
+      ref.current.setColorAt(i, c.set(warm[i % warm.length]).multiplyScalar(1.4));
+    });
+    ref.current.instanceMatrix.needsUpdate = true;
+    if (ref.current.instanceColor) ref.current.instanceColor.needsUpdate = true;
+    ref.current.computeBoundingSphere();
+  }, [list]);
+  return <instancedMesh ref={ref} args={[geo, matl, list.length]} />;
 }
 
 /** a balloon arch over the road where it enters the valley */

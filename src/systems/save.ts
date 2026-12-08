@@ -38,6 +38,8 @@ export interface SaveData {
   /** won the jeep race against Grumble (acorns once), best time in seconds */
   rallyWon?: boolean;
   rallyBest?: number;
+  /** let all the wish lanterns fly at the night festival (acorns once) */
+  nightFest?: boolean;
   treehouse?: { stage: number; twigs: string[]; seen: boolean };
 }
 
