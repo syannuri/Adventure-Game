@@ -3,6 +3,8 @@
  * jump buffering, gravity, ground / platform detection, landing detection, collisions,
  * auto-approach for interactions, emotes and the animation state machine hookup.
  */
+import { Crown } from '../Crown/Crown';
+import { champion } from '../../../systems/raceHud';
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -358,6 +360,7 @@ export function AnettController({ spawn, onAfterMove }: AnettControllerProps) {
         />
       </group>
       {asMonster && <MonsterBody motion={readOwnMotion} />}
+      <Crown show={() => champion.crown} height={asMonster ? 1.26 : 1.47} seated={() => !!player.ride} seatDrop={asMonster ? -0.3 : 0.1} />
       {/* small soft contact shadow under the feet (the sun casts the real shadow) */}
       <mesh ref={blob} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]} renderOrder={-1}>
         <planeGeometry args={[0.62, 0.5]} />

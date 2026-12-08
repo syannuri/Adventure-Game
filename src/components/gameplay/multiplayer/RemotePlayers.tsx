@@ -3,6 +3,7 @@
  * monster, whichever they picked, with an animal name badge over the head. Her movement is smoothed from the samples the network delivers, a little
  * in the past so there are always two samples to blend between.
  */
+import { Crown } from '../../characters/Crown/Crown';
 import { useEffect, useMemo, useRef } from 'react';
 import { useGLTF } from '@react-three/drei';
 import { AnettModel, type AnettRig } from '../../characters/Anett/AnettModel';
@@ -216,6 +217,7 @@ function FriendAnet({ friend }: { friend: Friend }) {
   const body = useRef<THREE.Group>(null!);
   const jeep = useRef<THREE.Group>(null!);
   const blob = useRef<THREE.Mesh>(null!);
+  const tagRef = useRef<THREE.Sprite>(null!);
   const blobTex = useMemo(() => contactShadowTexture(), []);
   const info = animalInfo(friend.animal);
   const name = friendName(friend);
@@ -285,6 +287,9 @@ function FriendAnet({ friend }: { friend: Friend }) {
     m.pose = b.pose;
     m.emote = emo;
     blob.current.visible = !b.air && !b.pose;
+    // make room for the champion's crown under the name tag
+    const tagY = (monster ? 1.66 : 2.02) + (b.cr && b.pose && monster ? 0.32 : 0);
+    tagRef.current.position.y += (tagY - tagRef.current.position.y) * damp(8, dt);
   });
 
   return (
@@ -296,14 +301,20 @@ function FriendAnet({ friend }: { friend: Friend }) {
           <planeGeometry args={monster ? [0.85, 0.6] : [0.62, 0.5]} />
           <meshBasicMaterial map={blobTex} color="#2a1a30" transparent opacity={0.3} depthWrite={false} />
         </mesh>
-        <sprite position={[0, monster ? 1.66 : 2.02, 0]} scale={[1.3, 0.39, 1]} renderOrder={19}>
+        <sprite ref={tagRef} position={[0, monster ? 1.66 : 2.02, 0]} scale={[1.3, 0.39, 1]} renderOrder={19}>
           <spriteMaterial map={tag} transparent depthTest={false} depthWrite={false} />
         </sprite>
         <EmoteBubble source={() => remotes.get(friend.id)?.emote ?? null} height={monster ? 2.1 : 2.62} />
+        <Crown show={() => !!lastOf(friend.id)?.cr} height={monster ? 1.26 : 1.47} seated={() => !!lastOf(friend.id)?.pose} seatDrop={monster ? -0.3 : 0.1} />
       </group>
     </group>
   );
 }
+
+const lastOf = (id: string) => {
+  const r = remotes.get(id);
+  return r?.samples[r.samples.length - 1];
+};
 
 /** the bubble over the player's own Anet when she sends an emote */
 function OwnBubble() {

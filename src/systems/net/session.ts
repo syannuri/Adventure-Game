@@ -10,6 +10,7 @@
  *
  * There is no text chat on purpose (young players): only friendly emotes.
  */
+import { champion } from '../raceHud';
 import { create } from 'zustand';
 import { makeTransport, type Link, type NetError, type Transport } from './transport';
 import { useGame, type AnettEmote } from '../store';
@@ -74,6 +75,8 @@ export interface Sample {
   jeep: [number, number, number, number] | null;
   /** in a friends' jeep race: [race id, progress 0..1, finish time in s or -1] */
   rc?: [string, number, number] | null;
+  /** wears the champion's crown */
+  cr?: boolean;
 }
 
 /** the player's own friends' race status (written by the jeep race, sent with every update) */
@@ -197,7 +200,7 @@ function onSample(m: Extract<Msg, { k: 'st' }>) {
   }
   const now = performance.now();
   r.lastAt = now;
-  r.samples.push({ t: now, w: m.w, x: m.x, y: m.y, z: m.z, f: m.f, sp: m.sp, air: m.air, vy: m.vy, pose: m.pose, ph: m.ph, jeep: m.jeep, rc: m.rc ?? null });
+  r.samples.push({ t: now, w: m.w, x: m.x, y: m.y, z: m.z, f: m.f, sp: m.sp, air: m.air, vy: m.vy, pose: m.pose, ph: m.ph, jeep: m.jeep, rc: m.rc ?? null, cr: !!m.cr });
   if (r.samples.length > 30) r.samples.splice(0, r.samples.length - 30);
   const f = useNet.getState().friends[id];
   if (f && f.world !== m.w) setFriend(id, { world: m.w });
@@ -310,6 +313,7 @@ function sendState() {
     ph: r2(player.ride?.phase ?? 0),
     jeep: driving && v ? [r2(v.x), r2(v.y), r2(v.z), r2(v.heading)] : null,
     rc: netRace.id ? [netRace.id, Math.round(netRace.p * 1000) / 1000, r2(netRace.ft)] : null,
+    cr: champion.crown || undefined,
   };
   broadcast(m);
 }

@@ -2,6 +2,17 @@
  * Local progress persistence (browser storage).
  * Everything is wrapped in try/catch: private windows or blocked storage must never break the game.
  */
+/** one line on the race record board */
+export interface RaceRecord {
+  /** unique key (race + player), so a finish is only written once */
+  k: string;
+  t: number;
+  name: string;
+  icon: string;
+  kind: 'kusut' | 'friends';
+  me?: boolean;
+}
+
 export interface SaveData {
   version: 1;
   completedWorlds: string[];
@@ -42,6 +53,8 @@ export interface SaveData {
   /** won the jeep race against Grumble (acorns once), best time in seconds */
   rallyWon?: boolean;
   rallyBest?: number;
+  /** the record board at the jeep race start: fastest finishes (yours and friends') */
+  raceRecords?: RaceRecord[];
   /** let all the wish lanterns fly at the night festival (acorns once) */
   nightFest?: boolean;
   /** festival passport (Pak Bruno): ferris ride and maypole dance done, met Bruno, crowned festival champion */

@@ -22,4 +22,7 @@ export interface RaceHudState {
   rivals?: { icon: string; p: number }[];
 }
 
+/** the race champion's crown (this play session): won the last friends' race, or beat Grumble */
+export const champion = { crown: false };
+
 export const useRaceHud = create<{ hud: RaceHudState | null }>(() => ({ hud: null }));
