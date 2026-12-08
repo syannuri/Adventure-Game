@@ -550,6 +550,7 @@ export const en = {
     twig: 'Twigs found!',
     twigCount: (n: number, t: number) => `${n} of ${t} bundles`,
   },
+  records: { title: 'Record Board', empty: 'No records yet. Let\'s race!', crown: 'Champion crown!', crownText: 'You wear the racing champion\'s crown!', newRecord: 'New record!', you: 'You' },
   race: { behindFriend: 'A friend is in front!', getReady: 'Get ready, friends are joining…', go: 'Go!', sec: 's', ahead: 'You are in front!', behind: 'The duck is in front!', behindKusut: 'Grumble is in front!' },
   shop: {
     title: "Kiki's Shop",

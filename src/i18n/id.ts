@@ -551,6 +551,7 @@ export const id: Dict = {
     twig: 'Ranting ditemukan!',
     twigCount: (n, t) => `${n} dari ${t} ikat`,
   },
+  records: { title: 'Papan Rekor', empty: 'Belum ada rekor. Ayo balapan!', crown: 'Mahkota juara!', crownText: 'Kamu memakai mahkota juara balap!', newRecord: 'Rekor baru!', you: 'Kamu' },
   race: { behindFriend: 'Teman di depan!', getReady: 'Siap-siap, teman sedang bergabung…', go: 'Ayo!', sec: 'dtk', ahead: 'Kamu di depan!', behind: 'Bebek di depan!', behindKusut: 'Kusut di depan!' },
   shop: {
     title: 'Toko Kiki',

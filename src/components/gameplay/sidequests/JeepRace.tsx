@@ -13,7 +13,7 @@
  * same moment for all of them (Grumble stays parked). Each player drives their own jeep through
  * the gates; the HUD shows everyone's progress and your place when you cross the finish.
  */
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useGame, type DialogueLine } from '../../../systems/store';
@@ -23,14 +23,14 @@ import { registerInteractable } from '../interaction/interactions';
 import { terrainHeight } from '../../worlds/EnchantedForest/layout';
 import { jeepControl, jeepEvents, jeepState, roadPoint } from '../vehicles/Jeep';
 import { Kusut } from '../../characters/npc/Kusut';
-import { useRaceHud } from '../../../systems/raceHud';
+import { champion, useRaceHud } from '../../../systems/raceHud';
 import { audio } from '../../audio/audioEngine';
 import { spawnBurst } from '../../effects/Bursts';
 import { tr } from '../../../i18n';
-import { writeSave } from '../../../systems/save';
+import { writeSave, type RaceRecord } from '../../../systems/save';
 import { rewardAcorns } from '../shop/KikiShopQuest';
 import { angleDelta, clamp, damp } from '../../../utils/math';
-import { animalInfo, netHooks, netRace, raceSlot, remotes, sendRaceInvite, useNet, worldKey, type RaceInvite } from '../../../systems/net/session';
+import { animalInfo, friendName, myAnimal, netHooks, netRace, raceSlot, remotes, sendRaceInvite, useNet, worldKey, type RaceInvite } from '../../../systems/net/session';
 
 // ------------------------------------------------------------------ the course
 
@@ -113,6 +113,11 @@ const friendGrid = (slot: number) => {
   const row = Math.floor(slot / 2);
   return { x: p.x + p.nx * LANE * side + p.dx * 3.8 * row, z: p.z + p.nz * LANE * side + p.dz * 3.8 * row, heading: Math.atan2(-p.dx, -p.dz) };
 };
+/** the record board, on Grumble's side of the road just before the start */
+const BOARD = (() => {
+  const p = dirAt(0.73);
+  return { x: p.x - p.nx * 5.6, z: p.z - p.nz * 5.6, heading: Math.atan2(p.nx, p.nz) };
+})();
 /** time to get ready before a friends' race starts */
 const FRIEND_WAIT = 12000;
 
@@ -165,6 +170,25 @@ function begin() {
   cameraState.pitch = 0.3;
 }
 
+/** add a finish to the record board (keeps the fastest few); returns true for a new best */
+function addRecord(r: RaceRecord) {
+  const save = useGame.getState().save;
+  const list = save.raceRecords ?? [];
+  if (list.some((x) => x.k === r.k)) return false;
+  const next = [...list, { ...r, t: Math.round(r.t * 10) / 10 }].sort((a, b) => a.t - b.t).slice(0, 6);
+  if (!next.some((x) => x.k === r.k)) return false;
+  const s = { ...useGame.getState().save, raceRecords: next };
+  writeSave(s);
+  useGame.setState({ save: s });
+  return next[0].k === r.k;
+}
+const meOnBoard = () => (useNet.getState().status === 'online' ? { name: friendName({ animal: myAnimal() }), icon: animalInfo(myAnimal()).emoji } : { name: 'Anet', icon: '🚙' });
+
+function crownMe(on: boolean) {
+  if (on && !champion.crown) window.setTimeout(() => toast(tr().records.crown, tr().records.crownText, '👑'), 1600);
+  champion.crown = on;
+}
+
 /** line up for a friends' race (started by me or by a friend) */
 function beginFriends(rid: string, startAt: number) {
   const g = useGame.getState();
@@ -192,7 +216,10 @@ function rivals() {
     const rc = r.samples[r.samples.length - 1]?.rc;
     if (!rc || rc[0] !== race.rid) continue;
     const prev = seen.get(id);
-    seen.set(id, { icon: friends[id] ? animalInfo(friends[id].animal).emoji : (prev?.icon ?? '🚗'), p: rc[1], ft: prev && prev.ft >= 0 ? prev.ft : rc[2] });
+    const icon = friends[id] ? animalInfo(friends[id].animal).emoji : (prev?.icon ?? '🚗');
+    const ft = prev && prev.ft >= 0 ? prev.ft : rc[2];
+    seen.set(id, { icon, p: rc[1], ft });
+    if (ft >= 0 && !(prev && prev.ft >= 0) && friends[id]) addRecord({ k: `${race.rid}-${id}`, t: ft, kind: 'friends', name: friendName(friends[id]), icon });
   }
   return [...seen.values()];
 }
@@ -207,6 +234,8 @@ function finishFriends() {
   const place = 1 + rivals().filter((r) => r.ft >= 0 && r.ft < race.time).length;
   const medal = ['🥇', '🥈', '🥉', '🏅'][Math.min(3, place - 1)];
   toast(tr().together.racePlace(place), `⏱ ${race.time.toFixed(1)} ${tr().race.sec}`, medal);
+  if (addRecord({ k: `${race.rid}-me`, t: race.time, kind: 'friends', me: true, ...meOnBoard() })) window.setTimeout(() => toast(tr().records.newRecord, `⏱ ${race.time.toFixed(1)} ${tr().race.sec}`, '📋'), 800);
+  crownMe(place === 1);
   if (place === 1) {
     jeepEvents.cheer = performance.now();
     audio.sfx('cheer');
@@ -251,6 +280,8 @@ function finish(won: boolean) {
     writeSave(save);
     useGame.setState({ save });
     if (!g.save.rallyWon) rewardAcorns(4);
+    if (addRecord({ k: `kusut-${Date.now()}`, t: race.time, kind: 'kusut', me: true, ...meOnBoard() })) toast(tr().records.newRecord, `⏱ ${race.time.toFixed(1)} ${tr().race.sec}`, '📋');
+    crownMe(true);
     const p = roadPoint(GATE_F[GATE_F.length - 1]);
     const colors = ['#ff8fb3', '#ffd23f', '#9df07a', '#7fd6ff', '#c9a7ff'];
     for (let i = 0; i < 8; i++) window.setTimeout(() => spawnBurst(p.x + (Math.random() - 0.5) * 4, terrainHeight(p.x, p.z) + 2 + Math.random() * 2, p.z + (Math.random() - 0.5) * 4, colors[i % 5], 30, { speed: 3 }), i * 180);
@@ -404,7 +435,10 @@ export function JeepRace() {
     });
     // the kart is solid while it is parked
     const w = getWorldPhysics();
-    const cols: CircleCollider[] = [{ x: WAIT.x, z: WAIT.z, r: 1.1 }];
+    const cols: CircleCollider[] = [
+      { x: WAIT.x, z: WAIT.z, r: 1.1 },
+      { x: BOARD.x, z: BOARD.z, r: 1.2 },
+    ];
     w.colliders.push(...cols);
     // friends' race (online play): the flag across the road invites everyone in the room
     const friendHere = () => {
@@ -432,7 +466,7 @@ export function JeepRace() {
       if (inv.startAt - performance.now() < 1200) return;
       beginFriends(inv.rid, inv.startAt);
     };
-    (window as unknown as { __anettRace2: unknown }).__anettRace2 = { race, WAIT, FLAG, GATE_F, gateAt: (i: number) => roadPoint(GATE_F[i]), begin, beginFriends, PATH_LEN, FINISH_S };
+    (window as unknown as { __anettRace2: unknown }).__anettRace2 = { race, WAIT, FLAG, GATE_F, gateAt: (i: number) => roadPoint(GATE_F[i]), begin, beginFriends, champion, BOARD, PATH_LEN, FINISH_S };
     return () => {
       off();
       offFlag();
@@ -455,6 +489,8 @@ export function JeepRace() {
       kk.z = WAIT.z;
       kk.heading = WAIT.heading;
     }
+    // after my finish, keep listening for friends crossing the line (record board)
+    if (race.mode === 'friends' && netRace.id === race.rid && (race.phase === 'done' || race.phase === 'idle')) rivals();
     if (race.phase === 'count' && race.mode === 'friends') {
       // friends' race: everyone counts down to the same moment
       const left = (race.startAt - performance.now()) / 1000;
@@ -611,7 +647,93 @@ export function JeepRace() {
       ))}
       <GrumbleKart kartRef={kart} kusutRef={kusut} />
       {online && <FriendsFlag />}
+      <RecordBoard />
     </>
+  );
+}
+
+/** the record board: a wooden sign with the fastest finishes */
+function RecordBoard() {
+  const records = useGame((s) => s.save.raceRecords);
+  const lang = useGame((s) => s.save.settings.language);
+  const [fontsIn, setFontsIn] = useState(0);
+  useEffect(() => {
+    document.fonts?.ready.then(() => setFontsIn(1));
+  }, []);
+  const tex = useMemo(() => {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 400;
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
+    return t;
+  }, []);
+  useEffect(() => {
+    const c = tex.image as HTMLCanvasElement;
+    const g = c.getContext('2d')!;
+    const tt = tr();
+    g.fillStyle = '#fff4d6';
+    g.fillRect(0, 0, 512, 400);
+    g.fillStyle = '#ffcf3a';
+    g.fillRect(0, 0, 512, 76);
+    g.fillStyle = '#5a3515';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    const EMO = '"Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif';
+    g.font = `46px ${EMO}`;
+    g.fillText('🏆', 52, 40);
+    g.fillText('🏆', 460, 40);
+    g.font = "800 44px 'Luckiest Guy', 'Baloo 2', Nunito, sans-serif";
+    g.fillText(tt.records.title, 256, 42);
+    const list = records ?? [];
+    if (!list.length) {
+      g.font = "800 32px 'Baloo 2', Nunito, sans-serif";
+      g.fillStyle = '#8a6a45';
+      g.fillText(tt.records.empty, 256, 230);
+    }
+    list.forEach((r, i) => {
+      const y = 112 + i * 52;
+      if (i % 2 === 0) {
+        g.fillStyle = 'rgba(255, 207, 58, 0.22)';
+        g.fillRect(14, y - 25, 484, 50);
+      }
+      g.font = `34px ${EMO}`;
+      g.textAlign = 'center';
+      g.fillText(i < 3 ? ['🥇', '🥈', '🥉'][i] : `${i + 1}`, 46, y + 2);
+      g.fillText(r.icon, 100, y + 2);
+      g.textAlign = 'left';
+      g.fillStyle = r.me ? '#c2185b' : '#4a2c10';
+      g.font = "800 32px 'Baloo 2', Nunito, sans-serif";
+      g.fillText(r.me ? `${r.name} (${tt.records.you})` : r.name, 132, y + 2);
+      g.textAlign = 'right';
+      g.fillStyle = '#2f5d2a';
+      g.fillText(`${r.t.toFixed(1)} ${tt.race.sec}`, 490, y + 2);
+    });
+    tex.needsUpdate = true;
+  }, [records, lang, tex, fontsIn]);
+  const y = terrainHeight(BOARD.x, BOARD.z);
+  return (
+    <group position={[BOARD.x, y, BOARD.z]} rotation-y={BOARD.heading} name="race-record-board">
+      {[-1.05, 1.05].map((x) => (
+        <mesh key={x} position={[x, 1.0, -0.04]} castShadow>
+          <cylinderGeometry args={[0.07, 0.09, 2.0, 8]} />
+          <meshStandardMaterial color="#8c6a43" roughness={0.85} />
+        </mesh>
+      ))}
+      <mesh position={[0, 1.75, -0.06]} castShadow>
+        <boxGeometry args={[2.42, 1.92, 0.08]} />
+        <meshStandardMaterial color="#a8743f" roughness={0.8} />
+      </mesh>
+      <mesh position={[0, 1.75, 0]}>
+        <planeGeometry args={[2.2, 1.72]} />
+        <meshStandardMaterial map={tex} roughness={0.9} />
+      </mesh>
+      <mesh position={[0, 2.86, -0.04]}>
+        <coneGeometry args={[0.16, 0.3, 5]} />
+        <meshStandardMaterial color="#ffcf3a" metalness={0.4} roughness={0.3} />
+      </mesh>
+    </group>
   );
 }
 
