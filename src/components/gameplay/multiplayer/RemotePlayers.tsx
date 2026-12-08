@@ -1,19 +1,17 @@
 /**
- * Friends in online play: each friend is another Anet (in her own outfit) with an animal name
- * badge over her head. Her movement is smoothed from the samples the network delivers, a little
+ * Friends in online play: each friend is the cute leafy monster (a Krea model) with an animal name
+ * badge over its head. The model has no skeleton, so it is brought to life by squash, bob, sway and
+ * hops (walking, jumping, emotes, sitting in the jeep). Her movement is smoothed from the samples the network delivers, a little
  * in the past so there are always two samples to blend between.
  */
-import { useMemo, useRef } from 'react';
+import { Suspense, useEffect, useMemo, useRef } from 'react';
+import { useGLTF } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { AnettModel, type AnettRig } from '../../characters/Anett/AnettModel';
-import { AnettAnimator } from '../../characters/Anett/AnettAnimator';
-import type { AnimState } from '../../characters/Anett/AnettAnimations';
-import { EquippedContext } from '../../characters/Anett/equipped';
 import { animalInfo, emoteInfo, friendName, localEmote, remotes, useNet, worldKey, type Friend, type Sample } from '../../../systems/net/session';
 import { player } from '../../../systems/playerState';
 import { useT } from '../../../i18n/useT';
-import { angleDelta, clamp, damp, lerp } from '../../../utils/math';
+import { angleDelta, clamp, damp, lerp, smoothstep } from '../../../utils/math';
 import { contactShadowTexture } from '../../effects/textures';
 import { audio } from '../../audio/audioEngine';
 
@@ -93,7 +91,7 @@ function bubbleTexture(icon: string) {
 }
 
 /** the emoji bubble popping over an Anet's head */
-function EmoteBubble({ source }: { source: () => { e: string | null; at: number } | null }) {
+function EmoteBubble({ source, height }: { source: () => { e: string | null; at: number } | null; height: number }) {
   const sprite = useRef<THREE.Sprite>(null!);
   const mat = useMemo(() => new THREE.SpriteMaterial({ transparent: true, depthTest: false, depthWrite: false }), []);
   const shown = useRef<string | null>(null);
@@ -114,7 +112,7 @@ function EmoteBubble({ source }: { source: () => { e: string | null; at: number 
     const out = age > EMOTE_SECS - 0.3 ? (EMOTE_SECS - age) / 0.3 : 1;
     const k = Math.max(0.01, pop * out) * 0.7;
     sprite.current.scale.set(k, k * 1.1, 1);
-    sprite.current.position.y = 2.62 + Math.sin(age * 5) * 0.03;
+    sprite.current.position.y = height + Math.sin(age * 5) * 0.03;
   });
   return <sprite ref={sprite} material={mat} renderOrder={20} visible={false} />;
 }
@@ -185,19 +183,40 @@ function sampleAt(samples: Sample[], rt: number, out: { a: Sample; b: Sample; k:
   out.k = 1;
 }
 
+export const MONSTER_URL = `${import.meta.env.BASE_URL}models/friend-monster.glb`;
+
+/** one friend's copy of the monster model */
+function MonsterMesh() {
+  const gltf = useGLTF(MONSTER_URL);
+  const obj = useMemo(() => {
+    const o = gltf.scene.clone(true);
+    o.traverse((m) => {
+      const mesh = m as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      mesh.castShadow = true;
+      mesh.receiveShadow = false;
+      const mat = mesh.material as THREE.MeshStandardMaterial;
+      // the generated material is marked fully metallic; a furry monster is not
+      mat.metalness = 0;
+      mat.envMapIntensity = 0.9;
+    });
+    return o;
+  }, [gltf]);
+  return <primitive object={obj} />;
+}
+
 function FriendAnet({ friend }: { friend: Friend }) {
   useT(); // re-render the name badge when the language changes
   const group = useRef<THREE.Group>(null!);
   const body = useRef<THREE.Group>(null!);
   const jeep = useRef<THREE.Group>(null!);
   const blob = useRef<THREE.Mesh>(null!);
-  const rig = useRef<AnettRig>(null);
-  const animator = useMemo(() => new AnettAnimator(), []);
+  const pose = useRef<THREE.Group>(null!);
   const blobTex = useMemo(() => contactShadowTexture(), []);
   const info = animalInfo(friend.animal);
   const name = friendName(friend);
   const tag = useMemo(() => nameTagTexture(info.emoji, name, info.color), [info, name]);
-  const st = useRef({ x: 0, y: 0, z: 0, f: 0, sp: 0, init: false, emoteAt: 0, pick: { a: null as unknown as Sample, b: null as unknown as Sample, k: 1 } });
+  const st = useRef({ x: 0, y: 0, z: 0, f: 0, sp: 0, t: 0, walk: 0, air: false, land: 0, init: false, emoteAt: 0, pick: { a: null as unknown as Sample, b: null as unknown as Sample, k: 1 } });
 
   useFrame((_, rawDt) => {
     const dt = Math.min(rawDt, 1 / 20);
@@ -244,8 +263,7 @@ function FriendAnet({ friend }: { friend: Friend }) {
       jeep.current.rotation.y = ja[3] + angleDelta(ja[3], jp[3]) * k;
     }
 
-    // what she is doing: riding pose > emote > walking about
-    let action: AnimState | null = (b.pose as AnimState | null) ?? null;
+    // what it is doing: riding > emote > walking about
     const emo = r.emote;
     if (emo && emo.at !== s.emoteAt) {
       s.emoteAt = emo.at;
@@ -253,13 +271,44 @@ function FriendAnet({ friend }: { friend: Friend }) {
       const dist = Math.hypot(player.position.x - s.x, player.position.z - s.z);
       if (dist < 18) audio.sfx('pop', { pitch: 1.3, volume: 0.6 * (1 - dist / 18) });
     }
-    if (!action && emo) {
-      const ei = emoteInfo(emo.e);
-      const age = (performance.now() - emo.at) / 1000;
-      if (ei.anim && age < (emo.e === 'dance' ? 2.4 : 1.6)) action = ei.anim;
+    s.t += dt;
+    s.walk += dt * s.sp * 2.3;
+    if (s.air && !b.air) s.land = 1;
+    s.air = b.air;
+    s.land = Math.max(0, s.land - dt * 5);
+    const moving = b.pose ? 0 : smoothstep(0.1, 1.5, s.sp);
+    let lift = Math.abs(Math.sin(s.walk)) * 0.07 * moving;
+    let roll = Math.sin(s.walk) * 0.1 * moving;
+    let lean = clamp(s.sp / 6, 0, 1) * 0.12 * moving;
+    let yaw = 0;
+    let sy = 1 + Math.sin(s.t * 2.2) * 0.018 * (1 - moving); // breathing
+    if (b.air && !b.pose) sy = b.vy > 0 ? 1.08 : 0.98;
+    sy -= s.land * 0.12;
+    const age = emo ? (performance.now() - emo.at) / 1000 : 99;
+    if (!b.pose && emo && age < (emo.e === 'dance' ? 2.4 : 1.6)) {
+      if (emo.e === 'wave') roll = Math.sin(age * 12) * 0.2;
+      else if (emo.e === 'dance') {
+        yaw = age * Math.PI * 2 * 0.9;
+        lift += Math.abs(Math.sin(age * 8)) * 0.12;
+        roll = Math.sin(age * 8) * 0.12;
+      } else if (emo.e === 'party') {
+        const h = Math.abs(Math.sin(age * 6.5));
+        lift += h * 0.38;
+        sy *= 1 + (h - 0.5) * 0.08;
+      } else if (emo.e === 'heart') sy *= 1 + Math.sin(age * 12) * 0.05 * (1 - age / 1.6);
+      lean = 0;
     }
-    if (b.pose && b.ph !== undefined) animator.phase = b.ph;
-    animator.update(rig.current, dt, { speed: b.pose ? 0 : s.sp, airborne: !b.pose && b.air, vy: b.vy, land: 0, action, overlay: 0, idleTime: 0 });
+    if (b.pose) {
+      // sitting in a ride: up on the jeep seat (legs tucked into the body), squashed a bit, gentle bounce
+      lift = 0.42 + Math.abs(Math.sin(s.t * 7)) * 0.015;
+      sy = 0.9;
+      roll = 0;
+      lean = -0.05;
+    }
+    const sxz = 1 / Math.sqrt(sy);
+    pose.current.position.y = lift;
+    pose.current.rotation.set(lean, yaw, roll, 'YXZ');
+    pose.current.scale.set(sxz, sy, sxz);
 
     blob.current.visible = !b.air && !b.pose;
   });
@@ -268,17 +317,19 @@ function FriendAnet({ friend }: { friend: Friend }) {
     <group ref={group} visible={false}>
       <FriendJeep paint={friend.paint} jeepRef={jeep} />
       <group ref={body} name={'friend-' + friend.id}>
-        <EquippedContext.Provider value={friend.eq}>
-          <AnettModel ref={rig} />
-        </EquippedContext.Provider>
+        <group ref={pose}>
+          <Suspense fallback={null}>
+            <MonsterMesh />
+          </Suspense>
+        </group>
         <mesh ref={blob} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]} renderOrder={-1}>
-          <planeGeometry args={[0.62, 0.5]} />
+          <planeGeometry args={[0.85, 0.6]} />
           <meshBasicMaterial map={blobTex} color="#2a1a30" transparent opacity={0.3} depthWrite={false} />
         </mesh>
-        <sprite position={[0, 2.02, 0]} scale={[1.3, 0.39, 1]} renderOrder={19}>
+        <sprite position={[0, 1.66, 0]} scale={[1.3, 0.39, 1]} renderOrder={19}>
           <spriteMaterial map={tag} transparent depthTest={false} depthWrite={false} />
         </sprite>
-        <EmoteBubble source={() => remotes.get(friend.id)?.emote ?? null} />
+        <EmoteBubble source={() => remotes.get(friend.id)?.emote ?? null} height={2.1} />
       </group>
     </group>
   );
@@ -290,7 +341,7 @@ function OwnBubble() {
   useFrame(() => g.current.position.copy(player.position));
   return (
     <group ref={g}>
-      <EmoteBubble source={() => localEmote} />
+      <EmoteBubble source={() => localEmote} height={2.25} />
     </group>
   );
 }
@@ -298,6 +349,9 @@ function OwnBubble() {
 export function RemotePlayers() {
   const online = useNet((s) => s.status === 'online');
   const friends = useNet((s) => s.friends);
+  useEffect(() => {
+    if (online) useGLTF.preload(MONSTER_URL);
+  }, [online]);
   if (!online) return null;
   return (
     <>
