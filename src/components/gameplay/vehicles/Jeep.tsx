@@ -22,6 +22,7 @@ import { spawnBurst, spawnDust } from '../../effects/Bursts';
 import { tr } from '../../../i18n';
 import { writeSave } from '../../../systems/save';
 import { rewardAcorns } from '../shop/KikiShopQuest';
+import { CargoModel, JOB_CARGO } from './Cargo';
 
 /** shared with the crowd: when the horn was last honked / when the festival cheered (performance.now ms) */
 export const jeepEvents = { honk: -1e9, cheer: -1e9 };
@@ -196,6 +197,8 @@ export function Jeep() {
   const steerR = useRef<THREE.Group>(null!);
   const st = useRef({ x: JEEP_HOME.x, z: JEEP_HOME.z, y: 0, heading: JEEP_HOME.facing, speed: 0, steer: 0, pitch: 0, roll: 0, spin: 0, bonk: 0, dust: 0, splash: 0, bounce: 0, camDist: 0, introShown: false });
   const seatW = useMemo(() => new THREE.Vector3(), []);
+  /** the delivery job whose cargo rides in the back (-1 = empty) */
+  const cargoJob = useGame((s) => (s.level.jeep.cargo ? s.level.jeep.job : -1));
 
   const getOut = () => {
     const s = st.current;
@@ -550,6 +553,11 @@ export function Jeep() {
           <mesh material={m.seat} position={[0, 0.86, -0.95]}>
             <boxGeometry args={[1.3, 0.12, 0.45]} />
           </mesh>
+          {cargoJob >= 0 && (
+            <group position={[0, 0.92, -0.97]}>
+              <CargoModel kind={JOB_CARGO[cargoJob]} />
+            </group>
+          )}
           {/* steering wheel (right-hand drive) */}
           <group position={[-0.36, 1.12, 0.3]} rotation-x={-1.05}>
             <group ref={wheel}>

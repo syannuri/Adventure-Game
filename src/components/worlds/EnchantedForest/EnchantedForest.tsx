@@ -19,6 +19,7 @@ import { Birds, Butterflies } from './Critters';
 import { Festival } from './Festival';
 import { Jeep } from '../../gameplay/vehicles/Jeep';
 import { FestivalFun } from '../../gameplay/sidequests/FestivalFun';
+import { JeepDelivery } from '../../gameplay/sidequests/JeepDelivery';
 import { StickerWatcher } from '../../gameplay/stickers/StickerWatcher';
 import { AnettController } from '../../characters/Anett/AnettController';
 import { Fairy } from '../../characters/npc/Fairy';
@@ -106,6 +107,7 @@ export function EnchantedForest() {
       <Festival quality={quality} />
       <Jeep />
       <FestivalFun />
+      <JeepDelivery />
       <ForestQuest />
       <InteractionSystem />
       <AnettController spawn={spawn} />

@@ -33,6 +33,8 @@ export interface SaveData {
   balloonBest?: number;
   /** won the ring toss prize at the festival (the acorns are given once) */
   ringChamp?: boolean;
+  /** jeep deliveries finished (they are done in order) */
+  deliveries?: number;
   treehouse?: { stage: number; twigs: string[]; seen: boolean };
 }
 
