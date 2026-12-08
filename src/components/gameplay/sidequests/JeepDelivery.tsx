@@ -29,7 +29,7 @@ export const DELIVERY_BOARD = { x: 9.6, z: 17.0 };
 export const JOBS = [
   { pick: { x: 5.2, z: 1.9 }, drop: { x: GREEN.x + Math.sin(GREEN.rot) * 3.3, z: GREEN.z + Math.cos(GREEN.rot) * 3.3 } },
   { pick: { x: STAGE.x + 5, z: STAGE.z + 1.5 }, drop: { x: 1.0, z: 23.2 } },
-  { pick: { x: 18.5, z: 17.4 }, drop: { x: STAGE.x + 5, z: STAGE.z + 1.5 } },
+  { pick: { x: 19.2, z: 18.9 }, drop: { x: STAGE.x + 5, z: STAGE.z + 1.5 } },
 ];
 const REACH = 2.7;
 
