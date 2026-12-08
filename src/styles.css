@@ -1026,7 +1026,7 @@ html.ios-full .ui-layer, html.ios-full .menu-backdrop, html.ios-full .game-canva
 .passport-ring { position: relative; width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: #f3ead6; }
 .passport-icon { font-size: 34px; filter: grayscale(1); opacity: 0.35; }
 .passport-stamp.done .passport-icon { filter: none; opacity: 1; }
-.passport-stamp.done .passport-ring { background: #fff3c4; box-shadow: 0 0 0 4px #ffd23f; }
+.passport-stamp.done .passport-ring { background: #fff3c4; box-shadow: 0 0 0 4px #ffd23f; margin-bottom: 10px; }
 .passport-ink { position: absolute; bottom: -6px; left: 50%; transform: translateX(-50%) rotate(-10deg); background: #e0405a; color: #fff; font-size: 11px; font-weight: 800; padding: 1px 7px; border-radius: 6px; white-space: nowrap; }
 .passport-stamp .name { font-weight: 800; font-size: 15px; color: #3b1a78; line-height: 1.15; }
 .passport-bonus { font-size: 11px; font-weight: 800; color: #7b5cff; }
