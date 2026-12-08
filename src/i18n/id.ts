@@ -337,6 +337,28 @@ export const id: Dict = {
     completeTitle: 'Juara Hutan!',
     completeHelped: 'Kamu memenangkan Pertandingan Besar Hutan, dan Si Kusut menjadi teman semua!',
   },
+  jeepRace: {
+    talk: 'Tantang Si Kusut lomba jeep',
+    intro: [
+      { speaker: 'kusut', text: 'Hmph! Jeepmu kecil. Kart-Kusut milikku paling cepat di seluruh hutan!' },
+      { speaker: 'kusut', text: 'Ayo lomba: lewat jalan ke bendera putar dekat hutan, lalu kembali lewat gerbang balon. Lewati semua gerbang bendera berurutan, yang menyala itu gerbang berikutnya!' },
+      { speaker: 'anett', text: 'Siap! Bersedia…' },
+    ],
+    introFriend: [
+      { speaker: 'kusut', text: 'Anet! Kart-Kusut sudah kusemir mengilap. Lomba lagi? Ke bendera putar lalu kembali ke gerbang balon!' },
+      { speaker: 'anett', text: 'Ayo! Bersedia…' },
+    ],
+    win: [
+      { speaker: 'kusut', text: 'Haaah? Kamu mengalahkan kartku! Hmph… baiklah, kamu menyetir hebat sekali. Selamat, Anet!' },
+    ],
+    lose: [
+      { speaker: 'kusut', text: 'Hehe, Kart-Kusut menang! Tapi kamu hampir menyusul. Mau lomba lagi? Datang saja ke sini!' },
+    ],
+    winTitle: 'Juara reli!',
+    gate: 'Gerbang bendera!',
+    missed: 'Lewati gerbang yang menyala',
+    quit: 'Lomba berhenti',
+  },
   deliver: {
     board: 'Lihat papan kiriman',
     loadedTitle: 'Dimuat!',

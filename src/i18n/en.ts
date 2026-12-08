@@ -336,6 +336,28 @@ export const en = {
     completeTitle: 'Forest Champion!',
     completeHelped: 'You won the Great Forest Match, and Grumble became everyone’s friend!',
   },
+  jeepRace: {
+    talk: 'Race Grumble in the jeep',
+    intro: [
+      { speaker: 'kusut', text: 'Hmph! Your jeep is tiny. My Grumble-kart is the fastest thing in the forest!' },
+      { speaker: 'kusut', text: 'Race me: down the road to the turning flag by the forest, then back under the balloon arch. Drive through every flag gate in order, the shining one is next!' },
+      { speaker: 'anett', text: 'Deal! Ready, steady…' },
+    ],
+    introFriend: [
+      { speaker: 'kusut', text: 'Anet! I polished my Grumble-kart. Race again? Down to the turning flag and back under the arch!' },
+      { speaker: 'anett', text: 'Yes! Ready, steady…' },
+    ],
+    win: [
+      { speaker: 'kusut', text: 'Whaaat? You beat my kart! Hmph… okay, that was really good driving. Well done, Anet!' },
+    ],
+    lose: [
+      { speaker: 'kusut', text: 'Hehe, Grumble-kart wins! But you were close. Want to race again? Just come and tell me!' },
+    ],
+    winTitle: 'Rally champion!',
+    gate: 'Flag gate!',
+    missed: 'Go through the shining gate',
+    quit: 'Race stopped',
+  },
   deliver: {
     board: 'Read the delivery board',
     loadedTitle: 'Loaded!',

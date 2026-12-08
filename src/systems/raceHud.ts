@@ -11,6 +11,12 @@ export interface RaceHudState {
   /** progress 0..1 of Anet's leaf and of the duck */
   me: number;
   duck: number;
+  /** other races (the jeep race) choose their own icons */
+  meIcon?: string;
+  rivalIcon?: string;
+  countIcon?: string;
+  /** the rival is Grumble ("Kusut di depan!") */
+  kusut?: boolean;
 }
 
 export const useRaceHud = create<{ hud: RaceHudState | null }>(() => ({ hud: null }));

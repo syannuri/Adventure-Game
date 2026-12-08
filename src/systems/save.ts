@@ -35,6 +35,9 @@ export interface SaveData {
   ringChamp?: boolean;
   /** jeep deliveries finished (they are done in order) */
   deliveries?: number;
+  /** won the jeep race against Grumble (acorns once), best time in seconds */
+  rallyWon?: boolean;
+  rallyBest?: number;
   treehouse?: { stage: number; twigs: string[]; seen: boolean };
 }
 
