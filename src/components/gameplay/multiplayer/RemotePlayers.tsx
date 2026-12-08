@@ -137,7 +137,7 @@ function FriendJeep({ paint, jeepRef }: { paint: string; jeepRef: React.RefObjec
     [-0.78, -1.0],
   ];
   return (
-    <group ref={jeepRef} visible={false}>
+    <group ref={jeepRef} visible={false} name="friend-jeep">
       <mesh material={mats.body} position={[0, 0.62, -0.15]} castShadow>
         <boxGeometry args={[1.5, 0.42, 1.9]} />
       </mesh>
@@ -267,7 +267,7 @@ function FriendAnet({ friend }: { friend: Friend }) {
   return (
     <group ref={group} visible={false}>
       <FriendJeep paint={friend.paint} jeepRef={jeep} />
-      <group ref={body}>
+      <group ref={body} name={'friend-' + friend.id}>
         <EquippedContext.Provider value={friend.eq}>
           <AnettModel ref={rig} />
         </EquippedContext.Provider>
