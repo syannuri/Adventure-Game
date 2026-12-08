@@ -17,6 +17,9 @@ export interface RaceHudState {
   countIcon?: string;
   /** the rival is Grumble ("Kusut di depan!") */
   kusut?: boolean;
+  /** friends' jeep race: every friend's progress (animal icons) */
+  friends?: boolean;
+  rivals?: { icon: string; p: number }[];
 }
 
 export const useRaceHud = create<{ hud: RaceHudState | null }>(() => ({ hud: null }));

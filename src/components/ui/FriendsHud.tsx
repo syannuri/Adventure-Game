@@ -5,7 +5,7 @@
  */
 import { useEffect, useState } from 'react';
 import { useGame } from '../../systems/store';
-import { animalInfo, EMOTES, friendName, remotes, sendEmote, useNet, worldKey, type Friend } from '../../systems/net/session';
+import { animalInfo, EMOTES, friendName, netHooks, remotes, sendEmote, useNet, worldKey, type Friend } from '../../systems/net/session';
 import { player } from '../../systems/playerState';
 import { groundHeightAt, resolveCollisions } from '../../systems/physics';
 import { audio } from '../audio/audioEngine';
@@ -70,6 +70,50 @@ function FriendBadge({ f, open, onToggle }: { f: Friend; open: boolean; onToggle
   );
 }
 
+/** "Ani wants a jeep race! [Join!] [Later]" — shown while there's still time to line up */
+function RaceInviteCard() {
+  const t = useT();
+  const invite = useNet((s) => s.invite);
+  const friends = useNet((s) => s.friends);
+  const dialogue = useGame((s) => !!s.dialogue);
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (!invite) return;
+    audio.sfx('horn');
+    const id = window.setInterval(() => tick((n) => n + 1), 250);
+    return () => window.clearInterval(id);
+  }, [invite]);
+  if (!invite) return null;
+  const left = invite.startAt - performance.now();
+  const from = friends[invite.from];
+  if (left < 1200 || !from || invite.world !== worldKey()) return null;
+  const close = () => useNet.setState({ invite: null });
+  return (
+    <div className="fh-invite">
+      <div className="fh-invite-text">
+        <span className="fh-invite-ico">🏁</span>
+        {t.together.raceInvite(friendName(from))}
+        <span className="fh-invite-sec">{Math.ceil(left / 1000)}</span>
+      </div>
+      <div className="fh-invite-btns">
+        <button
+          className="btn primary small"
+          disabled={dialogue}
+          onClick={() => {
+            netHooks.joinRace?.(invite);
+            close();
+          }}
+        >
+          🚙 {t.together.raceJoin}
+        </button>
+        <button className="btn small" onClick={close}>
+          {t.together.raceLater}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function FriendsHud() {
   const t = useT();
   const online = useNet((s) => s.status === 'online');
@@ -95,6 +139,7 @@ export function FriendsHud() {
   const list = Object.values(friends);
   return (
     <div className="friends-hud">
+      <RaceInviteCard />
       {role === 'host' && (
         <div className="fh-code" title={t.together.yourCode}>
           🔑 {code}

@@ -7,6 +7,11 @@
  * back under the balloon arch. Grumble drives his kart along the road; he eases off when he is far
  * ahead and pushes on when Anet is far ahead, so the race stays close. Winning the first time gives
  * acorns; losing just means "race again?". Getting out of the jeep stops the race.
+ *
+ * Online play adds the friends' race: the flag on the other side of the road invites everyone in
+ * the room. Friends who join line up on the grid in their own jeeps and the race starts at the
+ * same moment for all of them (Grumble stays parked). Each player drives their own jeep through
+ * the gates; the HUD shows everyone's progress and your place when you cross the finish.
  */
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
@@ -25,6 +30,7 @@ import { tr } from '../../../i18n';
 import { writeSave } from '../../../systems/save';
 import { rewardAcorns } from '../shop/KikiShopQuest';
 import { angleDelta, clamp, damp } from '../../../utils/math';
+import { animalInfo, netHooks, netRace, raceSlot, remotes, sendRaceInvite, useNet, worldKey, type RaceInvite } from '../../../systems/net/session';
 
 // ------------------------------------------------------------------ the course
 
@@ -95,6 +101,20 @@ const WAIT = (() => {
   const p = dirAt(0.76);
   return { x: p.x - p.nx * 3.2, z: p.z - p.nz * 3.2, heading: Math.atan2(-p.dx, -p.dz) };
 })();
+/** the friends' race flag, across the road from Grumble */
+const FLAG = (() => {
+  const p = dirAt(0.76);
+  return { x: p.x + p.nx * 3.4, z: p.z + p.nz * 3.4, heading: Math.atan2(-p.dx, -p.dz) };
+})();
+/** friends' grid: two lanes, rows of two behind each other */
+const friendGrid = (slot: number) => {
+  const p = dirAt(START_F);
+  const side = slot % 2 ? -1 : 1;
+  const row = Math.floor(slot / 2);
+  return { x: p.x + p.nx * LANE * side + p.dx * 3.8 * row, z: p.z + p.nz * LANE * side + p.dz * 3.8 * row, heading: Math.atan2(-p.dx, -p.dz) };
+};
+/** time to get ready before a friends' race starts */
+const FRIEND_WAIT = 12000;
 
 type Phase = 'idle' | 'count' | 'race' | 'done';
 export const race = {
@@ -109,6 +129,11 @@ export const race = {
   kusutDone: false,
   meDone: false,
   missedAt: 0,
+  /** racing Grumble, or friends online */
+  mode: 'kusut' as 'kusut' | 'friends',
+  rid: '',
+  /** performance.now() when the friends' race starts */
+  startAt: 0,
 };
 const COUNT = 3;
 
@@ -119,6 +144,7 @@ function toast(title: string, text: string, icon: string) {
 }
 
 function begin() {
+  race.mode = 'kusut';
   const me = startGrid(1);
   jeepControl.place?.(me.x, me.z, me.heading);
   jeepControl.enter?.();
@@ -139,8 +165,69 @@ function begin() {
   cameraState.pitch = 0.3;
 }
 
+/** line up for a friends' race (started by me or by a friend) */
+function beginFriends(rid: string, startAt: number) {
+  const g = useGame.getState();
+  if (g.dialogue) g.advanceDialogue();
+  begin();
+  race.mode = 'friends';
+  race.rid = rid;
+  race.startAt = startAt;
+  const me = friendGrid(raceSlot());
+  jeepControl.place?.(me.x, me.z, me.heading);
+  cameraState.yaw = me.heading + Math.PI;
+  netRace.id = rid;
+  netRace.p = 0;
+  netRace.ft = -1;
+  seen.clear();
+}
+
+/** friends' latest progress in the current race, remembered even after they stop sending it */
+const seen = new Map<string, { icon: string; p: number; ft: number }>();
+
+/** everyone in this friends' race and how far along they are */
+function rivals() {
+  const friends = useNet.getState().friends;
+  for (const [id, r] of remotes) {
+    const rc = r.samples[r.samples.length - 1]?.rc;
+    if (!rc || rc[0] !== race.rid) continue;
+    const prev = seen.get(id);
+    seen.set(id, { icon: friends[id] ? animalInfo(friends[id].animal).emoji : (prev?.icon ?? '🚗'), p: rc[1], ft: prev && prev.ft >= 0 ? prev.ft : rc[2] });
+  }
+  return [...seen.values()];
+}
+
+function finishFriends() {
+  race.phase = 'done';
+  jeepControl.onExit = null;
+  jeepControl.busy = false;
+  useRaceHud.setState({ hud: null });
+  netRace.ft = race.time;
+  netRace.p = 1;
+  const place = 1 + rivals().filter((r) => r.ft >= 0 && r.ft < race.time).length;
+  const medal = ['🥇', '🥈', '🥉', '🏅'][Math.min(3, place - 1)];
+  toast(tr().together.racePlace(place), `⏱ ${race.time.toFixed(1)} ${tr().race.sec}`, medal);
+  if (place === 1) {
+    jeepEvents.cheer = performance.now();
+    audio.sfx('cheer');
+    audio.sfx('achievement');
+    const p = roadPoint(GATE_F[GATE_F.length - 1]);
+    const colors = ['#ff8fb3', '#ffd23f', '#9df07a', '#7fd6ff', '#c9a7ff'];
+    for (let i = 0; i < 8; i++) window.setTimeout(() => spawnBurst(p.x + (Math.random() - 0.5) * 4, terrainHeight(p.x, p.z) + 2 + Math.random() * 2, p.z + (Math.random() - 0.5) * 4, colors[i % 5], 30, { speed: 3 }), i * 180);
+  } else audio.sfx('star', { pitch: 0.9 });
+  const rid = race.rid;
+  window.setTimeout(() => {
+    if (race.phase === 'done' && race.rid === rid) race.phase = 'idle';
+  }, 1500);
+  // keep telling friends our finish time for a while, so their places come out right
+  window.setTimeout(() => {
+    if (netRace.id === rid) netRace.id = null;
+  }, 120000);
+}
+
 function stop() {
-  if (race.phase === 'count' || race.phase === 'race') toast('🏁', tr().jeepRace.quit, '👾');
+  if (race.phase === 'count' || race.phase === 'race') toast('🏁', tr().jeepRace.quit, race.mode === 'friends' ? '🚙' : '👾');
+  if (race.mode === 'friends') netRace.id = null;
   race.phase = 'idle';
   jeepControl.hold = false;
   jeepControl.busy = false;
@@ -297,6 +384,7 @@ export function JeepRace() {
   const k = useRef({ x: WAIT.x, z: WAIT.z, heading: WAIT.heading, y: 0, spin: 0 });
   const lastHud = useRef(0);
   const kusutMode = useGame((s) => s.kusut);
+  const online = useNet((s) => s.status === 'online');
 
   useEffect(() => {
     if (kusutMode) return;
@@ -318,9 +406,37 @@ export function JeepRace() {
     const w = getWorldPhysics();
     const cols: CircleCollider[] = [{ x: WAIT.x, z: WAIT.z, r: 1.1 }];
     w.colliders.push(...cols);
-    (window as unknown as { __anettRace2: unknown }).__anettRace2 = { race, WAIT, GATE_F, gateAt: (i: number) => roadPoint(GATE_F[i]), begin, PATH_LEN, FINISH_S };
+    // friends' race (online play): the flag across the road invites everyone in the room
+    const friendHere = () => {
+      const me = worldKey();
+      return Object.values(useNet.getState().friends).some((f) => f.world === me);
+    };
+    const offFlag = registerInteractable({
+      id: 'jeep-race-friends',
+      x: FLAG.x,
+      z: FLAG.z,
+      radius: 3.0,
+      approach: 1.4,
+      label: () => tr().together.raceFlag,
+      verb: 'touch',
+      enabled: () => useNet.getState().status === 'online' && friendHere() && race.phase === 'idle',
+      onInteract: () => {
+        const rid = `${useNet.getState().myId}-${Date.now().toString(36)}`;
+        sendRaceInvite(rid, FRIEND_WAIT);
+        beginFriends(rid, performance.now() + FRIEND_WAIT);
+        toast('🏁', tr().together.raceSent, '🚙');
+      },
+    });
+    netHooks.joinRace = (inv: RaceInvite) => {
+      if (race.phase !== 'idle' && race.phase !== 'done') return;
+      if (inv.startAt - performance.now() < 1200) return;
+      beginFriends(inv.rid, inv.startAt);
+    };
+    (window as unknown as { __anettRace2: unknown }).__anettRace2 = { race, WAIT, FLAG, GATE_F, gateAt: (i: number) => roadPoint(GATE_F[i]), begin, beginFriends, PATH_LEN, FINISH_S };
     return () => {
       off();
+      offFlag();
+      netHooks.joinRace = null;
       w.colliders = w.colliders.filter((c) => !cols.includes(c));
       if (race.phase !== 'idle') stop();
     };
@@ -333,13 +449,25 @@ export function JeepRace() {
     const kk = k.current;
     const paused = g.paused || !!g.dialogue || g.screen !== 'playing';
 
-    if (race.phase === 'idle') {
-      // back at his parking spot, waiting for the next race
+    if (race.phase === 'idle' || race.mode === 'friends') {
+      // back at his parking spot, waiting for the next race (or watching the friends race)
       kk.x = WAIT.x;
       kk.z = WAIT.z;
       kk.heading = WAIT.heading;
     }
-    if (!paused && race.phase === 'count') {
+    if (race.phase === 'count' && race.mode === 'friends') {
+      // friends' race: everyone counts down to the same moment
+      const left = (race.startAt - performance.now()) / 1000;
+      const before = Math.ceil(COUNT - race.t);
+      race.t = COUNT - left;
+      const after = Math.ceil(left);
+      if (after !== before && after <= 3) audio.sfx(after > 0 ? 'tap' : 'star', { pitch: after > 0 ? 1 : 1.3 });
+      if (left <= 0) {
+        race.phase = 'race';
+        jeepControl.hold = false;
+        audio.sfx('horn');
+      }
+    } else if (!paused && race.phase === 'count') {
       const before = Math.ceil(COUNT - race.t);
       race.t += dt;
       const after = Math.ceil(COUNT - race.t);
@@ -353,8 +481,8 @@ export function JeepRace() {
         jeepControl.hold = false;
         audio.sfx('horn');
       }
-    } else if (!paused && race.phase === 'race') {
-      race.time += dt;
+    } else if ((!paused || race.mode === 'friends') && race.phase === 'race') {
+      race.time = race.mode === 'friends' ? (performance.now() - race.startAt) / 1000 : race.time + dt;
       // ---- Anet: gates in order
       const gp = roadPoint(GATE_F[race.gate]);
       if (Math.hypot(jeepState.x - gp.x, jeepState.z - gp.z) < 3.4) {
@@ -363,7 +491,8 @@ export function JeepRace() {
         spawnBurst(gp.x, terrainHeight(gp.x, gp.z) + 2.6, gp.z, race.gate === TURN + 1 ? '#ff6f91' : '#ffd23f', 20, { speed: 2 });
         if (race.gate >= GATE_F.length) {
           race.meDone = true;
-          finish(!race.kusutDone);
+          if (race.mode === 'friends') finishFriends();
+          else finish(!race.kusutDone);
         }
       }
       // where Anet is along the course (for Grumble's pacing and the HUD bar)
@@ -383,8 +512,14 @@ export function JeepRace() {
       }
       race.meIdx = bi;
       race.me = PATH_S[bi];
+      if (race.mode === 'friends') {
+        if (race.phase === 'race') netRace.p = clamp(race.me / FINISH_S, 0, 0.99);
+        if (race.time > 240) stop();
+      }
       // ---- Grumble: drives his line; eases off when far ahead, pushes on when behind
-      if (!race.kusutDone) {
+      if (race.mode === 'friends') {
+        /* Grumble stays parked and watches */
+      } else if (!race.kusutDone) {
         const lead = race.ks - race.me;
         const want = lead > 14 ? 5.2 : lead > 6 ? 6.6 : lead < -10 ? 8.4 : 7.4;
         const corner = race.ks > PATH_S[Math.floor(PATH.length * 0.46)] && race.ks < PATH_S[Math.floor(PATH.length * 0.56)] ? 0.55 : 1;
@@ -395,14 +530,16 @@ export function JeepRace() {
           audio.sfx('giggle', { pitch: 0.8 });
         }
       } else race.kv = Math.max(0, race.kv - dt * 6);
-      if (race.kusutDone) race.ks = Math.min(PATH_LEN - 0.01, race.ks + race.kv * dt);
-      const kp = pathAt(race.ks);
-      kk.x = kp.x;
-      kk.z = kp.z;
-      kk.heading += angleDelta(kk.heading, kp.heading) * damp(8, dt);
-      kk.spin += (race.kv / 0.34) * dt;
+      if (race.kusutDone && race.mode === 'kusut') race.ks = Math.min(PATH_LEN - 0.01, race.ks + race.kv * dt);
+      if (race.mode === 'kusut') {
+        const kp = pathAt(race.ks);
+        kk.x = kp.x;
+        kk.z = kp.z;
+        kk.heading += angleDelta(kk.heading, kp.heading) * damp(8, dt);
+        kk.spin += (race.kv / 0.34) * dt;
+      }
       // Grumble lost? keep the race from running forever
-      if (race.kusutDone && race.time > 120) finish(false);
+      if (race.mode === 'kusut' && race.kusutDone && race.time > 120) finish(false);
     }
 
     // ---- place the kart
@@ -427,7 +564,26 @@ export function JeepRace() {
     const now = performance.now();
     if (now - lastHud.current > 120) {
       lastHud.current = now;
-      if (race.phase === 'count' || race.phase === 'race') {
+      if ((race.phase === 'count' || race.phase === 'race') && race.mode === 'friends') {
+        const rv = rivals();
+        const lead = rv.reduce((m, r) => Math.max(m, r.ft >= 0 ? 1 : r.p), 0);
+        useRaceHud.setState({
+          hud: {
+            phase: race.phase === 'count' ? 'count' : 'race',
+            count: Math.ceil((race.startAt - performance.now()) / 1000),
+            time: Math.max(0, race.time).toFixed(1),
+            n: race.gate,
+            total: GATE_F.length,
+            me: clamp(race.me / FINISH_S, 0, 1),
+            duck: lead,
+            meIcon: '🚙',
+            rivalIcon: '🚗',
+            countIcon: '🚩',
+            friends: true,
+            rivals: rv.map((r) => ({ icon: r.icon, p: r.ft >= 0 ? 1 : r.p })),
+          },
+        });
+      } else if (race.phase === 'count' || race.phase === 'race') {
         useRaceHud.setState({
           hud: {
             phase: race.phase === 'count' ? 'count' : 'race',
@@ -454,6 +610,57 @@ export function JeepRace() {
         <Gate key={f} f={f} idx={i} />
       ))}
       <GrumbleKart kartRef={kart} kusutRef={kusut} />
+      {online && <FriendsFlag />}
     </>
+  );
+}
+
+const CHECKER = (() => {
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 48;
+  const g = c.getContext('2d')!;
+  for (let y = 0; y < 3; y++) for (let x = 0; x < 4; x++) {
+    g.fillStyle = (x + y) % 2 ? '#222' : '#fff';
+    g.fillRect(x * 16, y * 16, 16, 16);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.magFilter = THREE.NearestFilter;
+  return tex;
+})();
+
+/** the checkered flag where friends start a race together (only shown when playing online) */
+function FriendsFlag() {
+  const cloth = useRef<THREE.Mesh>(null);
+  const y = terrainHeight(FLAG.x, FLAG.z);
+  useFrame(({ clock }) => {
+    const m = cloth.current;
+    if (!m) return;
+    const t = clock.elapsedTime;
+    m.rotation.y = Math.sin(t * 2.4) * 0.18;
+    m.scale.y = 1 + Math.sin(t * 3.1) * 0.04;
+  });
+  return (
+    <group position={[FLAG.x, y, FLAG.z]} name="friends-race-flag">
+      <mesh position={[0, 1.2, 0]} castShadow>
+        <cylinderGeometry args={[0.06, 0.08, 2.4, 8]} />
+        <meshStandardMaterial color="#c9b07a" roughness={0.7} />
+      </mesh>
+      <mesh position={[0, 2.45, 0]}>
+        <sphereGeometry args={[0.12, 10, 8]} />
+        <meshStandardMaterial color="#ffd23f" roughness={0.4} />
+      </mesh>
+      <group position={[0, 2.05, 0]}>
+        <mesh ref={cloth} position={[0.5, 0, 0]}>
+          <planeGeometry args={[1.0, 0.72]} />
+          <meshStandardMaterial map={CHECKER} side={THREE.DoubleSide} roughness={0.8} />
+        </mesh>
+      </group>
+      <mesh position={[0, 0.06, 0]} receiveShadow>
+        <cylinderGeometry args={[0.45, 0.55, 0.12, 12]} />
+        <meshStandardMaterial color="#8c6a43" roughness={0.9} />
+      </mesh>
+    </group>
   );
 }

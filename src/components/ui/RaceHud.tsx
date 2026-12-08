@@ -8,7 +8,13 @@ export function RaceHud() {
   const t = useT().race;
   const inMatch = useMatchHud((s) => !!s.hud);
   if (!hud) return null;
-  if (hud.phase === 'count') return <div className="race-count passthrough">{hud.count > 0 ? hud.count : t.go}</div>;
+  if (hud.phase === 'count')
+    return (
+      <div className="race-count passthrough">
+        {hud.count > 0 ? hud.count : t.go}
+        {hud.friends && hud.count > 3 && <small className="race-ready">{t.getReady}</small>}
+      </div>
+    );
   const ahead = hud.me >= hud.duck;
   return (
     <div className={inMatch ? 'race-box low passthrough' : 'race-box passthrough'}>
@@ -17,14 +23,22 @@ export function RaceHud() {
       </div>
       <div className="race-track">
         <span className="race-flag">🏁</span>
-        <span className="race-duck" style={{ left: `${hud.duck * 100}%` }}>
-          {hud.rivalIcon ?? (inMatch ? '👾' : '🦆')}
-        </span>
+        {hud.rivals ? (
+          hud.rivals.map((r, i) => (
+            <span key={i} className="race-duck" style={{ left: `${r.p * 100}%` }}>
+              {r.icon}
+            </span>
+          ))
+        ) : (
+          <span className="race-duck" style={{ left: `${hud.duck * 100}%` }}>
+            {hud.rivalIcon ?? (inMatch ? '👾' : '🦆')}
+          </span>
+        )}
         <span className="race-leaf" style={{ left: `${hud.me * 100}%` }}>
           {hud.meIcon ?? '🍃'}
         </span>
       </div>
-      <div className={ahead ? 'race-ahead' : 'race-behind'}>{ahead ? t.ahead : inMatch || hud.kusut ? t.behindKusut : t.behind}</div>
+      <div className={ahead ? 'race-ahead' : 'race-behind'}>{ahead ? t.ahead : hud.friends ? t.behindFriend : inMatch || hud.kusut ? t.behindKusut : t.behind}</div>
     </div>
   );
 }

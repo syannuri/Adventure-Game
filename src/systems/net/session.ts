@@ -72,7 +72,23 @@ export interface Sample {
   pose: string | null;
   ph: number;
   jeep: [number, number, number, number] | null;
+  /** in a friends' jeep race: [race id, progress 0..1, finish time in s or -1] */
+  rc?: [string, number, number] | null;
 }
+
+/** the player's own friends' race status (written by the jeep race, sent with every update) */
+export const netRace = { id: null as string | null, p: 0, ft: -1 };
+
+/** an invitation to race that arrived from a friend */
+export interface RaceInvite {
+  from: string;
+  rid: string;
+  world: string;
+  /** performance.now() when the race starts */
+  startAt: number;
+}
+/** set by the jeep race: joins a friend's race */
+export const netHooks = { joinRace: null as null | ((inv: RaceInvite) => void) };
 
 /** live movement of each friend (not React state: it changes many times a second) */
 export const remotes = new Map<string, { samples: Sample[]; lastAt: number; emote: { e: EmoteKey; at: number } | null }>();
@@ -88,9 +104,10 @@ interface NetState {
   code: string | null;
   myId: string | null;
   friends: Record<string, Friend>;
+  invite: RaceInvite | null;
 }
 
-export const useNet = create<NetState>(() => ({ status: 'idle', error: null, role: null, code: null, myId: null, friends: {} }));
+export const useNet = create<NetState>(() => ({ status: 'idle', error: null, role: null, code: null, myId: null, friends: {}, invite: null }));
 
 // ------------------------------------------------------------------ messages
 type Msg =
@@ -102,7 +119,10 @@ type Msg =
   | { k: 'prof'; id: string; animal: Animal; char: Look; eq: Record<string, string>; paint: string }
   | ({ k: 'st'; id: string } & Omit<Sample, 't'>)
   | { k: 'emo'; id: string; e: EmoteKey }
+  | { k: 'game'; id: string; d: GameMsg }
   | { k: 'bye'; id?: string };
+
+type GameMsg = { t: 'race-invite'; rid: string; startIn: number; world: string };
 
 let transport: Transport | null = null;
 /** host: one link per friend id. guest: the link to the host under 'h' */
@@ -177,7 +197,7 @@ function onSample(m: Extract<Msg, { k: 'st' }>) {
   }
   const now = performance.now();
   r.lastAt = now;
-  r.samples.push({ t: now, w: m.w, x: m.x, y: m.y, z: m.z, f: m.f, sp: m.sp, air: m.air, vy: m.vy, pose: m.pose, ph: m.ph, jeep: m.jeep });
+  r.samples.push({ t: now, w: m.w, x: m.x, y: m.y, z: m.z, f: m.f, sp: m.sp, air: m.air, vy: m.vy, pose: m.pose, ph: m.ph, jeep: m.jeep, rc: m.rc ?? null });
   if (r.samples.length > 30) r.samples.splice(0, r.samples.length - 30);
   const f = useNet.getState().friends[id];
   if (f && f.world !== m.w) setFriend(id, { world: m.w });
@@ -191,6 +211,11 @@ function onEmote(id: string, e: EmoteKey) {
     remotes.set(id, r);
   }
   r.emote = { e, at: performance.now() };
+}
+
+function onGame(id: string, d: GameMsg) {
+  if (id === useNet.getState().myId || !d) return;
+  if (d.t === 'race-invite') useNet.setState({ invite: { from: id, rid: d.rid, world: d.world, startAt: performance.now() + d.startIn } });
 }
 
 function hostOnLink(l: Link) {
@@ -222,6 +247,9 @@ function hostOnLink(l: Link) {
       broadcast(m, id);
     } else if (m.k === 'emo' && m.id === id) {
       onEmote(id, m.e);
+      broadcast(m, id);
+    } else if (m.k === 'game' && m.id === id) {
+      onGame(id, m.d);
       broadcast(m, id);
     } else if (m.k === 'prof' && m.id === id) {
       setFriend(id, { animal: m.animal, char: m.char, eq: m.eq, paint: m.paint });
@@ -255,6 +283,7 @@ function guestOnData(raw: unknown) {
     fail(m.k === 'full' ? 'full' : 'network');
   } else if (m.k === 'st') onSample(m);
   else if (m.k === 'emo') onEmote(m.id, m.e);
+  else if (m.k === 'game') onGame(m.id, m.d);
   else if (m.k === 'bye') fail('lost');
 }
 
@@ -280,6 +309,7 @@ function sendState() {
     pose: player.ride?.pose ?? (player.ride ? 'sit' : null),
     ph: r2(player.ride?.phase ?? 0),
     jeep: driving && v ? [r2(v.x), r2(v.y), r2(v.z), r2(v.heading)] : null,
+    rc: netRace.id ? [netRace.id, Math.round(netRace.p * 1000) / 1000, r2(netRace.ft)] : null,
   };
   broadcast(m);
 }
@@ -300,6 +330,20 @@ export function sendEmote(e: EmoteKey) {
   localEmote.at = performance.now();
   const id = useNet.getState().myId;
   if (id) broadcast({ k: 'emo', id, e });
+}
+
+/** invite everyone in the room to a jeep race starting in `startIn` ms */
+export function sendRaceInvite(rid: string, startIn: number) {
+  const id = useNet.getState().myId;
+  const world = worldKey();
+  if (!id || !world) return;
+  broadcast({ k: 'game', id, d: { t: 'race-invite', rid, startIn, world } });
+}
+
+/** my starting slot: every player in the room has a fixed place on the grid */
+export function raceSlot(): number {
+  const ids = [useNet.getState().myId ?? 'h', ...Object.keys(useNet.getState().friends)].sort();
+  return Math.max(0, ids.indexOf(useNet.getState().myId ?? 'h'));
 }
 
 function startLoops() {
@@ -412,7 +456,7 @@ export async function joinRoom(code: string) {
 
 export function leaveRoom() {
   if (transport || links.size) teardown();
-  useNet.setState({ status: 'idle', error: null, role: null, code: null, myId: null, friends: {} });
+  useNet.setState({ status: 'idle', error: null, role: null, code: null, myId: null, friends: {}, invite: null });
 }
 
 /** the display name of a friend ("Kelinci", "Fox", ...) */

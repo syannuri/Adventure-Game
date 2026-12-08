@@ -550,7 +550,7 @@ export const en = {
     twig: 'Twigs found!',
     twigCount: (n: number, t: number) => `${n} of ${t} bundles`,
   },
-  race: { go: 'Go!', sec: 's', ahead: 'You are in front!', behind: 'The duck is in front!', behindKusut: 'Grumble is in front!' },
+  race: { behindFriend: 'A friend is in front!', getReady: 'Get ready, friends are joining…', go: 'Go!', sec: 's', ahead: 'You are in front!', behind: 'The duck is in front!', behindKusut: 'Grumble is in front!' },
   shop: {
     title: "Kiki's Shop",
     pouch: 'Your pouch',
@@ -576,6 +576,12 @@ export const en = {
     } as Record<string, string>,
   },
   together: {
+    raceFlag: 'Invite friends to a jeep race',
+    raceSent: 'Race invitation sent! Friends can join before the start.',
+    raceInvite: (n: string) => `${n} wants a jeep race!`,
+    raceJoin: 'Join!',
+    raceLater: 'Later',
+    racePlace: (n: number) => (n === 1 ? '1st place!' : n === 2 ? '2nd place!' : n === 3 ? '3rd place!' : `${n}th place!`),
     lookPick: 'Show up as',
     looks: { anet: 'Anet', monster: 'Leaf Monster' } as Record<string, string>,
     title: 'Play Together',
