@@ -24,6 +24,9 @@ import { tr } from '../../../i18n';
 import { writeSave } from '../../../systems/save';
 import { rewardAcorns } from '../shop/KikiShopQuest';
 import { CargoModel, JOB_CARGO } from './Cargo';
+import { jeepStyleOf } from '../../../systems/jeepStyle';
+import { partById } from '../../../data/jeepParts';
+import type { SfxName } from '../../audio/audioEngine';
 
 /** shared with the crowd: when the horn was last honked / when the festival cheered (performance.now ms) */
 export const jeepEvents = { honk: -1e9, cheer: -1e9 };
@@ -91,6 +94,101 @@ function NightLights() {
       <spotLight ref={spot} position={[0, 0.9, 1.5]} color="#fff1c4" intensity={60} distance={22} angle={0.55} penumbra={0.6} decay={1.5} />
     </>
   );
+}
+
+/** the horn sound Anet chose at Kiki's garage */
+export function hornSfx(): SfxName {
+  const h = jeepStyleOf(useGame.getState().save).horn;
+  return h === 'horn-duck' ? 'hornDuck' : h === 'horn-tune' ? 'hornTune' : h === 'horn-moo' ? 'hornMoo' : 'horn';
+}
+
+const decoMats = new Map<string, THREE.MeshStandardMaterial>();
+const dmat = (c: string) => {
+  let x = decoMats.get(c);
+  if (!x) decoMats.set(c, (x = new THREE.MeshStandardMaterial({ color: c, roughness: 0.55 })));
+  return x;
+};
+function shapeGeo(kind: 'star' | 'heart') {
+  const sh = new THREE.Shape();
+  if (kind === 'star') {
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2 + Math.PI / 2;
+      const r = i % 2 ? 0.07 : 0.16;
+      if (i === 0) sh.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+      else sh.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+  } else {
+    sh.moveTo(0, -0.12);
+    sh.bezierCurveTo(-0.2, 0, -0.14, 0.16, 0, 0.07);
+    sh.bezierCurveTo(0.14, 0.16, 0.2, 0, 0, -0.12);
+  }
+  const g = new THREE.ExtrudeGeometry(sh, { depth: 0.04, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 2 });
+  g.rotateX(-Math.PI / 2);
+  return g;
+}
+const STAR_GEO = shapeGeo('star');
+const HEART_GEO = shapeGeo('heart');
+
+/** what sits on the bonnet */
+function BonnetDeco({ id, m }: { id: string; m: ReturnType<typeof useJeepMaterials> }) {
+  if (id === 'deco-star') return <mesh geometry={STAR_GEO} material={dmat('#ffd23f')} position={[0, 0.0, 0.04]} castShadow />;
+  if (id === 'deco-heart') return <mesh geometry={HEART_GEO} material={dmat('#ff5a8a')} position={[0, 0.0, 0.02]} rotation-y={Math.PI} castShadow />;
+  if (id === 'deco-paw')
+    return (
+      <group>
+        <mesh material={dmat('#6b3f22')} scale={[0.1, 0.02, 0.085]}>
+          <sphereGeometry args={[1, 10, 6]} />
+        </mesh>
+        {[-0.09, -0.03, 0.03, 0.09].map((x, i) => (
+          <mesh key={x} material={dmat('#6b3f22')} position={[x, 0, 0.1 + (i === 1 || i === 2 ? 0.03 : 0)]} scale={[0.035, 0.018, 0.04]}>
+            <sphereGeometry args={[1, 8, 6]} />
+          </mesh>
+        ))}
+      </group>
+    );
+  if (id === 'deco-rainbow')
+    return (
+      <group rotation-y={Math.PI / 2}>
+        {['#ff5a5a', '#ffd23f', '#4aa8ff'].map((c, i) => (
+          <mesh key={c} material={dmat(c)} scale={1}>
+            <torusGeometry args={[0.2 - i * 0.045, 0.022, 6, 16, Math.PI]} />
+          </mesh>
+        ))}
+      </group>
+    );
+  // the flower the jeep came with
+  return (
+    <>
+      {[0, 1, 2, 3, 4].map((k) => (
+        <mesh key={k} material={m.pink} position={[Math.cos((k / 5) * Math.PI * 2) * 0.09, 0, Math.sin((k / 5) * Math.PI * 2) * 0.09]} scale={[0.08, 0.02, 0.08]}>
+          <sphereGeometry args={[1, 8, 6]} />
+        </mesh>
+      ))}
+      <mesh material={dmat('#ffd23f')} scale={[0.05, 0.03, 0.05]}>
+        <sphereGeometry args={[1, 8, 6]} />
+      </mesh>
+    </>
+  );
+}
+
+/** the little flag on the antenna */
+function FlagCloth({ id }: { id: string }) {
+  const box = (c: string, y: number, z: number, h: number, w: number, k: string | number = c) => (
+    <mesh key={k} material={dmat(c)} position={[0, y, z]}>
+      <boxGeometry args={[0.012, h, w]} />
+    </mesh>
+  );
+  if (id === 'flag-rainbow') return <>{['#ff5a5a', '#ffd23f', '#7be07a', '#4aa8ff'].map((c, i) => box(c, 0.06 - i * 0.04, -0.14, 0.04, 0.28))}</>;
+  if (id === 'flag-checker')
+    return <>{[0, 1, 2, 3, 4, 5, 6, 7].map((i) => box((i + Math.floor(i / 4)) % 2 ? '#ffffff' : '#2b2b33', i < 4 ? 0.04 : -0.04, -0.035 - (i % 4) * 0.07, 0.08, 0.07, i))}</>;
+  if (id === 'flag-star')
+    return (
+      <>
+        {box('#ffd23f', 0, -0.14, 0.16, 0.28)}
+        <mesh geometry={STAR_GEO} material={dmat('#ffffff')} position={[0.012, 0, -0.14]} rotation-z={Math.PI / 2} scale={0.38} />
+      </>
+    );
+  return box(id === 'flag-blue' ? '#4aa8ff' : '#ff7fb0', 0, -0.14, 0.16, 0.28);
 }
 
 const BALLOON_COLORS = ['#ff5a6e', '#ffd23f', '#4aa8ff', '#7be07a', '#c58bff', '#ff9f43'];
@@ -222,6 +320,11 @@ function Balloon({ id, x, z, color }: { id: string; x: number; z: number; color:
 
 export function Jeep() {
   const m = useJeepMaterials();
+  const savedStyle = useGame((s) => s.save.jeepStyle);
+  const style = useMemo(() => jeepStyleOf({ jeepStyle: savedStyle }), [savedStyle]);
+  useEffect(() => {
+    m.body.color.set(partById(style.paint)?.color ?? '#ffc23d');
+  }, [m, style.paint]);
   const root = useRef<THREE.Group>(null!);
   const body = useRef<THREE.Group>(null!);
   const wheel = useRef<THREE.Group>(null!);
@@ -262,7 +365,7 @@ export function Jeep() {
     setJeep({ driving: true });
     s.camDist = cameraState.distance;
     rideAction.current = { label: () => tr().jeep.getOut, verb: 'drive', onPress: getOut };
-    audio.sfx('horn', { volume: 0.6 });
+    audio.sfx(hornSfx(), { volume: 0.6 });
     const g = useGame.getState();
     if (!s.introShown && !g.save.festivalDone) {
       s.introShown = true;
@@ -369,7 +472,7 @@ export function Jeep() {
       if (player.rideJump) {
         player.rideJump = false;
         jeepEvents.honk = performance.now();
-        audio.sfx('horn');
+        audio.sfx(hornSfx());
         s.bounce = 1;
       }
     } else player.rideJump = false;
@@ -563,16 +666,9 @@ export function Jeep() {
               <boxGeometry args={[0.18, 0.1, 0.04]} />
             </mesh>
           ))}
-          {/* a pink flower on the bonnet */}
+          {/* a decoration on the bonnet (Kiki's garage) */}
           <group position={[0.35, 1.0, 0.95]}>
-            {[0, 1, 2, 3, 4].map((k) => (
-              <mesh key={k} material={m.pink} position={[Math.cos((k / 5) * Math.PI * 2) * 0.09, 0, Math.sin((k / 5) * Math.PI * 2) * 0.09]} scale={[0.08, 0.02, 0.08]}>
-                <sphereGeometry args={[1, 8, 6]} />
-              </mesh>
-            ))}
-            <mesh material={m.body} scale={[0.05, 0.03, 0.05]}>
-              <sphereGeometry args={[1, 8, 6]} />
-            </mesh>
+            <BonnetDeco id={style.deco} m={m} />
           </group>
           {/* windscreen */}
           <group position={[0, 1.0, 0.36]} rotation-x={-0.2}>
@@ -646,9 +742,7 @@ export function Jeep() {
               <cylinderGeometry args={[0.012, 0.012, 0.7, 4]} />
             </mesh>
             <group ref={flag} position={[0, 0.62, 0]}>
-              <mesh material={m.pink} position={[0, 0, -0.14]}>
-                <boxGeometry args={[0.01, 0.16, 0.28]} />
-              </mesh>
+              <FlagCloth id={style.flag} />
             </group>
           </group>
         </group>

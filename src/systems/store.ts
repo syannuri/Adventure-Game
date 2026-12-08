@@ -5,7 +5,7 @@ import { setLangSource, tr } from '../i18n';
 import { COSMETICS } from '../data/cosmetics';
 
 export type Screen = 'menu' | 'story' | 'worlds' | 'playing' | 'complete';
-export type Overlay = null | 'settings' | 'about' | 'shop' | 'stickers';
+export type Overlay = null | 'settings' | 'about' | 'shop' | 'stickers' | 'garage';
 
 export interface DialogueLine {
   speaker: 'anett' | 'lumi' | 'pip' | 'olli' | 'koko' | 'kiki' | 'duck' | 'dragon' | 'kusut';

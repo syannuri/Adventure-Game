@@ -24,7 +24,7 @@ export function Kiki({ wx, wz, rot }: { wx: number; wz: number; rot: number }) {
     const dt = Math.min(rawDt, 0.05);
     const t = clock.elapsedTime;
     const g = useGame.getState();
-    const talking = g.dialogue?.lines[g.dialogue.index]?.speaker === 'kiki' || g.overlay === 'shop';
+    const talking = g.dialogue?.lines[g.dialogue.index]?.speaker === 'kiki' || g.overlay === 'shop' || (g.overlay === 'garage' && Math.hypot(wx - player.position.x, wz - player.position.z) < 8);
     const near = Math.hypot(player.position.x - wx, player.position.z - wz) < 4;
     body.current.position.y = talking ? Math.abs(Math.sin(t * 8)) * 0.04 : near ? Math.max(0, Math.sin(t * 5)) * 0.08 : 0;
     tail.current.rotation.x = Math.sin(t * 2.4) * 0.15;

@@ -140,6 +140,8 @@ export const ROAD: [number, number][] = [
 export const ROAD_HALF = 2.1;
 /** where the jeep waits at the start, facing east down the road */
 export const JEEP_HOME = { x: 5.4, z: 17.6, facing: Math.PI / 2 - 0.12 };
+/** Kiki's garage (decorate the jeep): an open carport facing the road start (+x) */
+export const GARAGE = { x: -3, z: 20.5, rot: Math.PI / 2 };
 
 export function distToRoad(x: number, z: number) {
   let d = Infinity;
@@ -603,7 +605,8 @@ const notInGarden = <T extends { x: number; z: number }>(list: T[], extra = 0) =
       Math.hypot(p.x - PICNIC.x, p.z - PICNIC.z) > 2.6 + extra &&
       clearOfStream(p.x, p.z, 0.35 + Math.max(0, extra * 0.5)) &&
       distToRoad(p.x, p.z) > ROAD_HALF - 0.4 + Math.max(0, extra) &&
-      Math.hypot(p.x - JEEP_HOME.x, p.z - JEEP_HOME.z) > 2.6 + extra,
+      Math.hypot(p.x - JEEP_HOME.x, p.z - JEEP_HOME.z) > 2.6 + extra &&
+      Math.hypot(p.x - GARAGE.x, p.z - GARAGE.z) > 3.0 + extra,
   );
 /** meadow decoration in the valley and beside the road (kept off the road and the festival square) */
 function valleyScatter(seed: number, count: number, gap = 0) {

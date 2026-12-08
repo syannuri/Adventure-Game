@@ -22,6 +22,7 @@ import { FestivalFun } from '../../gameplay/sidequests/FestivalFun';
 import { JeepDelivery } from '../../gameplay/sidequests/JeepDelivery';
 import { JeepRace } from '../../gameplay/sidequests/JeepRace';
 import { NightFestival } from '../../gameplay/sidequests/NightFestival';
+import { KikiGarage } from '../../gameplay/sidequests/KikiGarage';
 import { StickerWatcher } from '../../gameplay/stickers/StickerWatcher';
 import { AnettController } from '../../characters/Anett/AnettController';
 import { Fairy } from '../../characters/npc/Fairy';
@@ -112,6 +113,7 @@ export function EnchantedForest() {
       <JeepDelivery />
       <JeepRace />
       <NightFestival quality={quality} />
+      <KikiGarage />
       <ForestQuest />
       <InteractionSystem />
       <AnettController spawn={spawn} />
