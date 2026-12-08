@@ -4,9 +4,30 @@
  */
 import { useState } from 'react';
 import { useGame } from '../../systems/store';
-import { ANIMALS, animalInfo, friendName, hostRoom, joinRoom, leaveRoom, myAnimal, setMyAnimal, useNet, type Animal } from '../../systems/net/session';
+import { ANIMALS, animalInfo, friendName, hostRoom, joinRoom, leaveRoom, myAnimal, setMyAnimal, setMyLook, useNet, type Animal, type Look } from '../../systems/net/session';
 import { useT } from '../../i18n/useT';
 import { followFriend, worldLabel } from './FriendsHud';
+
+const PORTRAIT = (look: Look) => `${import.meta.env.BASE_URL}portraits/${look === 'anet' ? 'anet' : 'monster'}.webp`;
+
+/** Anet or the leafy monster: how friends (and the player, while in a room) see you */
+function LookPicker() {
+  const tt = useT().together;
+  const look = useGame((s) => (s.save.mpChar as Look) ?? 'monster');
+  return (
+    <>
+      <div className="tg-pick-label">{tt.lookPick}</div>
+      <div className="tg-looks">
+        {(['anet', 'monster'] as Look[]).map((l) => (
+          <button key={l} className={'tg-look' + (look === l ? ' on' : '')} onClick={() => setMyLook(l)}>
+            <img src={PORTRAIT(l)} alt="" draggable={false} />
+            <b>{tt.looks[l]}</b>
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}
 
 export function TogetherPanel({ onClose }: { onClose: () => void }) {
   const t = useT();
@@ -15,6 +36,7 @@ export function TogetherPanel({ onClose }: { onClose: () => void }) {
   const [mode, setMode] = useState<'start' | 'join'>('start');
   const [digits, setDigits] = useState('');
   const animal = useGame((s) => (s.save.mpAnimal as Animal) ?? 'kelinci');
+  const myLookNow = useGame((s) => (s.save.mpChar as Look) ?? 'monster');
   const inWorld = useGame((s) => s.screen === 'playing');
   const list = Object.values(net.friends);
   const host = net.friends.h;
@@ -72,18 +94,25 @@ export function TogetherPanel({ onClose }: { onClose: () => void }) {
         )}
         <div className="tg-friends">
           <div className="tg-friend me" style={{ borderColor: animalInfo(myAnimal()).color }}>
-            <span className="tg-emoji">{animalInfo(myAnimal()).emoji}</span>
+            <span className="tg-emoji">
+              <img className="tg-mini" src={PORTRAIT(myLookNow)} alt="" />
+              {animalInfo(myAnimal()).emoji}
+            </span>
             <b>{tt.you}</b>
           </div>
           {list.map((f) => (
             <div key={f.id} className="tg-friend" style={{ borderColor: animalInfo(f.animal).color }}>
-              <span className="tg-emoji">{animalInfo(f.animal).emoji}</span>
+              <span className="tg-emoji">
+                <img className="tg-mini" src={PORTRAIT(f.char ?? 'monster')} alt="" />
+                {animalInfo(f.animal).emoji}
+              </span>
               <b>{friendName(f)}</b>
               <small>{f.id === 'h' ? tt.host : worldLabel(t, f.world)}</small>
             </div>
           ))}
           {list.length === 0 && <div className="tg-waiting">{tt.waiting}</div>}
         </div>
+        <LookPicker />
         <div className="tg-actions">
           {!inWorld && host?.world ? (
             <button
@@ -148,6 +177,7 @@ export function TogetherPanel({ onClose }: { onClose: () => void }) {
     body = (
       <>
         <p className="tg-intro">{tt.intro}</p>
+        <LookPicker />
         <div className="tg-pick-label">{tt.pick}</div>
         <div className="tg-animals">
           {ANIMALS.map((a) => (

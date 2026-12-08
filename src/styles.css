@@ -1132,3 +1132,15 @@ html.ios-full .ui-layer, html.ios-full .menu-backdrop, html.ios-full .game-canva
 @media (orientation: portrait) and (max-width: 699px) {
   .friends-hud { top: calc(max(12px, env(safe-area-inset-top)) + 150px); }
 }
+.tg-looks { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+.tg-look { display: flex; align-items: center; gap: 10px; padding: 6px 12px 6px 6px; border-radius: 20px; border: 3px solid rgba(43, 35, 80, 0.12); background: #fff; cursor: pointer; font-family: inherit; transition: transform 0.15s; }
+.tg-look img { width: 58px; height: 58px; border-radius: 50%; object-fit: cover; background: #bfe3c4; border: 3px solid #fff; box-shadow: 0 3px 8px rgba(43, 35, 80, 0.18); }
+.tg-look b { font-size: 18px; color: var(--ink); }
+.tg-look.on { border-color: var(--purple); background: #f1ecff; transform: scale(1.04); }
+.tg-emoji { display: inline-flex; align-items: center; gap: 2px; }
+.tg-mini { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: #bfe3c4; }
+@media (max-height: 520px) {
+  .tg-look img { width: 42px; height: 42px; }
+  .tg-look b { font-size: 15px; }
+  .tg-looks { margin-bottom: 8px; }
+}

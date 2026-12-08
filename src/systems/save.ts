@@ -17,6 +17,8 @@ export interface SaveData {
   equipped: Record<string, string>;
   /** the animal badge shown over Anet's head when playing online with friends */
   mpAnimal?: string;
+  /** online play: show up as Anet or as the leafy monster */
+  mpChar?: string;
   /** Kiki gives a little welcome gift on the first visit */
   metKiki: boolean;
   /** animal stickers collected in the sticker book */
