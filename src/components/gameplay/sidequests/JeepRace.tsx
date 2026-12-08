@@ -318,7 +318,7 @@ export function JeepRace() {
     const w = getWorldPhysics();
     const cols: CircleCollider[] = [{ x: WAIT.x, z: WAIT.z, r: 1.1 }];
     w.colliders.push(...cols);
-    (window as unknown as { __anettRace2: unknown }).__anettRace2 = { race, GATE_F, gateAt: (i: number) => roadPoint(GATE_F[i]), begin, PATH_LEN, FINISH_S };
+    (window as unknown as { __anettRace2: unknown }).__anettRace2 = { race, WAIT, GATE_F, gateAt: (i: number) => roadPoint(GATE_F[i]), begin, PATH_LEN, FINISH_S };
     return () => {
       off();
       w.colliders = w.colliders.filter((c) => !cols.includes(c));
