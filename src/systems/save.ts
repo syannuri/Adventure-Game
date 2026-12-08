@@ -31,6 +31,8 @@ export interface SaveData {
   /** first drive to the festival valley (gives acorns), and the best balloon rally */
   festivalDone?: boolean;
   balloonBest?: number;
+  /** won the ring toss prize at the festival (the acorns are given once) */
+  ringChamp?: boolean;
   treehouse?: { stage: number; twigs: string[]; seen: boolean };
 }
 

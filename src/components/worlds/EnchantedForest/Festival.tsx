@@ -244,6 +244,7 @@ function buildCrowd(): { festival: Villager[]; road: Villager[] } {
   festival.push(mk(stage.x + 0.9, stage.z, 0, 'drum', { species: 'frog', cloth: '#ffd23f' }));
   // customers at the stalls
   for (const s of STALLS) {
+    if (s.game) continue; // the ring-toss stall is kept free for Anet
     for (let k = 0; k < 2; k++) {
       const off = (k - 0.5) * 0.9;
       const fx = Math.sin(s.rot);
@@ -282,16 +283,27 @@ function buildCrowd(): { festival: Villager[]; road: Villager[] } {
 
 // ------------------------------------------------------------------ festival props
 
-const STAGE = { x: VALLEY.x - 1, z: VALLEY.z - 11.5 };
-const WHEEL = { x: VALLEY.x + 12.5, z: VALLEY.z - 6, r: 4.6 };
-const STALLS = [
+export const STAGE = { x: VALLEY.x - 1, z: VALLEY.z - 11.5 };
+export const WHEEL = { x: VALLEY.x + 12.5, z: VALLEY.z - 6, r: 4.6, rotY: -0.5, hub: 4.6 + 2.25, cars: 8 };
+/** the ferris wheel's live turn (radians) and speed: the ride speeds it up while Anet is aboard */
+export const ferris = { rot: 0, speed: 0.22 };
+/** where gondola k hangs right now: its pivot in world space */
+export function gondolaPivot(k: number) {
+  const a = (k / WHEEL.cars) * Math.PI * 2 + Math.PI / WHEEL.cars + ferris.rot;
+  const lx = Math.cos(a) * WHEEL.r;
+  const ly = Math.sin(a) * WHEEL.r + WHEEL.hub;
+  const c = Math.cos(WHEEL.rotY);
+  const sn = Math.sin(WHEEL.rotY);
+  return { x: WHEEL.x + lx * c, y: terrainHeight(WHEEL.x, WHEEL.z) + ly, z: WHEEL.z - lx * sn, a };
+}
+export const STALLS = [
   { x: VALLEY.x - 7, z: VALLEY.z - 7.5, rot: Math.atan2(7, 7.5), color: '#ff6f91' },
   { x: VALLEY.x - 7.5, z: VALLEY.z + 8.5, rot: Math.PI * 0.75, color: '#4aa8ff' },
-  { x: VALLEY.x + 3, z: VALLEY.z + 10.8, rot: Math.PI, color: '#ffd23f' },
+  { x: VALLEY.x + 3, z: VALLEY.z + 10.8, rot: Math.PI, color: '#ffd23f', game: true },
   { x: VALLEY.x + 10, z: VALLEY.z + 6, rot: -Math.PI * 0.7, color: '#2fbf8f' },
 ];
 
-function Stall({ x, z, rot, color }: (typeof STALLS)[number]) {
+function Stall({ x, z, rot, color, game }: (typeof STALLS)[number]) {
   const y = terrainHeight(x, z);
   const goods = ['#ff5a6e', '#ffd23f', '#9df07a', '#c58bff', '#ff9f43'];
   return (
@@ -300,7 +312,8 @@ function Stall({ x, z, rot, color }: (typeof STALLS)[number]) {
       <mesh geometry={GEO.box} material={mat('#c98a52')} position={[0, 0.45, 0.4]} scale={[2.1, 0.9, 0.5]} castShadow receiveShadow />
       <mesh geometry={GEO.box} material={mat('#fff4e0')} position={[0, 0.92, 0.4]} scale={[2.2, 0.06, 0.6]} />
       {/* goods on the counter */}
-      {goods.map((c, i) => (
+      {!game &&
+        goods.map((c, i) => (
         <mesh key={i} geometry={GEO.lowBall} material={mat(c)} position={[-0.8 + i * 0.4, 1.02, 0.4]} scale={0.09} />
       ))}
       {/* posts + striped roof */}
@@ -326,13 +339,14 @@ function FerrisWheel() {
   const colors = ['#ff6f91', '#ffd23f', '#4aa8ff', '#2fbf8f', '#9b6bff', '#ff9f43', '#ff5a6e', '#7fd6ff'];
   useFrame((_, dt) => {
     if (!wheel.current) return;
-    wheel.current.rotation.z += Math.min(dt, 0.05) * 0.22;
+    ferris.rot += Math.min(dt, 0.05) * ferris.speed;
+    wheel.current.rotation.z = ferris.rot;
     // gondolas hang straight down
     cars.current.forEach((c) => c && (c.rotation.z = -wheel.current.rotation.z));
   });
-  const hub = WHEEL.r + 0.8;
+  const hub = WHEEL.hub;
   return (
-    <group position={[WHEEL.x, y, WHEEL.z]} rotation-y={-0.5}>
+    <group position={[WHEEL.x, y, WHEEL.z]} rotation-y={WHEEL.rotY}>
       {/* A-frame legs */}
       {[-0.7, 0.7].map((zz) =>
         [-1, 1].map((sx) => (
@@ -363,9 +377,13 @@ function FerrisWheel() {
           const a = (k / n) * Math.PI * 2 + Math.PI / n;
           return (
             <group key={k} position={[Math.cos(a) * WHEEL.r, Math.sin(a) * WHEEL.r, 0]} ref={(g) => void (g && (cars.current[k] = g))}>
-              <mesh geometry={GEO.cyl} material={mat('#ffffff')} position={[0, -0.25, 0]} scale={[0.03, 0.5, 0.03]} />
-              <mesh geometry={GEO.box} material={mat(colors[k])} position={[0, -0.75, 0]} scale={[0.85, 0.55, 0.75]} castShadow />
-              <mesh geometry={GEO.cone} material={mat(colors[(k + 3) % n])} position={[0, -0.32, 0]} scale={[0.6, 0.28, 0.5]} />
+              {/* an open tub hanging under a little roof: there is room for Anet to sit inside */}
+              <mesh geometry={GEO.cone} material={mat(colors[(k + 3) % n])} position={[0, -0.12, 0]} scale={[0.75, 0.3, 0.65]} castShadow />
+              {[-0.42, 0.42].map((xx) => (
+                <mesh key={xx} geometry={GEO.cyl} material={mat('#ffffff')} position={[xx, -0.78, 0]} scale={[0.03, 1.2, 0.03]} />
+              ))}
+              <mesh geometry={GEO.box} material={mat(colors[k])} position={[0, -1.6, 0]} scale={[1.0, 0.42, 0.85]} castShadow />
+              <mesh geometry={GEO.box} material={mat('#fff4e0')} position={[0, -1.38, 0]} scale={[1.04, 0.05, 0.89]} />
             </group>
           );
         })}
