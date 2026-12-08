@@ -248,7 +248,7 @@ export function FestivalFun() {
     // ---------------------------------------------------------------- ferris wheel ride
     if (fun.mode === 'ferris') {
       const p = gondolaPivot(fun.car);
-      player.ride = { x: p.x, y: p.y - 1.62, z: p.z, facing: WHEEL.rotY, pose: 'sit' };
+      player.ride = { x: p.x, y: p.y - 1.92, z: p.z, facing: WHEEL.rotY, pose: 'sit' };
       const turned = ferris.rot - fun.startRot;
       if (!fun.top && turned > Math.PI) {
         fun.top = true;

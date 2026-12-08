@@ -284,7 +284,7 @@ function buildCrowd(): { festival: Villager[]; road: Villager[] } {
 // ------------------------------------------------------------------ festival props
 
 export const STAGE = { x: VALLEY.x - 1, z: VALLEY.z - 11.5 };
-export const WHEEL = { x: VALLEY.x + 12.5, z: VALLEY.z - 6, r: 4.6, rotY: -0.5, hub: 4.6 + 1.9, cars: 8 };
+export const WHEEL = { x: VALLEY.x + 12.5, z: VALLEY.z - 6, r: 4.6, rotY: -0.5, hub: 4.6 + 2.25, cars: 8 };
 /** the ferris wheel's live turn (radians) and speed: the ride speeds it up while Anet is aboard */
 export const ferris = { rot: 0, speed: 0.22 };
 /** where gondola k hangs right now: its pivot in world space */
@@ -380,10 +380,10 @@ function FerrisWheel() {
               {/* an open tub hanging under a little roof: there is room for Anet to sit inside */}
               <mesh geometry={GEO.cone} material={mat(colors[(k + 3) % n])} position={[0, -0.12, 0]} scale={[0.75, 0.3, 0.65]} castShadow />
               {[-0.42, 0.42].map((xx) => (
-                <mesh key={xx} geometry={GEO.cyl} material={mat('#ffffff')} position={[xx, -0.65, 0]} scale={[0.03, 0.95, 0.03]} />
+                <mesh key={xx} geometry={GEO.cyl} material={mat('#ffffff')} position={[xx, -0.78, 0]} scale={[0.03, 1.2, 0.03]} />
               ))}
-              <mesh geometry={GEO.box} material={mat(colors[k])} position={[0, -1.3, 0]} scale={[1.0, 0.42, 0.85]} castShadow />
-              <mesh geometry={GEO.box} material={mat('#fff4e0')} position={[0, -1.08, 0]} scale={[1.04, 0.05, 0.89]} />
+              <mesh geometry={GEO.box} material={mat(colors[k])} position={[0, -1.6, 0]} scale={[1.0, 0.42, 0.85]} castShadow />
+              <mesh geometry={GEO.box} material={mat('#fff4e0')} position={[0, -1.38, 0]} scale={[1.04, 0.05, 0.89]} />
             </group>
           );
         })}
