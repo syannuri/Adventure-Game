@@ -62,7 +62,6 @@ function talk() {
 }
 
 let stageCols: CircleCollider[] = [];
-const savedR = new Map<CircleCollider, number>();
 
 function startCeremony() {
   if (host.phase !== 'idle') return;
@@ -74,11 +73,9 @@ function startCeremony() {
   brunoPose.dz = 0.25;
   // Anet stands inside the stage's own colliders, with the audience in front: switch those off while
   // she is up there so the camera can pull back and show the whole stage
-  stageCols = getWorldPhysics().colliders.filter((c) => c.r < 2.5 && Math.abs(c.x - STAGE.x) < 6 && c.z > STAGE.z - 2.2 && c.z < STAGE.z + 11);
-  stageCols.forEach((c) => {
-    savedR.set(c, c.r);
-    c.r = 0;
-  });
+  const w = getWorldPhysics();
+  stageCols = w.colliders.filter((c) => c.r < 2.5 && Math.abs(c.x - STAGE.x) < 6 && c.z > STAGE.z - 2.2 && c.z < STAGE.z + 11);
+  w.colliders = w.colliders.filter((c) => !stageCols.includes(c));
   player.ride = { x: PODIUM.x, y: TOP, z: PODIUM.z, facing: 0 };
   jeepEvents.cheer = performance.now();
   audio.sfx('cheer');
@@ -105,7 +102,7 @@ function endCeremony() {
   brunoPose.cheer = false;
   brunoPose.dx = 0;
   brunoPose.dz = 0;
-  stageCols.forEach((c) => (c.r = savedR.get(c) ?? c.r));
+  getWorldPhysics().colliders.push(...stageCols);
   stageCols = [];
   player.ride = null;
   player.teleport(TALK.x + 0.6, terrainHeight(TALK.x + 0.6, TALK.z), TALK.z, Math.PI);
