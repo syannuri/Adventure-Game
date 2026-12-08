@@ -19,6 +19,18 @@ import { ACHIEVEMENTS } from '../../../data/achievements';
 import { Wand } from '../../gameplay/collectibles/Wand';
 import { spawnDust } from '../../effects/Bursts';
 import { contactShadowTexture } from '../../effects/textures';
+import { MonsterBody, type BodyMotion } from '../Monster/Monster';
+import { localEmote, useNet } from '../../../systems/net/session';
+
+/** the player's own body as the leafy monster (online play), fed from the controller's state */
+const ownMotion: BodyMotion = { sp: 0, air: false, vy: 0, pose: null, emote: localEmote };
+const readOwnMotion = () => {
+  ownMotion.sp = player.speed;
+  ownMotion.air = !player.grounded;
+  ownMotion.vy = player.velocity.y;
+  ownMotion.pose = player.ride ? (player.ride.pose ?? 'sit') : null;
+  return ownMotion;
+};
 
 const WALK_SPEED = 3.3;
 const RUN_SPEED = 6.4;
@@ -39,6 +51,10 @@ export function AnettController({ spawn, onAfterMove }: AnettControllerProps) {
   const rig = useRef<AnettRig>(null);
   const animator = useMemo(() => new AnettAnimator(), []);
   const hasWand = useGame((s) => s.level.hasWand);
+  // in an online room the player can show up as the leafy monster instead of Anet
+  const online = useNet((s) => s.status === 'online');
+  const wantsMonster = useGame((s) => (s.save.mpChar ?? 'monster') === 'monster');
+  const asMonster = online && wantsMonster;
   const st = useRef({
     vy: 0,
     grounded: true,
@@ -329,16 +345,19 @@ export function AnettController({ spawn, onAfterMove }: AnettControllerProps) {
 
   return (
     <group ref={group}>
-      <AnettModel
-        ref={rig}
-        rightHandItem={
-          hasWand ? (
-            <group rotation={[Math.PI * 0.55, 0, 0]} position={[0, -0.02, 0.02]} scale={0.6}>
-              <Wand />
-            </group>
-          ) : null
-        }
-      />
+      <group visible={!asMonster}>
+        <AnettModel
+          ref={rig}
+          rightHandItem={
+            hasWand ? (
+              <group rotation={[Math.PI * 0.55, 0, 0]} position={[0, -0.02, 0.02]} scale={0.6}>
+                <Wand />
+              </group>
+            ) : null
+          }
+        />
+      </group>
+      {asMonster && <MonsterBody motion={readOwnMotion} />}
       {/* small soft contact shadow under the feet (the sun casts the real shadow) */}
       <mesh ref={blob} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]} renderOrder={-1}>
         <planeGeometry args={[0.62, 0.5]} />

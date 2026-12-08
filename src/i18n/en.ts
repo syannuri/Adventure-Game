@@ -576,6 +576,8 @@ export const en = {
     } as Record<string, string>,
   },
   together: {
+    lookPick: 'Show up as',
+    looks: { anet: 'Anet', monster: 'Leaf Monster' } as Record<string, string>,
     title: 'Play Together',
     intro: 'Play with friends in the same world! First, pick your animal.',
     pick: 'Your animal',

@@ -577,6 +577,8 @@ export const id: Dict = {
     },
   },
   together: {
+    lookPick: 'Tampil sebagai',
+    looks: { anet: 'Anet', monster: 'Monster Daun' } as Record<string, string>,
     title: 'Main Bersama',
     intro: 'Main bareng teman di dunia yang sama! Pilih hewanmu dulu, ya.',
     pick: 'Hewanmu',

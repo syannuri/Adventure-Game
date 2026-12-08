@@ -45,9 +45,13 @@ export const EMOTES: { id: EmoteKey; icon: string; anim: AnettEmote | null }[] =
 ];
 export const emoteInfo = (e: string) => EMOTES.find((x) => x.id === e) ?? EMOTES[0];
 
+/** how a player shows up: as Anet or as the leafy monster */
+export type Look = 'anet' | 'monster';
+
 export interface Friend {
   id: string;
   animal: Animal;
+  char?: Look;
   eq: Record<string, string>;
   paint: string;
   /** world key ("enchanted-forest", "enchanted-forest:night", ...) or null in the menus */
@@ -90,12 +94,12 @@ export const useNet = create<NetState>(() => ({ status: 'idle', error: null, rol
 
 // ------------------------------------------------------------------ messages
 type Msg =
-  | { k: 'hi'; v: number; animal: Animal; eq: Record<string, string>; paint: string }
+  | { k: 'hi'; v: number; animal: Animal; char: Look; eq: Record<string, string>; paint: string }
   | { k: 'welcome'; id: string; friends: Friend[] }
   | { k: 'full' }
   | { k: 'old' }
   | { k: 'roster'; friends: Friend[] }
-  | { k: 'prof'; id: string; animal: Animal; eq: Record<string, string>; paint: string }
+  | { k: 'prof'; id: string; animal: Animal; char: Look; eq: Record<string, string>; paint: string }
   | ({ k: 'st'; id: string } & Omit<Sample, 't'>)
   | { k: 'emo'; id: string; e: EmoteKey }
   | { k: 'bye'; id?: string };
@@ -115,11 +119,19 @@ export function setMyAnimal(a: Animal) {
   patchSave({ mpAnimal: a });
   broadcastProfile();
 }
+export function myLook(): Look {
+  return (useGame.getState().save.mpChar as Look) ?? 'monster';
+}
+export function setMyLook(c: Look) {
+  patchSave({ mpChar: c });
+  broadcastProfile();
+}
 
 function profile() {
   const save = useGame.getState().save;
   return {
     animal: myAnimal(),
+    char: myLook(),
     eq: { ...save.equipped },
     paint: partById(jeepStyleOf(save).paint)?.color ?? '#ffc23d',
   };
@@ -198,7 +210,7 @@ function hostOnLink(l: Link) {
       }
       id = 'g' + nextGuest++;
       links.set(id, l);
-      setFriend(id, { animal: m.animal, eq: m.eq, paint: m.paint, world: null });
+      setFriend(id, { animal: m.animal, char: m.char, eq: m.eq, paint: m.paint, world: null });
       remotes.set(id, { samples: [], lastAt: performance.now(), emote: null });
       l.send({ k: 'welcome', id, friends: roster() } satisfies Msg);
       broadcast({ k: 'roster', friends: roster() }, id);
@@ -212,7 +224,7 @@ function hostOnLink(l: Link) {
       onEmote(id, m.e);
       broadcast(m, id);
     } else if (m.k === 'prof' && m.id === id) {
-      setFriend(id, { animal: m.animal, eq: m.eq, paint: m.paint });
+      setFriend(id, { animal: m.animal, char: m.char, eq: m.eq, paint: m.paint });
       broadcast({ k: 'roster', friends: roster() });
     } else if (m.k === 'bye') l.onClose();
   };
@@ -427,5 +439,5 @@ if (typeof window !== 'undefined') {
     if (useNet.getState().status === 'online') teardown();
   });
   // test hook
-  (window as unknown as { __anettNet: unknown }).__anettNet = { useNet, remotes, hostRoom, joinRoom, leaveRoom, sendEmote, localEmote, setMyAnimal };
+  (window as unknown as { __anettNet: unknown }).__anettNet = { useNet, remotes, hostRoom, joinRoom, leaveRoom, sendEmote, localEmote, setMyAnimal, setMyLook };
 }
