@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import { useGame, type DialogueLine } from '../../../systems/store';
 import { cameraState, player } from '../../../systems/playerState';
 import { registerInteractable } from '../interaction/interactions';
+import { getWorldPhysics, type CircleCollider } from '../../../systems/physics';
 import { terrainHeight } from '../../worlds/EnchantedForest/layout';
 import { STAGE } from '../../worlds/EnchantedForest/Festival';
 import { Bruno, brunoPose } from '../../characters/npc/Bruno';
@@ -30,7 +31,7 @@ const BRUNO = { x: STAGE.x, z: STAGE.z + 0.85 };
 /** where Anet talks to him from: on the grass in front of the stage */
 const TALK = { x: STAGE.x, z: STAGE.z + 2.9 };
 /** Anet's spot on the stage during the ceremony */
-const PODIUM = { x: STAGE.x + 0.15, z: STAGE.z + 0.95 };
+const PODIUM = { x: STAGE.x + 0.5, z: STAGE.z + 1.1 };
 
 export const host = { phase: 'idle' as 'idle' | 'ceremony', t: 0, greeted: false, step: 0, camDist: 0 };
 
@@ -60,13 +61,23 @@ function talk() {
   g.openDialogue(lines as DialogueLine[], openPassport);
 }
 
+let stageCols: CircleCollider[] = [];
+const savedR = new Map<CircleCollider, number>();
+
 function startCeremony() {
   if (host.phase !== 'idle') return;
   host.phase = 'ceremony';
   host.t = 0;
   host.step = 0;
   host.camDist = cameraState.distance;
-  brunoPose.dx = -1.6;
+  brunoPose.dx = -0.45;
+  brunoPose.dz = 0.25;
+  // Anet stands inside the stage's own colliders: switch them off so the camera is not pulled in
+  stageCols = getWorldPhysics().colliders.filter((c) => Math.hypot(c.x - STAGE.x, c.z - STAGE.z) < 2.2);
+  stageCols.forEach((c) => {
+    savedR.set(c, c.r);
+    c.r = 0;
+  });
   player.ride = { x: PODIUM.x, y: TOP, z: PODIUM.z, facing: 0 };
   jeepEvents.cheer = performance.now();
   audio.sfx('cheer');
@@ -92,6 +103,9 @@ function endCeremony() {
   host.step = 0;
   brunoPose.cheer = false;
   brunoPose.dx = 0;
+  brunoPose.dz = 0;
+  stageCols.forEach((c) => (c.r = savedR.get(c) ?? c.r));
+  stageCols = [];
   player.ride = null;
   player.teleport(TALK.x + 0.6, terrainHeight(TALK.x + 0.6, TALK.z), TALK.z, Math.PI);
   if (host.camDist) cameraState.distance = host.camDist;
@@ -132,6 +146,7 @@ export function BrunoHost() {
     host.greeted = false;
     brunoPose.cheer = false;
     brunoPose.dx = 0;
+    brunoPose.dz = 0;
     const off = registerInteractable({
       id: 'bruno',
       x: TALK.x,
@@ -169,8 +184,8 @@ export function BrunoHost() {
     if (host.phase === 'ceremony') {
       host.t += dt;
       player.ride = { x: PODIUM.x, y: TOP, z: PODIUM.z, facing: 0, pose: host.step === 1 ? 'dance' : undefined };
-      cameraState.distance += (8.5 - cameraState.distance) * damp(1.5, dt);
-      cameraState.pitch += (0.12 - cameraState.pitch) * damp(1.5, dt);
+      cameraState.distance += (7 - cameraState.distance) * damp(1.5, dt);
+      cameraState.pitch += (0.2 - cameraState.pitch) * damp(1.5, dt);
       cameraState.yaw += angleDelta(cameraState.yaw, 0.15) * damp(1.5, dt);
       if (host.step === 1) {
         // confetti and cheering for a few seconds, then Anet says thank you

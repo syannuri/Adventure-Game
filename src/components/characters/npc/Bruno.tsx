@@ -14,7 +14,7 @@ const FUR = '#8a5a3a';
 const MUZZLE = '#e6c49a';
 
 /** what Bruno is doing: set by the festival host logic */
-export const brunoPose = { cheer: false, dx: 0 };
+export const brunoPose = { cheer: false, dx: 0, dz: 0 };
 
 export function Bruno({ x, y, z, rot }: { x: number; y: number; z: number; rot: number }) {
   const root = useRef<THREE.Group>(null!);
@@ -62,6 +62,7 @@ export function Bruno({ x, y, z, rot }: { x: number; y: number; z: number; rot: 
     root.current.rotation.y += angleDelta(root.current.rotation.y, rot + want) * damp(3, dt);
     // step aside on the stage for the ceremony
     root.current.position.x += (x + brunoPose.dx - root.current.position.x) * damp(3, dt);
+    root.current.position.z += (z + brunoPose.dz - root.current.position.z) * damp(3, dt);
   });
 
   return (
