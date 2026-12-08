@@ -342,6 +342,7 @@ export function Jeep() {
     setJeep({ driving: false });
     rideAction.current = null;
     player.ride = null;
+    player.vehicle = null;
     audio.setEngine(0);
     // step out on the driver's side (or the other side if something is in the way)
     const c = Math.cos(s.heading);
@@ -375,7 +376,7 @@ export function Jeep() {
 
   useEffect(() => {
     // test hook: the jeep's live state (place it, read its speed)
-    (window as unknown as { __anettJeep: unknown }).__anettJeep = { st: st.current, BALLOONS };
+    (window as unknown as { __anettJeep: unknown }).__anettJeep = { st: st.current, BALLOONS, control: jeepControl };
     jeepControl.place = (x, z, heading) => {
       const s = st.current;
       s.x = x;
@@ -432,6 +433,7 @@ export function Jeep() {
         player.ride = null;
         rideAction.current = null;
       }
+      player.vehicle = null;
       audio.setEngine(0);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -574,6 +576,7 @@ export function Jeep() {
     r.updateMatrixWorld();
     seatW.copy(SEAT).applyMatrix4(r.matrixWorld);
     player.ride = { x: seatW.x, y: seatW.y - HIP, z: seatW.z, facing: s.heading, pose: 'drive', phase: s.steer };
+    player.vehicle = { kind: 'jeep', x: r.position.x, y: r.position.y, z: r.position.z, heading: s.heading };
 
     // camera: a little further back, easing round behind the jeep while it drives
     if (!g.paused && !g.cinematic) {

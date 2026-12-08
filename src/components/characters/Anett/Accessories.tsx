@@ -5,7 +5,7 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { useGame } from '../../../systems/store';
+import { useEquipped } from './equipped';
 import { cosmetic } from '../../../data/cosmetics';
 import { starShapeGeometry } from '../../gameplay/collectibles/Wand';
 
@@ -124,7 +124,7 @@ function HeartGlasses({ color }: { color: string }) {
 
 /** Items worn on the head; mount under the HD model's neck bone. */
 export function HeadAccessories() {
-  const equipped = useGame((s) => s.save.equipped);
+  const equipped = useEquipped();
   const head = cosmetic(equipped.head);
   const face = cosmetic(equipped.face);
   return (
@@ -140,7 +140,7 @@ export function HeadAccessories() {
 
 /** A little gold star dangling from the backpack (mount inside the backpack group). */
 export function BagCharm() {
-  const equipped = useGame((s) => s.save.equipped);
+  const equipped = useEquipped();
   const swing = useRef<THREE.Group>(null!);
   const star = useMemo(() => starShapeGeometry(0.05, 0.022, 0.016), []);
   useFrame(({ clock }) => {

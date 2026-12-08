@@ -24,7 +24,7 @@ import { useFrame } from '@react-three/fiber';
 import { smoothstep } from '../../../utils/math';
 import { ANET_HD_ENABLED, AnettHD } from './AnettHD';
 import { BagCharm } from './Accessories';
-import { useGame } from '../../../systems/store';
+import { useEquipped } from './equipped';
 import { cosmetic } from '../../../data/cosmetics';
 
 /** If the HD model fails to load, quietly keep the procedural Anet. */
@@ -482,7 +482,7 @@ export const AnettModel = forwardRef<AnettRig, AnettModelProps>(function AnettMo
 
   const movingHair = useMemo(() => createMovingHairMaterial(m.hair), [m.hair]);
   // backpack colour from Kiki's shop (default khaki)
-  const bagId = useGame((s) => s.save.equipped.bag);
+  const bagId = useEquipped().bag;
   useLayoutEffect(() => {
     const c = cosmetic(bagId)?.color;
     const base = new THREE.Color(c ?? ANETT_PALETTE.pack);
