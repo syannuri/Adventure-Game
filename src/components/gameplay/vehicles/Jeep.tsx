@@ -376,7 +376,7 @@ export function Jeep() {
 
   useEffect(() => {
     // test hook: the jeep's live state (place it, read its speed)
-    (window as unknown as { __anettJeep: unknown }).__anettJeep = { st: st.current, BALLOONS };
+    (window as unknown as { __anettJeep: unknown }).__anettJeep = { st: st.current, BALLOONS, control: jeepControl };
     jeepControl.place = (x, z, heading) => {
       const s = st.current;
       s.x = x;

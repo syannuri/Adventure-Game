@@ -112,9 +112,9 @@ function EmoteBubble({ source }: { source: () => { e: string | null; at: number 
     // pop in with a little overshoot, bob, then shrink away
     const pop = age < 0.25 ? Math.sin((age / 0.25) * Math.PI * 0.75) / Math.sin(Math.PI * 0.75) : 1;
     const out = age > EMOTE_SECS - 0.3 ? (EMOTE_SECS - age) / 0.3 : 1;
-    const k = Math.max(0.01, pop * out) * 0.62;
+    const k = Math.max(0.01, pop * out) * 0.7;
     sprite.current.scale.set(k, k * 1.1, 1);
-    sprite.current.position.y = 2.25 + Math.sin(age * 5) * 0.03;
+    sprite.current.position.y = 2.62 + Math.sin(age * 5) * 0.03;
   });
   return <sprite ref={sprite} material={mat} renderOrder={20} visible={false} />;
 }
@@ -275,7 +275,7 @@ function FriendAnet({ friend }: { friend: Friend }) {
           <planeGeometry args={[0.62, 0.5]} />
           <meshBasicMaterial map={blobTex} color="#2a1a30" transparent opacity={0.3} depthWrite={false} />
         </mesh>
-        <sprite position={[0, 1.78, 0]} scale={[1.0, 0.3, 1]} renderOrder={19}>
+        <sprite position={[0, 2.02, 0]} scale={[1.3, 0.39, 1]} renderOrder={19}>
           <spriteMaterial map={tag} transparent depthTest={false} depthWrite={false} />
         </sprite>
         <EmoteBubble source={() => remotes.get(friend.id)?.emote ?? null} />
