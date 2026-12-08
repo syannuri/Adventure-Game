@@ -988,3 +988,29 @@ html.ios-full .ui-layer, html.ios-full .menu-backdrop, html.ios-full .game-canva
 @media (orientation: landscape) and (min-height: 700px) and (max-aspect-ratio: 3/2) {
   .home-top { zoom: 1.15; }
 }
+
+/* Kiki's garage: a side panel, the jeep stays in view on the left */
+.garage-panel { position: absolute; top: 10px; right: 10px; bottom: 10px; width: min(410px, 47vw); overflow-y: auto; pointer-events: auto; padding: 14px 16px; text-align: center; display: flex; flex-direction: column; gap: 8px; }
+.garage-head { display: flex; align-items: center; gap: 12px; justify-content: center; }
+.garage-head h2 { margin: 0; font-size: 24px; }
+.garage-hello { margin: 0; font-size: 14px; font-weight: 700; color: #5a4a7a; }
+.garage-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.garage-tab { border: 0; border-radius: 14px; padding: 8px 4px; font: inherit; font-weight: 800; font-size: 14px; color: #5a4a7a; background: rgba(255, 255, 255, 0.6); cursor: pointer; min-height: 44px; }
+.garage-tab.on { background: #ffd23f; color: #3b1a78; box-shadow: 0 4px 0 #e0a800; }
+.garage-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; }
+.garage-item .art { width: 58px; height: 58px; }
+.garage-emoji { width: 100%; height: 100%; border-radius: 50%; display: grid; place-items: center; font-size: 34px; }
+.garage-listen { border: 0; background: rgba(127, 214, 255, 0.35); color: #234; border-radius: 12px; font: inherit; font-size: 13px; font-weight: 800; padding: 4px 10px; cursor: pointer; }
+.garage-on { margin-top: auto; font-weight: 800; color: #2f9a54; font-size: 14px; min-height: 40px; display: grid; place-items: center; }
+.garage-panel > .btn.big { margin-top: auto; }
+@media (orientation: portrait) {
+  .garage-panel { top: auto; left: 8px; right: 8px; bottom: 8px; width: auto; height: 56vh; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .garage-panel { padding: 8px 10px; gap: 5px; }
+  .garage-hello { display: none; }
+  .garage-head h2 { font-size: 19px; }
+  .garage-item .art { width: 40px; height: 40px; }
+  .garage-emoji { font-size: 24px; }
+  .garage-grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
+}

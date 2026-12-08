@@ -34,7 +34,10 @@ export type SfxName =
   | 'shutter'
   | 'quack'
   | 'fwLaunch'
-  | 'fwBoom';
+  | 'fwBoom'
+  | 'hornDuck'
+  | 'hornTune'
+  | 'hornMoo';
 
 interface Song {
   bpm: number;
@@ -594,6 +597,23 @@ class AudioEngine {
         }
         break;
       }
+      case 'hornDuck':
+        // "kwek kwek!"
+        for (const d of [0, 0.22]) {
+          this.tone('sawtooth', 620 * p, 380 * p, t + d, 0.16, 0.05 * v, out);
+          this.tone('square', 900 * p, 520 * p, t + d, 0.12, 0.02 * v, out);
+        }
+        break;
+      case 'hornTune':
+        // a little "la-la-la-laa" melody
+        [72, 76, 79, 84].forEach((m, i) => this.pluck(mtof(m) * p, t + i * 0.12, 0.16 * v, out));
+        this.bell(mtof(84) * p, t + 0.36, 0.06 * v, out);
+        break;
+      case 'hornMoo':
+        // a long, friendly "mooo"
+        this.tone('sawtooth', 150 * p, 120 * p, t, 0.75, 0.06 * v, out);
+        this.tone('triangle', 300 * p, 230 * p, t, 0.75, 0.04 * v, out);
+        break;
       case 'fwLaunch':
         // a rising firework whistle
         this.tone('sine', 700 * p, 2100 * p, t, 0.85, 0.025 * v, out);
