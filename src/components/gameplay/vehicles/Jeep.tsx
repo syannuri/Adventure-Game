@@ -28,6 +28,18 @@ import { CargoModel, JOB_CARGO } from './Cargo';
 export const jeepEvents = { honk: -1e9, cheer: -1e9 };
 /** the jeep's live position (the crowd turns to look at it) */
 export const jeepState = { x: JEEP_HOME.x, z: JEEP_HOME.z, heading: JEEP_HOME.facing, speed: 0 };
+/**
+ * Lets other gameplay (the race) move the jeep: place it, put Anet in it, hold it still during a
+ * countdown, and hear when Anet gets out.
+ */
+export const jeepControl = {
+  place: null as null | ((x: number, z: number, heading: number) => void),
+  enter: null as null | (() => void),
+  hold: false,
+  /** a race is on: no festival welcome in the middle of it */
+  busy: false,
+  onExit: null as null | (() => void),
+};
 
 const HALF_BASE = 1.0; // front / rear axle from the centre
 const HALF_TRACK = 0.78;
@@ -42,7 +54,7 @@ const MAX_REV = 3.2;
 
 // ------------------------------------------------------------------ balloon rally
 
-function roadPoint(f: number) {
+export function roadPoint(f: number) {
   const seg: number[] = [];
   let total = 0;
   for (let i = 0; i < ROAD.length - 1; i++) {
@@ -219,6 +231,8 @@ export function Jeep() {
       }
     }
     if (s.camDist) cameraState.distance = s.camDist;
+    jeepControl.hold = false;
+    jeepControl.onExit?.();
   };
 
   const getIn = () => {
@@ -237,6 +251,19 @@ export function Jeep() {
   useEffect(() => {
     // test hook: the jeep's live state (place it, read its speed)
     (window as unknown as { __anettJeep: unknown }).__anettJeep = { st: st.current, BALLOONS };
+    jeepControl.place = (x, z, heading) => {
+      const s = st.current;
+      s.x = x;
+      s.z = z;
+      s.heading = heading;
+      s.speed = 0;
+      s.steer = 0;
+      s.y = 0;
+    };
+    jeepControl.enter = () => {
+      st.current.introShown = true;
+      if (!jeepLevel().driving) getIn();
+    };
     const it = {
       id: 'jeep',
       x: JEEP_HOME.x,
@@ -296,7 +323,7 @@ export function Jeep() {
     // ---------------------------------------------------------------- input -> throttle and steering
     let target = 0;
     let steerTarget = 0;
-    if (driving && !locked) {
+    if (driving && !locked && !jeepControl.hold) {
       const yaw = cameraState.yaw;
       const mx = input.move.x;
       const my = input.move.y;
@@ -449,7 +476,7 @@ export function Jeep() {
         break;
       }
     }
-    if (!jl.arrived && Math.hypot(s.x - VALLEY.x, s.z - VALLEY.z) < VALLEY.r - 5) arrive();
+    if (!jl.arrived && !jeepControl.busy && Math.hypot(s.x - VALLEY.x, s.z - VALLEY.z) < VALLEY.r - 5) arrive();
   });
 
   return (

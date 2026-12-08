@@ -13,18 +13,18 @@ export function RaceHud() {
   return (
     <div className={inMatch ? 'race-box low passthrough' : 'race-box passthrough'}>
       <div className="race-line">
-        ⏱ {hud.time} {t.sec} · 🫧 {hud.n} / {hud.total}
+        ⏱ {hud.time} {t.sec} · {hud.countIcon ?? '🫧'} {hud.n} / {hud.total}
       </div>
       <div className="race-track">
         <span className="race-flag">🏁</span>
         <span className="race-duck" style={{ left: `${hud.duck * 100}%` }}>
-          {inMatch ? '👾' : '🦆'}
+          {hud.rivalIcon ?? (inMatch ? '👾' : '🦆')}
         </span>
         <span className="race-leaf" style={{ left: `${hud.me * 100}%` }}>
-          🍃
+          {hud.meIcon ?? '🍃'}
         </span>
       </div>
-      <div className={ahead ? 'race-ahead' : 'race-behind'}>{ahead ? t.ahead : inMatch ? t.behindKusut : t.behind}</div>
+      <div className={ahead ? 'race-ahead' : 'race-behind'}>{ahead ? t.ahead : inMatch || hud.kusut ? t.behindKusut : t.behind}</div>
     </div>
   );
 }
