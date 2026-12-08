@@ -336,6 +336,25 @@ export const en = {
     completeTitle: 'Forest Champion!',
     completeHelped: 'You won the Great Forest Match, and Grumble became everyone’s friend!',
   },
+  nightFest: {
+    release: 'Release a wish lantern',
+    readDay: 'Look at the lantern table',
+    day: [
+      { speaker: 'kiki', text: 'These are wish lanterns for the Night Festival! When night falls, they float up into the sky and there is a fireworks party.' },
+      { speaker: 'kiki', text: 'Come back at night: choose 🌙 Night Forest on the world map (it opens once the forest mission is done).' },
+    ],
+    intro: [
+      { speaker: 'kiki', text: 'Welcome to the Night Festival, Anet! Look, the ferris wheel is all lit up!' },
+      { speaker: 'kiki', text: 'Let the five wish lanterns fly, one by one. When they are all in the sky… there is a big surprise!' },
+    ],
+    flew: 'Lantern away!',
+    count: (n: number, t: number) => `${n} of ${t} lanterns in the sky`,
+    status: (n: number, t: number) => `Lanterns ${n}/${t}`,
+    finale: [{ speaker: 'kiki', text: 'Look up! Fireworks for all the wish lanterns. Thank you, Anet!' }],
+    finaleTitle: 'Night Festival!',
+    finaleText: 'The sky is full of lanterns and fireworks',
+    again: 'The lanterns are refilled. Let them fly again any time!',
+  },
   jeepRace: {
     talk: 'Race Grumble in the jeep',
     intro: [

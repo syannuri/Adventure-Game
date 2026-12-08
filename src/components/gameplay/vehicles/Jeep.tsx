@@ -19,6 +19,7 @@ import { ROAD, JEEP_HOME, VALLEY, streamQuery, STREAM_HALF } from '../../worlds/
 import { angleDelta, clamp, damp } from '../../../utils/math';
 import { audio } from '../../audio/audioEngine';
 import { spawnBurst, spawnDust } from '../../effects/Bursts';
+import { glowTexture } from '../../effects/textures';
 import { tr } from '../../../i18n';
 import { writeSave } from '../../../systems/save';
 import { rewardAcorns } from '../shop/KikiShopQuest';
@@ -71,6 +72,27 @@ export function roadPoint(f: number) {
   const l = seg[i];
   return { x: ax + (bx - ax) * t, z: az + (bz - az) * t, nx: -(bz - az) / l, nz: (bx - ax) / l };
 }
+/** at night the jeep's headlights shine on the road ahead */
+function NightLights() {
+  const night = useGame((s) => s.night);
+  const spot = useRef<THREE.SpotLight>(null!);
+  const target = useRef<THREE.Object3D>(null!);
+  const glow = useMemo(() => new THREE.SpriteMaterial({ map: glowTexture(), color: '#fff1b0', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }), []);
+  useEffect(() => {
+    if (spot.current && target.current) spot.current.target = target.current;
+  }, [night]);
+  if (!night) return null;
+  return (
+    <>
+      {[0.52, -0.52].map((x) => (
+        <sprite key={x} material={glow} position={[x, 0.84, 1.48]} scale={0.9} />
+      ))}
+      <object3D ref={target} position={[0, 0, 9]} />
+      <spotLight ref={spot} position={[0, 0.9, 1.5]} color="#fff1c4" intensity={60} distance={22} angle={0.55} penumbra={0.6} decay={1.5} />
+    </>
+  );
+}
+
 const BALLOON_COLORS = ['#ff5a6e', '#ffd23f', '#4aa8ff', '#7be07a', '#c58bff', '#ff9f43'];
 export const BALLOONS = Array.from({ length: 12 }, (_, i) => {
   const p = roadPoint(0.12 + (i / 11) * 0.84);
@@ -535,6 +557,7 @@ export function Jeep() {
               <cylinderGeometry args={[0.13, 0.13, 0.08, 14]} />
             </mesh>
           ))}
+          <NightLights />
           {[0.62, -0.62].map((x) => (
             <mesh key={x} material={m.tail} position={[x, 0.7, -1.41]}>
               <boxGeometry args={[0.18, 0.1, 0.04]} />

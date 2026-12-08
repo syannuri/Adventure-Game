@@ -23,6 +23,7 @@ import { picnicStatus } from '../components/gameplay/sidequests/PicnicQuest';
 import { rainStatus } from '../components/gameplay/sidequests/RainbowQuest';
 import { jeepStatus } from '../components/gameplay/vehicles/Jeep';
 import { festivalFunStatus } from '../components/gameplay/sidequests/FestivalFun';
+import { nightFestStatus } from '../components/gameplay/sidequests/NightFestival';
 import { deliveryStatus, deliveryTarget } from '../components/gameplay/sidequests/JeepDelivery';
 import type { ForestStage } from '../systems/store';
 
@@ -95,7 +96,7 @@ export const WORLD_HUD: Record<string, WorldHud> = {
     hint: () => (useGame.getState().kusut ? (['match', 'done'].includes(level().kusutStage) ? '' : tr().kusut.hint) : useGame.getState().night ? (level().nightStage === 'collect' ? tr().night.hint : '') : (FOREST_HINTS()[level().stage as ForestStage] ?? '')),
     side: () => {
       const l = level();
-      const parts = [festivalFunStatus(), deliveryStatus(), jeepStatus(), musicStatus(), riddleStatus(), duckStatus(), gardenStatus(), treehouseStatus(), picnicStatus(), rainStatus(), l.bunnyQuest === 'active' ? '🐰 ' + tr().hud.bunnies(l.bunnies.length, 3) : null].filter(Boolean);
+      const parts = [nightFestStatus(), festivalFunStatus(), deliveryStatus(), jeepStatus(), musicStatus(), riddleStatus(), duckStatus(), gardenStatus(), treehouseStatus(), picnicStatus(), rainStatus(), l.bunnyQuest === 'active' ? '🐰 ' + tr().hud.bunnies(l.bunnies.length, 3) : null].filter(Boolean);
       return parts as string[];
     },
   },

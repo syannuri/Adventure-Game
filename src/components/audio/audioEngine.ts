@@ -32,7 +32,9 @@ export type SfxName =
   | 'cheer'
   | 'splash'
   | 'shutter'
-  | 'quack';
+  | 'quack'
+  | 'fwLaunch'
+  | 'fwBoom';
 
 interface Song {
   bpm: number;
@@ -592,6 +594,17 @@ class AudioEngine {
         }
         break;
       }
+      case 'fwLaunch':
+        // a rising firework whistle
+        this.tone('sine', 700 * p, 2100 * p, t, 0.85, 0.025 * v, out);
+        this.noiseHit(t, 0.8, 2600, 0.03 * v, out, 'bandpass');
+        break;
+      case 'fwBoom':
+        // a soft thump, then a sprinkle of crackles
+        this.noiseHit(t, 1.1, 320, 0.2 * v, out, 'lowpass');
+        this.tone('sine', 90 * p, 40 * p, t, 0.5, 0.12 * v, out);
+        for (let i = 0; i < 12; i++) this.noiseHit(t + 0.25 + Math.random() * 0.9, 0.035, 6500, 0.035 * v, out);
+        break;
       case 'cheer': {
         // a crowd of little animals cheering: a swell of bright noise and many tiny "yay" chirps
         this.noiseHit(t, 1.4, 1800, 0.08 * v, out, 'bandpass');
