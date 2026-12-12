@@ -123,8 +123,10 @@ export function FollowCamera({ introCenter = new THREE.Vector3(0, 1, -2) }: { in
     const ox = Math.sin(cameraState.yaw) * cp;
     const oz = Math.cos(cameraState.yaw) * cp;
     const oy = Math.sin(cameraState.pitch);
-    // collision with trees / rocks
-    const frac = segmentHitFraction(s.target.x, s.target.z, s.target.x + ox * dist, s.target.z + oz * dist);
+    // collision with trees / rocks (the colliders are flat circles on the ground, so up high, on
+    // the ferris wheel for one, there is nothing to bump into)
+    const high = s.target.y - world.height(s.target.x, s.target.z) > 3;
+    const frac = high ? 1 : segmentHitFraction(s.target.x, s.target.z, s.target.x + ox * dist, s.target.z + oz * dist);
     dist *= frac;
     desired.set(s.target.x + ox * dist, s.target.y + oy * dist + 0.35, s.target.z + oz * dist);
     const gh = world.height(desired.x, desired.z) + 0.45;
