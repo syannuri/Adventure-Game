@@ -14,7 +14,7 @@ import { useGame, type DialogueLine } from '../../../systems/store';
 import { player } from '../../../systems/playerState';
 import { getWorldPhysics } from '../../../systems/physics';
 import { registerInteractable } from '../interaction/interactions';
-import { terrainHeight } from '../../worlds/EnchantedForest/layout';
+import { K, terrainHeight } from '../../worlds/EnchantedForest/layout';
 import { STAGE, STALLS } from '../../worlds/EnchantedForest/Festival';
 import { jeepEvents, jeepState } from '../vehicles/Jeep';
 import { CargoModel, JOB_CARGO } from '../vehicles/Cargo';
@@ -25,11 +25,11 @@ import { writeSave } from '../../../systems/save';
 import { rewardAcorns } from '../shop/KikiShopQuest';
 
 const GREEN = STALLS[3];
-export const DELIVERY_BOARD = { x: 9.6, z: 17.0 };
+export const DELIVERY_BOARD = { x: 9.6 * K, z: 17.0 * K };
 export const JOBS = [
-  { pick: { x: 5.2, z: 1.9 }, drop: { x: GREEN.x + Math.sin(GREEN.rot) * 3.3, z: GREEN.z + Math.cos(GREEN.rot) * 3.3 } },
-  { pick: { x: STAGE.x + 5, z: STAGE.z + 1.5 }, drop: { x: 1.0, z: 23.2 } },
-  { pick: { x: 19.2, z: 18.9 }, drop: { x: STAGE.x + 5, z: STAGE.z + 1.5 } },
+  { pick: { x: 5.2 * K, z: 1.9 * K }, drop: { x: GREEN.x + Math.sin(GREEN.rot) * 3.3, z: GREEN.z + Math.cos(GREEN.rot) * 3.3 } },
+  { pick: { x: STAGE.x + 5, z: STAGE.z + 1.5 }, drop: { x: 1.0 * K, z: 23.2 * K } },
+  { pick: { x: 19.2 * K, z: 18.9 * K }, drop: { x: STAGE.x + 5, z: STAGE.z + 1.5 } },
 ];
 const REACH = 2.7;
 

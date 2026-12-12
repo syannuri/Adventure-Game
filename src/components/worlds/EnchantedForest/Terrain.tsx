@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import * as THREE from 'three';
-import { distToPath, distToRoad, MEADOW, PLAZA, POND, ROAD_HALF, STREAM_HALF, streamQuery, terrainHeight, VALLEY } from './layout';
+import { distToPath, distToRoad, MAIN_R, MEADOW, mudAt, parkMask, PARTY, PLAZA, POND, ROAD_HALF, STREAM_HALF, streamQuery, terrainHeight, TRACK_HALF, trackQuery, VALLEY } from './layout';
 import { mulberry32, smoothstep } from '../../../utils/math';
 
 /** Adds natural variation to the ground colour: soft grass patches, mossy spots and fine speckle. */
@@ -37,10 +37,11 @@ function groundDetailShader(shader: { vertexShader: string; fragmentShader: stri
 /** Height-mapped ground with painted vertex colours: grass variation, dirt path, shore, meadow. */
 export function Terrain() {
   const geo = useMemo(() => {
-    // the forest (-75..75) plus the road and Happy Valley to the east (up to x = 115)
-    const g = new THREE.PlaneGeometry(190, 150, 240, 190);
+    // the forest (-100..100) plus the road and Happy Valley to the east (up to x = 140) and the Mud
+    // Circuit to the south-east (up to z = 118)
+    const g = new THREE.PlaneGeometry(240, 218, 264, 240);
     g.rotateX(-Math.PI / 2);
-    g.translate(20, 0, 0);
+    g.translate(20, 0, 9);
     const pos = g.attributes.position as THREE.BufferAttribute;
     const colors = new Float32Array(pos.count * 3);
     const grassA = new THREE.Color('#6fbf55');
@@ -51,6 +52,12 @@ export function Terrain() {
     const pathEdge = new THREE.Color('#b99a5e');
     const sand = new THREE.Color('#e3d39a');
     const meadow = new THREE.Color('#9fd86c');
+    const dirt = new THREE.Color('#b8875a');
+    const dirtDark = new THREE.Color('#9a6c45');
+    const mud = new THREE.Color('#5e3f26');
+    const kerbR = new THREE.Color('#e8584f');
+    const kerbW = new THREE.Color('#f6efe2');
+    const partySand = new THREE.Color('#f0d49a');
     const c = new THREE.Color();
     const rnd = mulberry32(5);
     for (let i = 0; i < pos.count; i++) {
@@ -64,7 +71,8 @@ export function Terrain() {
       const r = Math.hypot(x, z);
       const dv = Math.hypot(x - VALLEY.x, z - VALLEY.z);
       const dr = distToRoad(x, z);
-      c.lerp(hill, Math.min(smoothstep(34, 55, r), smoothstep(VALLEY.r, VALLEY.r + 18, dv), smoothstep(5, 16, dr)) * 0.7);
+      const pm = parkMask(x, z);
+      c.lerp(hill, Math.min(smoothstep(MAIN_R - 6, MAIN_R + 15, r), smoothstep(VALLEY.r, VALLEY.r + 18, dv), smoothstep(5, 16, dr)) * 0.7 * (1 - pm));
       // Happy Valley: a sunny meadow and the trodden festival square
       c.lerp(meadow, (1 - smoothstep(VALLEY.r - 6, VALLEY.r + 2, dv)) * 0.35);
       c.lerp(pathEdge, (1 - smoothstep(PLAZA.r - 1.5, PLAZA.r + 1, dv)) * 0.3);
@@ -73,6 +81,26 @@ export function Terrain() {
       const rutW = (1 - smoothstep(ROAD_HALF - 0.5, ROAD_HALF + 0.3, dr)) * (0.9 - 0.4 * (1 - smoothstep(0.2, 0.6, dr)));
       c.lerp(pathEdge, (1 - smoothstep(ROAD_HALF, ROAD_HALF + 0.9, dr)) * 0.35);
       c.lerp(path, rutW * (0.75 + n2 * 0.15));
+      // the Mud Circuit: a wide earth road with red-and-white kerbs, and muddy puddles
+      if (pm > 0) {
+        c.lerp(meadow, pm * 0.25);
+        const q = trackQuery(x, z, 3);
+        if (q && q.d < TRACK_HALF + 1.5) {
+          const road = 1 - smoothstep(TRACK_HALF - 0.3, TRACK_HALF + 0.25, q.d);
+          c.lerp(n2 > 0.5 ? dirt : dirtDark, road * (0.85 + n2 * 0.1));
+          // tyre-worn darker lanes
+          const lane = Math.abs(Math.abs(q.d) - 1.6);
+          c.lerp(dirtDark, road * (1 - smoothstep(0.2, 0.7, lane)) * 0.35);
+          const kerb = smoothstep(TRACK_HALF - 0.1, TRACK_HALF + 0.15, q.d) * (1 - smoothstep(TRACK_HALF + 0.55, TRACK_HALF + 0.85, q.d));
+          c.lerp(Math.floor(q.s / 1.6) % 2 ? kerbR : kerbW, kerb * 0.85);
+          const m = mudAt(x, z, q);
+          c.lerp(mud, m * 0.92);
+        }
+      }
+      // the Party Field: a round, sandy play ground
+      const dParty = Math.hypot(x - PARTY.x, z - PARTY.z);
+      c.lerp(partySand, (1 - smoothstep(PARTY.r - 0.6, PARTY.r + 0.4, dParty)) * 0.75);
+      c.lerp(pathEdge, (1 - smoothstep(PARTY.r + 0.2, PARTY.r + 1.2, dParty)) * smoothstep(PARTY.r - 0.8, PARTY.r, dParty) * 0.5);
       const dm = Math.hypot(x - MEADOW.x, z - MEADOW.z);
       c.lerp(meadow, (1 - smoothstep(MEADOW.r * 0.4, MEADOW.r + 2, dm)) * 0.6);
       const dp = distToPath(x, z);

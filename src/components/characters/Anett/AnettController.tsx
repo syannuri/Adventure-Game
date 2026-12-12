@@ -229,6 +229,16 @@ export function AnettController({ spawn, onAfterMove }: AnettControllerProps) {
       s.action = null;
     } else if (s.jumpBuffer > 0 && s.coyote > 0) launch();
 
+    // knocked by something: a little hop backwards
+    if (player.knock) {
+      s.hv.x = player.knock.vx;
+      s.hv.y = player.knock.vz;
+      s.vy = player.knock.vy;
+      s.grounded = false;
+      s.crouchT = 0;
+      player.knock = null;
+    }
+
     // ------------------------------------------------ integrate
     s.vy -= GRAVITY * dt;
     pos.x += s.hv.x * dt;

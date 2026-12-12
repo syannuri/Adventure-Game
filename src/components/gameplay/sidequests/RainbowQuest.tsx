@@ -12,7 +12,7 @@ import { Sparkles } from '@react-three/drei';
 import { useGame } from '../../../systems/store';
 import { player, cameraState } from '../../../systems/playerState';
 import { input } from '../../../systems/input';
-import { terrainHeight } from '../../worlds/EnchantedForest/layout';
+import { K, terrainHeight } from '../../worlds/EnchantedForest/layout';
 import { audio } from '../../audio/audioEngine';
 import { spawnBurst } from '../../effects/Bursts';
 import { forestDialogue as D } from '../../../data/forestDialogue';
@@ -22,13 +22,13 @@ import { rewardAcorns } from '../shop/KikiShopQuest';
 import { writeSave } from '../../../systems/save';
 
 export const RAINBOW = [
-  { id: 'red', color: '#ff3b3b', x: 14.5, z: -4 },
-  { id: 'orange', color: '#ff9a1f', x: 22, z: 2 },
-  { id: 'yellow', color: '#ffe02a', x: 13, z: 15.5 },
-  { id: 'green', color: '#3fcf4a', x: -20, z: 4 },
-  { id: 'blue', color: '#2f8cff', x: -23, z: -8.5 },
-  { id: 'indigo', color: '#4b3fd0', x: -16, z: -24.5 },
-  { id: 'violet', color: '#b04fe0', x: 2, z: -20.5 },
+  { id: 'red', color: '#ff3b3b', x: 19.58, z: -5.4 },
+  { id: 'orange', color: '#ff9a1f', x: 29.7, z: 2.7 },
+  { id: 'yellow', color: '#ffe02a', x: 17.55, z: 20.93 },
+  { id: 'green', color: '#3fcf4a', x: -27.0, z: 5.4 },
+  { id: 'blue', color: '#2f8cff', x: -31.05, z: -11.48 },
+  { id: 'indigo', color: '#4b3fd0', x: -21.6, z: -33.08 },
+  { id: 'violet', color: '#b04fe0', x: 2.7, z: -27.68 },
 ];
 const PUDDLES = [
   [0.3, 18],
@@ -41,7 +41,7 @@ const PUDDLES = [
   [-16, -10.5],
   [5, 2],
   [9.5, 6.5],
-].map(([x, z], i) => ({ id: `puddle-${i}`, x, z, r: 0.95, rot: i * 1.3 }));
+].map(([x, z], i) => ({ id: `puddle-${i}`, x: x * K, z: z * K, r: 0.95, rot: i * 1.3 }));
 const PUDDLE_GOAL = 5;
 
 /** seconds of play before the shower, and how long it rains (tests can change these) */

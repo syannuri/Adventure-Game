@@ -21,6 +21,8 @@ import { Jeep } from '../../gameplay/vehicles/Jeep';
 import { FestivalFun } from '../../gameplay/sidequests/FestivalFun';
 import { JeepDelivery } from '../../gameplay/sidequests/JeepDelivery';
 import { JeepRace } from '../../gameplay/sidequests/JeepRace';
+import { PartyRope } from '../../gameplay/sidequests/PartyRope';
+import { Circuit } from './Circuit';
 import { NightFestival } from '../../gameplay/sidequests/NightFestival';
 import { KikiGarage } from '../../gameplay/sidequests/KikiGarage';
 import { BrunoHost } from '../../gameplay/sidequests/BrunoHost';
@@ -75,7 +77,7 @@ export function EnchantedForest() {
   return (
     <>
       <color attach="background" args={[fog]} />
-      <fog attach="fog" args={night ? [fog, 20, 90] : [fog, 28, 105]} />
+      <fog attach="fog" args={night ? [fog, 22, 100] : [fog, 30, 118]} />
       <hemisphereLight args={night ? ['#6d82c4', '#1f2e2a', 0.6] : ['#cfe2ff', '#6b8a45', 0.95]} />
       <RimLight color={night ? '#a9c4ff' : undefined} />
       <ambientLight intensity={night ? 0.14 : 0.18} />
@@ -98,13 +100,13 @@ export function EnchantedForest() {
       <PathStones />
       <Butterflies count={high ? 18 : 10} />
       <Birds />
-      <Sparkles count={high ? (night ? 320 : 220) : night ? 140 : 90} scale={[70, 5, 70]} position={[0, 2.5, -4]} size={night ? 5 : 3.5} speed={0.25} color={night ? '#d6ff7a' : '#fff6b8'} opacity={0.85} />
+      <Sparkles count={high ? (night ? 320 : 220) : night ? 140 : 90} scale={[95, 5, 95]} position={[0, 2.5, -5]} size={night ? 5 : 3.5} speed={0.25} color={night ? '#d6ff7a' : '#fff6b8'} opacity={0.85} />
       <Sparkles count={60} scale={[9, 3, 9]} position={[FAIRY_POS.x, 1.6, FAIRY_POS.z]} size={4} speed={0.4} color="#d9c9ff" />
 
       <Fairy x={FAIRY_POS.x} y={terrainHeight(FAIRY_POS.x, FAIRY_POS.z) + 1.25} z={FAIRY_POS.z} />
       <Rabbit x={RABBIT_POS.x} y={terrainHeight(RABBIT_POS.x, RABBIT_POS.z)} z={RABBIT_POS.z} />
-      <Rabbit x={-16} y={terrainHeight(-16, 2)} z={2} npc={false} scale={0.7} wander={2.5} />
-      <Rabbit x={6} y={terrainHeight(6, -18)} z={-18} npc={false} scale={0.6} wander={2} />
+      <Rabbit x={-21.6} y={terrainHeight(-21.6, 2.7)} z={2.7} npc={false} scale={0.7} wander={2.5} />
+      <Rabbit x={8.1} y={terrainHeight(8.1, -24.3)} z={-24.3} npc={false} scale={0.6} wander={2} />
       <Owl x={OWL_POS.x} y={terrainHeight(OWL_POS.x, OWL_POS.z) - 0.05} z={OWL_POS.z} />
 
       <Collectibles stars={night || kusut ? NO_STARS : STARS} coins={COINS} treasures={TREASURES} />
@@ -113,6 +115,8 @@ export function EnchantedForest() {
       <FestivalFun />
       <JeepDelivery />
       <JeepRace />
+      <Circuit />
+      <PartyRope />
       <NightFestival quality={quality} />
       <KikiGarage />
       <BrunoHost />

@@ -20,8 +20,8 @@ import { useGame, type DialogueLine } from '../../../systems/store';
 import { cameraState } from '../../../systems/playerState';
 import { getWorldPhysics, type CircleCollider } from '../../../systems/physics';
 import { registerInteractable } from '../interaction/interactions';
-import { terrainHeight } from '../../worlds/EnchantedForest/layout';
-import { jeepControl, jeepEvents, jeepState, roadPoint } from '../vehicles/Jeep';
+import { mudAt, TRACK_HALF, TRACK_LEN, trackAt, trackQuery, terrainHeight } from '../../worlds/EnchantedForest/layout';
+import { jeepControl, jeepEvents, jeepState } from '../vehicles/Jeep';
 import { Kusut } from '../../characters/npc/Kusut';
 import { champion, useRaceHud } from '../../../systems/raceHud';
 import { audio } from '../../audio/audioEngine';
@@ -34,89 +34,60 @@ import { animalInfo, friendName, myAnimal, netHooks, netRace, raceSlot, remotes,
 
 // ------------------------------------------------------------------ the course
 
-const dirAt = (f: number) => {
-  const p = roadPoint(f);
-  return { ...p, dx: p.nz, dz: -p.nx };
+/** two laps of the Mud Circuit, through the flag gates in order; the last one is the finish line */
+const LAPS = 2;
+const GATE_FR = [0.24, 0.5, 0.78, 1];
+const GATE_S = Array.from({ length: LAPS }, (_, l) => GATE_FR.map((f) => (l + f) * TRACK_LEN)).flat();
+/** where the gates stand on the loop (the finish line is at s = 0) */
+const UNIQUE_S = GATE_FR.map((f) => (f % 1) * TRACK_LEN);
+const RACE_LEN = LAPS * TRACK_LEN;
+const FINISH_S = RACE_LEN;
+const START_S = -6;
+const LANE = 1.6;
+const loopS = (s: number) => ((s % TRACK_LEN) + TRACK_LEN) % TRACK_LEN;
+const sGap = (a: number, b: number) => {
+  let d = loopS(a - b);
+  if (d > TRACK_LEN / 2) d -= TRACK_LEN;
+  return d;
 };
-/** the order of flag gates: down the road, the turning flag, back up, the finish under the arch */
-const GATE_F = [0.66, 0.46, 0.26, 0.07, 0.26, 0.46, 0.66, 0.935];
-const TURN = 3;
-const UNIQUE_F = [...new Set(GATE_F)];
-const START_F = 0.8;
-const LANE = 1.0;
+const headingAt = (s: number) => {
+  const p = trackAt(s);
+  return Math.atan2(p.dx, p.dz);
+};
 const startGrid = (side: number) => {
-  const p = dirAt(START_F);
-  return { x: p.x + p.nx * LANE * side, z: p.z + p.nz * LANE * side, heading: Math.atan2(-p.dx, -p.dz) };
+  const p = trackAt(START_S);
+  return { x: p.x + p.nx * LANE * side, z: p.z + p.nz * LANE * side, heading: headingAt(START_S) };
 };
-/** Grumble's line: down the road in his lane, round the turning flag, back up the other lane */
-const PATH: { x: number; z: number }[] = (() => {
-  const out: { x: number; z: number }[] = [];
-  const step = 0.006;
-  for (let f = START_F; f > GATE_F[TURN]; f -= step) {
-    const p = dirAt(f);
-    out.push({ x: p.x - p.nx * LANE, z: p.z - p.nz * LANE });
-  }
-  const c = dirAt(GATE_F[TURN] - 0.01);
-  for (let k = 0; k <= 12; k++) {
-    const th = (k / 12) * Math.PI;
-    out.push({ x: c.x - c.nx * LANE * Math.cos(th) - c.dx * Math.sin(th) * 1.8, z: c.z - c.nz * LANE * Math.cos(th) - c.dz * Math.sin(th) * 1.8 });
-  }
-  for (let f = GATE_F[TURN]; f < 0.985; f += step) {
-    const p = dirAt(f);
-    out.push({ x: p.x + p.nx * LANE, z: p.z + p.nz * LANE });
-  }
-  return out;
-})();
-const PATH_S: number[] = (() => {
-  const s = [0];
-  for (let i = 1; i < PATH.length; i++) s.push(s[i - 1] + Math.hypot(PATH[i].x - PATH[i - 1].x, PATH[i].z - PATH[i - 1].z));
-  return s;
-})();
-const PATH_LEN = PATH_S[PATH_S.length - 1];
-/** where the finish gate lies along Grumble's line */
-const FINISH_S = (() => {
-  const g = roadPoint(GATE_F[GATE_F.length - 1]);
-  let best = 0;
-  let bd = Infinity;
-  PATH.forEach((p, i) => {
-    const d = Math.hypot(p.x - g.x, p.z - g.z);
-    if (i > PATH.length / 2 && d < bd) {
-      bd = d;
-      best = PATH_S[i];
-    }
-  });
-  return best;
-})();
+/** Grumble's line: round the loop in the outer lane */
 function pathAt(s: number) {
-  const c = clamp(s, 0, PATH_LEN - 0.001);
-  let i = 0;
-  while (i < PATH.length - 2 && PATH_S[i + 1] < c) i++;
-  const a = PATH[i];
-  const b = PATH[i + 1];
-  const t = (c - PATH_S[i]) / (PATH_S[i + 1] - PATH_S[i] || 1);
-  return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, heading: Math.atan2(b.x - a.x, b.z - a.z) };
+  const p = trackAt(s);
+  return { x: p.x - p.nx * LANE, z: p.z - p.nz * LANE, heading: Math.atan2(p.dx, p.dz) };
 }
-/** Grumble waits here (on the grass beside the road) until someone races him */
-const WAIT = (() => {
-  const p = dirAt(0.76);
-  return { x: p.x - p.nx * 3.2, z: p.z - p.nz * 3.2, heading: Math.atan2(-p.dx, -p.dz) };
-})();
-/** the friends' race flag, across the road from Grumble */
+/** the side of the road away from the infield (the lane and the parking spots are out there) */
+const beside = (s: number, off: number) => {
+  const p = trackAt(s);
+  return { x: p.x - p.nx * off, z: p.z - p.nz * off };
+};
+/** Grumble waits here (on the grass beside the start straight) until someone races him */
+const WAIT = { ...beside(-13, TRACK_HALF + 3.2), heading: headingAt(-13) + Math.PI };
+/** the friends' race flag, on the infield across from Grumble */
 const FLAG = (() => {
-  const p = dirAt(0.76);
-  return { x: p.x + p.nx * 3.4, z: p.z + p.nz * 3.4, heading: Math.atan2(-p.dx, -p.dz) };
+  const p = trackAt(-13);
+  return { x: p.x + p.nx * (TRACK_HALF + 2.6), z: p.z + p.nz * (TRACK_HALF + 2.6), heading: headingAt(-13) };
 })();
 /** friends' grid: two lanes, rows of two behind each other */
 const friendGrid = (slot: number) => {
-  const p = dirAt(START_F);
   const side = slot % 2 ? -1 : 1;
   const row = Math.floor(slot / 2);
-  return { x: p.x + p.nx * LANE * side + p.dx * 3.8 * row, z: p.z + p.nz * LANE * side + p.dz * 3.8 * row, heading: Math.atan2(-p.dx, -p.dz) };
+  const s = START_S - row * 4;
+  const p = trackAt(s);
+  return { x: p.x + p.nx * LANE * side, z: p.z + p.nz * LANE * side, heading: headingAt(s) };
 };
 /** the record board, on Grumble's side of the road just before the start */
 const BOARD = (() => {
-  const p = dirAt(0.73);
-  return { x: p.x - p.nx * 5.6, z: p.z - p.nz * 5.6, heading: Math.atan2(p.nx, p.nz) };
+  const p = trackAt(-21);
+  const b = beside(-21, TRACK_HALF + 4.2);
+  return { ...b, heading: Math.atan2(p.nx, p.nz) };
 })();
 /** time to get ready before a friends' race starts */
 const FRIEND_WAIT = 12000;
@@ -130,7 +101,8 @@ export const race = {
   ks: 0,
   kv: 0,
   me: 0,
-  meIdx: 0,
+  /** where Anet was on the loop last frame (to count the distance driven round it) */
+  loop: 0,
   kusutDone: false,
   meDone: false,
   missedAt: 0,
@@ -163,7 +135,9 @@ function begin() {
   race.ks = 0;
   race.kv = 0;
   race.me = 0;
-  race.meIdx = 0;
+  race.loop = loopS(START_S);
+  race.me = START_S;
+  race.ks = START_S;
   race.kusutDone = false;
   race.meDone = false;
   cameraState.yaw = me.heading + Math.PI;
@@ -240,7 +214,7 @@ function finishFriends() {
     jeepEvents.cheer = performance.now();
     audio.sfx('cheer');
     audio.sfx('achievement');
-    const p = roadPoint(GATE_F[GATE_F.length - 1]);
+    const p = trackAt(0);
     const colors = ['#ff8fb3', '#ffd23f', '#9df07a', '#7fd6ff', '#c9a7ff'];
     for (let i = 0; i < 8; i++) window.setTimeout(() => spawnBurst(p.x + (Math.random() - 0.5) * 4, terrainHeight(p.x, p.z) + 2 + Math.random() * 2, p.z + (Math.random() - 0.5) * 4, colors[i % 5], 30, { speed: 3 }), i * 180);
   } else audio.sfx('star', { pitch: 0.9 });
@@ -282,7 +256,7 @@ function finish(won: boolean) {
     if (!g.save.rallyWon) rewardAcorns(4);
     if (addRecord({ k: `kusut-${Date.now()}`, t: race.time, kind: 'kusut', me: true, ...meOnBoard() })) toast(tr().records.newRecord, `⏱ ${race.time.toFixed(1)} ${tr().race.sec}`, '📋');
     crownMe(true);
-    const p = roadPoint(GATE_F[GATE_F.length - 1]);
+    const p = trackAt(0);
     const colors = ['#ff8fb3', '#ffd23f', '#9df07a', '#7fd6ff', '#c9a7ff'];
     for (let i = 0; i < 8; i++) window.setTimeout(() => spawnBurst(p.x + (Math.random() - 0.5) * 4, terrainHeight(p.x, p.z) + 2 + Math.random() * 2, p.z + (Math.random() - 0.5) * 4, colors[i % 5], 30, { speed: 3 }), i * 180);
   } else audio.sfx('pop', { pitch: 0.7 });
@@ -361,48 +335,63 @@ function GrumbleKart({ kartRef, kusutRef }: { kartRef: React.RefObject<THREE.Gro
   );
 }
 
-function Gate({ f, idx }: { f: number; idx: number }) {
-  const p = dirAt(f);
+function Gate({ at, idx }: { at: number; idx: number }) {
+  const p = trackAt(at);
   const y = terrainHeight(p.x, p.z);
   const glow = useRef<THREE.MeshStandardMaterial>(null!);
   const flags = useRef<THREE.Group>(null!);
   useFrame(({ clock }) => {
-    const next = race.phase === 'race' || race.phase === 'count' ? GATE_F[race.gate] === f : false;
+    const next = race.phase === 'race' || race.phase === 'count' ? Math.abs(sGap(GATE_S[race.gate] ?? -99, at)) < 0.5 : false;
     const t = clock.elapsedTime;
     glow.current.emissiveIntensity = next ? 0.9 + Math.sin(t * 6) * 0.4 : 0.05;
-    flags.current.rotation.y = Math.sin(t * 3 + idx) * 0.1;
+    flags.current.rotation.y = Math.sin(t * 3 + idx) * 0.06;
   });
-  const half = 2.9;
-  const isTurn = f === GATE_F[TURN];
-  const isFinish = f === GATE_F[GATE_F.length - 1];
-  const color = isFinish ? '#ffffff' : isTurn ? '#ff6f91' : '#ffd23f';
+  const half = TRACK_HALF + 0.7;
+  const isFinish = at === 0;
+  const color = isFinish ? '#ffffff' : idx === 1 ? '#ff6f91' : '#ffd23f';
+  const h = isFinish ? 3.6 : 3.1;
   return (
-    <group position={[p.x, y, p.z]} rotation-y={Math.atan2(p.dx, p.dz)}>
+    <group position={[p.x, y, p.z]} rotation-y={Math.atan2(p.dx, p.dz)} name={isFinish ? 'circuit-finish' : 'circuit-gate'}>
       {[-1, 1].map((s) => (
-        <mesh key={s} position={[s * half, 1.4, 0]} castShadow>
-          <cylinderGeometry args={[0.08, 0.1, 2.8, 8]} />
-          <meshStandardMaterial color="#ffffff" />
-        </mesh>
+        <group key={s} position={[s * half, 0, 0]}>
+          <mesh position={[0, h / 2, 0]} castShadow>
+            <cylinderGeometry args={[0.12, 0.15, h, 10]} />
+            <meshStandardMaterial color={isFinish ? '#e8584f' : '#ffffff'} />
+          </mesh>
+          {/* tyre stacks round the foot of the posts */}
+          {[0.18, 0.5].map((yy) => (
+            <mesh key={yy} position={[0, yy, 0]} rotation-x={Math.PI / 2} castShadow>
+              <torusGeometry args={[0.42, 0.17, 8, 16]} />
+              <meshStandardMaterial color="#2b2b30" roughness={0.9} />
+            </mesh>
+          ))}
+        </group>
       ))}
-      <group ref={flags} position={[0, 2.65, 0]}>
+      <group ref={flags} position={[0, h - 0.25, 0]}>
         <mesh>
-          <boxGeometry args={[half * 2, 0.42, 0.06]} />
+          <boxGeometry args={[half * 2, isFinish ? 0.7 : 0.45, 0.08]} />
           <meshStandardMaterial ref={glow} color={color} emissive={color} emissiveIntensity={0.05} />
         </mesh>
         {/* chequered blocks */}
-        {Array.from({ length: 10 }, (_, k) => (
-          <mesh key={k} position={[-half + 0.3 + k * ((half * 2 - 0.6) / 9), 0, 0.04]}>
-            <boxGeometry args={[0.2, 0.2, 0.02]} />
-            <meshStandardMaterial color={k % 2 ? '#2b2238' : '#ffffff'} />
-          </mesh>
-        ))}
+        {Array.from({ length: isFinish ? 28 : 14 }, (_, k) => {
+          const n = isFinish ? 14 : 14;
+          const col = k % n;
+          const row = Math.floor(k / n);
+          return (
+            <mesh key={k} position={[-half + 0.35 + col * ((half * 2 - 0.7) / (n - 1)), isFinish ? (row ? -0.15 : 0.15) : 0, 0.05]}>
+              <boxGeometry args={[0.24, isFinish ? 0.26 : 0.22, 0.02]} />
+              <meshStandardMaterial color={(col + row) % 2 ? '#2b2238' : '#ffffff'} />
+            </mesh>
+          );
+        })}
       </group>
-      {isTurn && (
-        <mesh position={[0, 3.3, 0]}>
-          <sphereGeometry args={[0.25, 12, 10]} />
-          <meshStandardMaterial color="#ff6f91" emissive="#ff6f91" emissiveIntensity={0.6} />
+      {/* little pennants on top */}
+      {Array.from({ length: 7 }, (_, k) => (
+        <mesh key={'p' + k} position={[-half + (k + 0.5) * ((half * 2) / 7), h + 0.12, 0]} rotation-z={Math.PI}>
+          <coneGeometry args={[0.13, 0.32, 3]} />
+          <meshStandardMaterial color={['#ff5a6e', '#ffd23f', '#4aa8ff', '#7be07a'][k % 4]} />
         </mesh>
-      )}
+      ))}
     </group>
   );
 }
@@ -466,7 +455,7 @@ export function JeepRace() {
       if (inv.startAt - performance.now() < 1200) return;
       beginFriends(inv.rid, inv.startAt);
     };
-    (window as unknown as { __anettRace2: unknown }).__anettRace2 = { race, WAIT, FLAG, GATE_F, gateAt: (i: number) => roadPoint(GATE_F[i]), begin, beginFriends, champion, BOARD, PATH_LEN, FINISH_S };
+    (window as unknown as { __anettRace2: unknown }).__anettRace2 = { race, WAIT, FLAG, GATE_S, gateAt: (i: number) => trackAt(GATE_S[i]), begin, beginFriends, champion, BOARD, RACE_LEN, FINISH_S, startGrid, trackAt, trackQuery };
     return () => {
       off();
       offFlag();
@@ -520,53 +509,46 @@ export function JeepRace() {
     } else if ((!paused || race.mode === 'friends') && race.phase === 'race') {
       race.time = race.mode === 'friends' ? (performance.now() - race.startAt) / 1000 : race.time + dt;
       // ---- Anet: gates in order
-      const gp = roadPoint(GATE_F[race.gate]);
-      if (Math.hypot(jeepState.x - gp.x, jeepState.z - gp.z) < 3.4) {
+      const gp = trackAt(GATE_S[race.gate]);
+      if (Math.hypot(jeepState.x - gp.x, jeepState.z - gp.z) < TRACK_HALF + 1.4) {
         race.gate++;
         audio.sfx('coin', { pitch: 1 + race.gate * 0.05 });
-        spawnBurst(gp.x, terrainHeight(gp.x, gp.z) + 2.6, gp.z, race.gate === TURN + 1 ? '#ff6f91' : '#ffd23f', 20, { speed: 2 });
-        if (race.gate >= GATE_F.length) {
+        spawnBurst(gp.x, terrainHeight(gp.x, gp.z) + 2.8, gp.z, race.gate === GATE_FR.length ? '#ffffff' : '#ffd23f', 24, { speed: 2.2 });
+        if (race.gate === GATE_FR.length && race.gate < GATE_S.length) toast(tr().jeepRace.lastLap, '', '🏁');
+        if (race.gate >= GATE_S.length) {
           race.meDone = true;
           if (race.mode === 'friends') finishFriends();
           else finish(!race.kusutDone);
         }
       }
-      // where Anet is along the course (for Grumble's pacing and the HUD bar)
-      let bi = race.meIdx;
-      let bd = Infinity;
-      const lo = Math.max(0, race.meIdx - 6);
-      const hi = Math.min(PATH.length - 1, race.meIdx + 40);
-      for (let i = lo; i <= hi; i++) {
-        const d = Math.hypot(PATH[i].x - jeepState.x, PATH[i].z - jeepState.z);
-        // stay on the right half of the course: out leg until the turning gate is passed
-        const half = i < PATH.length / 2;
-        if ((race.gate <= TURN) !== half && i !== race.meIdx) continue;
-        if (d < bd) {
-          bd = d;
-          bi = i;
-        }
+      // how far Anet has driven round the loop (for Grumble's pacing and the HUD bar)
+      const q = trackQuery(jeepState.x, jeepState.z, 30);
+      if (q) {
+        const d = sGap(q.s, race.loop);
+        // a jump across the infield would skip ahead: only count driving along the road
+        if (Math.abs(d) < 12) race.me += d;
+        race.loop = q.s;
       }
-      race.meIdx = bi;
-      race.me = PATH_S[bi];
       if (race.mode === 'friends') {
         if (race.phase === 'race') netRace.p = clamp(race.me / FINISH_S, 0, 0.99);
-        if (race.time > 240) stop();
+        if (race.time > 300) stop();
       }
-      // ---- Grumble: drives his line; eases off when far ahead, pushes on when behind
+      // ---- Grumble: drives his line; eases off when far ahead, pushes on when behind; the mud and the big hill slow him too
       if (race.mode === 'friends') {
         /* Grumble stays parked and watches */
       } else if (!race.kusutDone) {
         const lead = race.ks - race.me;
-        const want = lead > 14 ? 5.2 : lead > 6 ? 6.6 : lead < -10 ? 8.4 : 7.4;
-        const corner = race.ks > PATH_S[Math.floor(PATH.length * 0.46)] && race.ks < PATH_S[Math.floor(PATH.length * 0.56)] ? 0.55 : 1;
-        race.kv += (want * corner - race.kv) * damp(1.2, dt);
+        const want = lead > 16 ? 5.4 : lead > 7 ? 6.8 : lead < -12 ? 8.8 : 7.6;
+        const kp0 = pathAt(race.ks);
+        const slow = 1 - 0.5 * mudAt(kp0.x, kp0.z);
+        race.kv += (want * slow - race.kv) * damp(1.4, dt);
         race.ks += race.kv * dt;
         if (race.ks >= FINISH_S) {
           race.kusutDone = true;
           audio.sfx('giggle', { pitch: 0.8 });
         }
       } else race.kv = Math.max(0, race.kv - dt * 6);
-      if (race.kusutDone && race.mode === 'kusut') race.ks = Math.min(PATH_LEN - 0.01, race.ks + race.kv * dt);
+      if (race.kusutDone && race.mode === 'kusut') race.ks += race.kv * dt;
       if (race.mode === 'kusut') {
         const kp = pathAt(race.ks);
         kk.x = kp.x;
@@ -575,7 +557,7 @@ export function JeepRace() {
         kk.spin += (race.kv / 0.34) * dt;
       }
       // Grumble lost? keep the race from running forever
-      if (race.mode === 'kusut' && race.kusutDone && race.time > 120) finish(false);
+      if (race.mode === 'kusut' && race.kusutDone && race.time > 150) finish(false);
     }
 
     // ---- place the kart
@@ -609,7 +591,7 @@ export function JeepRace() {
             count: Math.ceil((race.startAt - performance.now()) / 1000),
             time: Math.max(0, race.time).toFixed(1),
             n: race.gate,
-            total: GATE_F.length,
+            total: GATE_S.length,
             me: clamp(race.me / FINISH_S, 0, 1),
             duck: lead,
             meIcon: '🚙',
@@ -626,7 +608,7 @@ export function JeepRace() {
             count: Math.ceil(COUNT - race.t),
             time: race.time.toFixed(1),
             n: race.gate,
-            total: GATE_F.length,
+            total: GATE_S.length,
             me: clamp(race.me / FINISH_S, 0, 1),
             duck: clamp(race.ks / FINISH_S, 0, 1),
             meIcon: '🚙',
@@ -642,8 +624,8 @@ export function JeepRace() {
   if (kusutMode) return null;
   return (
     <>
-      {UNIQUE_F.map((f, i) => (
-        <Gate key={f} f={f} idx={i} />
+      {UNIQUE_S.map((at, i) => (
+        <Gate key={at} at={at} idx={i} />
       ))}
       <GrumbleKart kartRef={kart} kusutRef={kusut} />
       {online && <FriendsFlag />}
