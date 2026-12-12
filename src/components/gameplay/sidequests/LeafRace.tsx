@@ -11,7 +11,7 @@ import { useGame } from '../../../systems/store';
 import { player, cameraState } from '../../../systems/playerState';
 import { input } from '../../../systems/input';
 import { registerInteractable } from '../interaction/interactions';
-import { POND, RACE_END_S, RACE_START_S, STREAM_HALF, streamAt, terrainHeight } from '../../worlds/EnchantedForest/layout';
+import { K, POND, RACE_END_S, RACE_START_S, STREAM_HALF, streamAt, terrainHeight } from '../../worlds/EnchantedForest/layout';
 import { Duck } from '../../characters/npc/Duck';
 import { Kusut } from '../../characters/npc/Kusut';
 import { audio } from '../../audio/audioEngine';
@@ -54,8 +54,8 @@ function at(s: number, lat: number) {
 function bankAt(s: number, off: number) {
   const a = at(s, STREAM_HALF + off);
   const b = at(s, -(STREAM_HALF + off));
-  const pa = Math.hypot(a.x - POND.x, a.z - POND.z) + (Math.hypot(a.x, a.z) < 37 ? 0 : -50);
-  const pb = Math.hypot(b.x - POND.x, b.z - POND.z) + (Math.hypot(b.x, b.z) < 37 ? 0 : -50);
+  const pa = Math.hypot(a.x - POND.x, a.z - POND.z) + (Math.hypot(a.x, a.z) < 37 * K ? 0 : -50);
+  const pb = Math.hypot(b.x - POND.x, b.z - POND.z) + (Math.hypot(b.x, b.z) < 37 * K ? 0 : -50);
   return pa >= pb ? a : b;
 }
 const DOCK = bankAt(RACE_START_S, 0.9);

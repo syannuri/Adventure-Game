@@ -51,9 +51,9 @@ function mat(color: string, opts: { emissive?: number; double?: boolean } = {}) 
 
 // ------------------------------------------------------------------ villagers
 
-type Species = 'bunny' | 'bear' | 'fox' | 'deer' | 'hedgehog' | 'cat' | 'frog' | 'mouse';
-type Act = 'dance' | 'watch' | 'stroll' | 'cheer' | 'shop' | 'drum';
-interface Villager {
+export type Species = 'bunny' | 'bear' | 'fox' | 'deer' | 'hedgehog' | 'cat' | 'frog' | 'mouse';
+export type Act = 'dance' | 'watch' | 'stroll' | 'cheer' | 'shop' | 'drum';
+export interface Villager {
   species: Species;
   x: number;
   z: number;
@@ -79,10 +79,10 @@ const FUR: Record<Species, { fur: string; belly: string }> = {
   frog: { fur: '#7fcf5a', belly: '#e6f7b0' },
   mouse: { fur: '#b9aaa0', belly: '#f6e3e0' },
 };
-const CLOTHES = ['#ff6f91', '#ffd23f', '#4aa8ff', '#9b6bff', '#2fbf8f', '#ff9f43', '#ffffff'];
-const SPECIES: Species[] = ['bunny', 'bear', 'fox', 'deer', 'hedgehog', 'cat', 'frog', 'mouse'];
+export const CLOTHES = ['#ff6f91', '#ffd23f', '#4aa8ff', '#9b6bff', '#2fbf8f', '#ff9f43', '#ffffff'];
+export const SPECIES: Species[] = ['bunny', 'bear', 'fox', 'deer', 'hedgehog', 'cat', 'frog', 'mouse'];
 
-interface Parts {
+export interface Parts {
   root: THREE.Group;
   body: THREE.Group;
   armL: THREE.Group;
@@ -153,7 +153,7 @@ function Ears({ species, fur, belly }: { species: Species; fur: THREE.Material; 
   }
 }
 
-function VillagerModel({ v, onParts }: { v: Villager; onParts: (p: Parts) => void }) {
+export function VillagerModel({ v, onParts }: { v: Villager; onParts: (p: Parts) => void }) {
   const refs = { root: useRef<THREE.Group>(null!), body: useRef<THREE.Group>(null!), armL: useRef<THREE.Group>(null!), armR: useRef<THREE.Group>(null!), head: useRef<THREE.Group>(null!) };
   useEffect(() => {
     onParts({ root: refs.root.current, body: refs.body.current, armL: refs.armL.current, armR: refs.armR.current, head: refs.head.current });
@@ -767,7 +767,7 @@ function Arch() {
 
 // ------------------------------------------------------------------ the crowd behaviour
 
-function Crowd({ list, far }: { list: Villager[]; far: { x: number; z: number; r: number } | null }) {
+export function Crowd({ list, far }: { list: Villager[]; far: { x: number; z: number; r: number } | null }) {
   const parts = useRef<(Parts | null)[]>([]);
   const group = useRef<THREE.Group>(null!);
   const st = useMemo(() => list.map((v) => ({ x: v.x, z: v.z, face: v.face, wave: 0, cheer: 0, gx: v.x, gz: v.z, wait: 0 })), [list]);
@@ -926,7 +926,7 @@ export function Festival({ quality }: { quality: 'high' | 'low' }) {
   const valley = useRef<THREE.Group>(null!);
   // the valley is only drawn when Anet can actually see it
   useFrame(() => {
-    if (valley.current) valley.current.visible = Math.hypot(player.position.x - VALLEY.x, player.position.z - VALLEY.z) < 90;
+    if (valley.current) valley.current.visible = Math.hypot(player.position.x - VALLEY.x, player.position.z - VALLEY.z) < 110;
   });
   // solid props
   useEffect(() => {
@@ -958,7 +958,7 @@ export function Festival({ quality }: { quality: 'high' | 'low' }) {
         <Sparkles count={quality === 'high' ? 80 : 40} scale={[20, 6, 20]} position={[PLAZA.x, 4, PLAZA.z]} size={4} speed={0.3} color="#ffd6f0" />
         <Crowd list={crowd.festival} far={null} />
       </group>
-      <Crowd list={crowd.road} far={{ x: 25, z: 20, r: 70 }} />
+      <Crowd list={crowd.road} far={{ x: 34, z: 27, r: 90 }} />
     </>
   );
 }

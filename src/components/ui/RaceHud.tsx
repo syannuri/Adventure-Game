@@ -15,6 +15,24 @@ export function RaceHud() {
         {hud.friends && hud.count > 3 && <small className="race-ready">{t.getReady}</small>}
       </div>
     );
+  if (hud.rope) {
+    const r = hud.rope;
+    return (
+      <div className="race-box rope-box passthrough">
+        <div className="race-line">
+          ➰ {r.n} / {r.goal} · {'❤️'.repeat(Math.max(0, r.hearts))}
+          {'🤍'.repeat(Math.max(0, 3 - r.hearts))}
+        </div>
+        <div className="rope-others">
+          {r.others.map((o, i) => (
+            <span key={i} className={o.hearts > 0 ? '' : 'out'}>
+              {o.icon} {o.hearts > 0 ? '❤️'.repeat(o.hearts) : '💤'}
+            </span>
+          ))}
+        </div>
+      </div>
+    );
+  }
   const ahead = hud.me >= hud.duck;
   return (
     <div className={inMatch ? 'race-box low passthrough' : 'race-box passthrough'}>

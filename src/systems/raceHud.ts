@@ -20,6 +20,8 @@ export interface RaceHudState {
   /** friends' jeep race: every friend's progress (animal icons) */
   friends?: boolean;
   rivals?: { icon: string; p: number }[];
+  /** the giant spinning rope at the Party Field: jumps so far, hearts left, and the animals' hearts */
+  rope?: { n: number; goal: number; hearts: number; others: { icon: string; hearts: number }[] };
 }
 
 /** the race champion's crown (this play session): won the last friends' race, or beat Grumble */

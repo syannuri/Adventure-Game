@@ -93,16 +93,26 @@ The forest is full of side activities. All of them are optional, and most give g
 - Each found bunny hops out and follows Anet in a line. Bring all three back to Pip for the *Bunny Buddy* badge.
 - A small 🐰 chip beside the counters shows "Pip's little brothers n / 3".
 
-**Lumi's singing flowers (memory game):**
-- North of Lumi's glade, five giant flowers stand in a ring around a magic bud. Each sings its own note (C D E G A).
-- Touch the bud and the flowers sing a song. Then step on the flowers in the same order, like a giant piano.
-- Songs grow from 3 to 4 to 5 notes. A wrong flower just means "let's listen again", with no penalty.
-- After all three songs: the *Flower Singer* badge, and the flowers stay playable for free play.
+**Party Field: the Giant Spinning Rope (party game):**
+- A path south of the glade leads to a round, sandy field with flags. Pak Bruno hosts the forest party games there.
+- A long, soft rainbow rope sweeps round and round just above the sand from a mushroom post in the middle. Anet and
+  three animals (bunny, bear, frog) stand in the ring and jump when it comes. Every rope cleared counts one jump.
+- The rope gets a little faster each turn. A bump costs a heart (three hearts) and just gives a small hop backwards.
+  The animals trip now and then; when their hearts are gone they sit at the edge and cheer.
+- Jump 20 times for the *Rope Jumper* badge and 5 acorns (first time). The best score is saved.
+
+**Mud Circuit (jeep race):** a wide earth loop in its own clearing south of the jeep road, through a tyre arch.
+Grumble races Anet over two laps through the flag gates, past three muddy puddles (the jeep slows, slips and sprays
+mud), a little jump ramp, a big earth hill and a second jump. Hay bales line the bends and animals cheer on the
+infield. The record board and the friends' race flag stand at the start.
+
+The forest itself is about a third bigger than before, so the places to play sit further apart, with more room
+between the trees.
 
 **Kiki's shop (spend golden acorns):**
 - Golden acorns now go into Anet's pouch and are kept between games (shown as 👜 next to the acorn counter).
 - Kiki the squirrel has a little stall beside the path into the glade. The first visit comes with a welcome gift of
-  5 acorns. Finding Pip's brothers and singing the flower songs each give 5 more.
+  5 acorns. Finding Pip's brothers gives 5 more.
 - Things to buy:
   - hair: star clip, big pink bow, flower crown, acorn cap
   - face: heart glasses

@@ -5,54 +5,56 @@
 import { lerp, mulberry32, smoothstep } from '../../../utils/math';
 import type { CircleCollider, Platform, WorldPhysics } from '../../../systems/physics';
 
-export const POND = { x: 17, z: -17, r: 6.5 };
-export const WATER_LEVEL = -0.55;
-export const WATERFALL = { x: 20.5, z: -24.6 };
+/**
+ * The forest was laid out on a smaller map; every hand-placed spot is spread out by K so the
+ * places to play sit further apart (the things themselves keep their size). Spots that belong
+ * together (the mushroom steps, the lily pads, the spring and its branch) keep their distances.
+ */
+export const K = 1.35;
+const S = (v: number) => Math.round(v * K * 100) / 100;
+const P = (x: number, z: number) => ({ x: S(x), z: S(z) });
 
-export const SPAWN = { x: 0, z: 16, facing: Math.PI };
-export const FAIRY_POS = { x: 0, z: -1.5 };
-export const RABBIT_POS = { x: 10.5, z: -6.5 };
-export const OWL_POS = { x: -13.2, z: -9.2 };
-export const WAND_POS = { x: 26.2, z: -15.5 };
-export const HOUSE = { x: -5.6, z: 1.2 };
-/** Lumi's singing flowers: a ring of five giant flowers (step on them) around a magic bud. */
-export const MUSIC = { x: -1, z: -9.6, r: 2.3 };
+export const POND = { ...P(17, -17), r: 6.5 };
+export const WATER_LEVEL = -0.55;
+export const WATERFALL = { x: POND.x + 3.5, z: POND.z - 7.6 };
+
+export const SPAWN = { ...P(0, 16), facing: Math.PI };
+export const FAIRY_POS = P(0, -1.5);
+export const RABBIT_POS = P(10.5, -6.5);
+export const OWL_POS = P(-13.2, -9.2);
+export const WAND_POS = P(26.2, -15.5);
+export const HOUSE = P(-5.6, 1.2);
 /** Kiki the squirrel's little shop stall beside the path into the glade (facing the path). */
-export const SHOP = { x: -3.6, z: 4.8, rot: Math.PI / 2 };
+export const SHOP = { ...P(-3.6, 4.8), rot: Math.PI / 2 };
 /**
  * Anet's magic garden: three raised beds (sunflower, berry bush, rainbow flower) in a clearing east
  * of the glade, a tree stump with the watering can, and water from the pond nearby.
  */
-export const GARDEN = { x: 8.5, z: -1.5, r: 3.4 };
+export const GARDEN = { ...P(8.5, -1.5), r: 3.4 };
 export const GARDEN_BEDS = [-1.7, 0, 1.7].map((dx, i) => ({ i, x: GARDEN.x + dx, z: GARDEN.z }));
 export const GARDEN_STUMP = { x: GARDEN.x - 3.3, z: GARDEN.z + 1.9 };
 /**
  * Anet's tree house: a big oak at the south end of the main path. Built in steps with twigs found in
  * the forest and golden acorns. The platform is 3 m up; the ladder faces the path (north).
  */
-export const TREEHOUSE = { x: 0.5, z: 28, r: 2.4, h: 3.0, clear: 4.6 };
+export const TREEHOUSE = { ...P(0.5, 28), r: 2.4, h: 3.0, clear: 4.6 };
 /** Si Kusut chapter: thorny bushes on the paths, where Grumble hides in the chase, and the match arena. */
 export const BRAMBLES = [
-  { id: 'bramble-1', x: 14, z: -9 },
-  { id: 'bramble-2', x: -13, z: -7 },
-  { id: 'bramble-3', x: 8, z: 4 },
+  { id: 'bramble-1', ...P(14, -9) },
+  { id: 'bramble-2', ...P(-13, -7) },
+  { id: 'bramble-3', ...P(8, 4) },
 ];
-export const KUSUT_START = { x: 3, z: -4.5 };
-export const KUSUT_SPOTS = [
-  { x: 12.5, z: 0.5 },
-  { x: 6, z: -15.5 },
-  { x: -8, z: -12.5 },
-  { x: -26.5, z: -15.5 },
-];
-export const ARENA = { x: -20.5, z: -19.5, r: 5.5 };
+export const KUSUT_START = P(3, -4.5);
+export const KUSUT_SPOTS = [P(12.5, 0.5), P(6, -15.5), P(-8, -12.5), P(-26.5, -15.5)];
+export const ARENA = { ...P(-20.5, -19.5), r: 5.5 };
 /** Picnic: a blanket in a clearing in the east; the food lies around the forest. */
-export const PICNIC = { x: 18.5, z: 13.8 };
+export const PICNIC = P(18.5, 13.8);
 export const PICNIC_FOOD = [
-  { id: 'carrot', x: 7, z: 19 },
-  { id: 'bread', x: -3.5, z: -5.5 },
-  { id: 'walnut', x: -15.5, z: -1.5 },
-  { id: 'apple', x: 24.5, z: -10.5 },
-  { id: 'honey', x: -6.5, z: 13.5 },
+  { id: 'carrot', ...P(7, 19) },
+  { id: 'bread', ...P(-3.5, -5.5) },
+  { id: 'walnut', ...P(-15.5, -1.5) },
+  { id: 'apple', ...P(24.5, -10.5) },
+  { id: 'honey', ...P(-6.5, 13.5) },
 ];
 /** bundles of twigs lying around the forest */
 export const TWIGS = [
@@ -63,7 +65,7 @@ export const TWIGS = [
   [6, -15.5],
   [29.5, -8],
   [-26.5, -15.5],
-].map(([x, z], i) => ({ id: `twig-${i}`, x, z }));
+].map(([x, z], i) => ({ id: `twig-${i}`, ...P(x, z) }));
 
 /**
  * Colour flower puzzle guarding the wand: a stone tablet with three gems, and three magic flowers in
@@ -71,8 +73,14 @@ export const TWIGS = [
  */
 export const PUZZLE_COLORS = ['#ff5a6e', '#ffd23f', '#4aa8ff'];
 export const PUZZLE_TARGET = [2, 1, 0]; // blue, yellow, red (start is [red, red, yellow]: nothing matches yet)
-export const PUZZLE_TABLET = { x: 24.9, z: -13.75, rot: -0.75 };
-export const PUZZLE_FLOWERS = [-1, 0, 1].map((i) => ({ x: 24.05 + i * 1.25 * 0.68, z: -12.9 + i * 1.25 * 0.73 }));
+export const PUZZLE_TABLET = { x: WAND_POS.x - 1.3, z: WAND_POS.z + 1.75, rot: -0.75 };
+export const PUZZLE_FLOWERS = [-1, 0, 1].map((i) => ({ x: PUZZLE_TABLET.x - 0.85 + i * 1.25 * 0.68, z: PUZZLE_TABLET.z + 0.85 + i * 1.25 * 0.73 }));
+
+/**
+ * Party Field (Lapangan Pesta): a round, sandy clearing in the south-west where the forest
+ * animals play party games with Anet (the giant spinning rope).
+ */
+export const PARTY = { x: -27, z: 33, r: 7.2 };
 
 /** Main path polyline (with branches) used for terrain colouring and keeping it free of props. */
 export const PATHS: [number, number][][] = [
@@ -102,7 +110,15 @@ export const PATHS: [number, number][][] = [
     [8, 4],
     [11, 9],
   ],
-];
+].map((p) => p.map(([x, z]) => [S(x), S(z)] as [number, number]));
+// the path to the Party Field branches off the main path south of the glade
+PATHS.push([
+  [0.3, 13],
+  [-6, 16.5],
+  [-13, 21],
+  [-19.5, 26.5],
+  [PARTY.x + 4.6, PARTY.z - 4.6],
+]);
 
 function distToSegment(px: number, pz: number, ax: number, az: number, bx: number, bz: number) {
   const dx = bx - ax;
@@ -124,49 +140,225 @@ export function distToPath(x: number, z: number) {
  * festival. A dirt road for Anet's jeep leaves the main path near the start and runs east through a
  * gap in the hills.
  */
-export const VALLEY = { x: 68, z: 24, r: 20 };
+export const VALLEY = { ...P(68, 24), r: 20 };
 /** the festival square in the middle of the valley (kept flat) */
 export const PLAZA = { x: VALLEY.x, z: VALLEY.z, r: 9 };
-export const ROAD: [number, number][] = [
-  [2, 19.6],
-  [9, 21],
-  [17, 21.8],
-  [26, 21.2],
-  [34, 20],
-  [42, 20.8],
-  [50, 23],
-  [57, 24],
-];
+export const ROAD: [number, number][] = (
+  [
+    [2, 19.6],
+    [9, 21],
+    [17, 21.8],
+    [26, 21.2],
+    [34, 20],
+    [42, 20.8],
+    [50, 23],
+    [57, 24],
+  ] as [number, number][]
+).map(([x, z]) => [S(x), S(z)]);
 export const ROAD_HALF = 2.1;
 /** where the jeep waits at the start, facing east down the road */
-export const JEEP_HOME = { x: 5.4, z: 17.6, facing: Math.PI / 2 - 0.12 };
+export const JEEP_HOME = { ...P(5.4, 17.6), facing: Math.PI / 2 - 0.12 };
 /** Kiki's garage (decorate the jeep): an open carport facing the road start (+x) */
-export const GARAGE = { x: -3, z: 20.5, rot: Math.PI / 2 };
+export const GARAGE = { ...P(-3, 20.5), rot: Math.PI / 2 };
 
+// --------------------------------------------------------------------- the mud circuit (jeep race)
+
+/**
+ * Mud Circuit (Sirkuit Lumpur): a wide dirt loop in its own clearing south of the jeep road, reached
+ * by a short lane. Two laps, through flag gates; on the way round there are muddy puddles that slow
+ * the cars and spray brown water, a little jump ramp and a big earth hill to climb.
+ */
+export const PARK = { x: 52, z: 69, rx: 33, rz: 24 };
+/** the lane from the jeep road down to the circuit's start straight */
+export const PARK_LANE: [number, number][] = [
+  [52.5, 27.6],
+  [53.5, 38],
+  [52, 47.5],
+];
+const TRACK_CTRL: [number, number][] = [
+  [40, 53.5],
+  [55, 52.5],
+  [67, 54.5],
+  [76, 61],
+  [77.5, 71.5],
+  [71, 80.5],
+  [61, 83],
+  [53, 77.5],
+  [45, 81],
+  [35, 85],
+  [27, 78.5],
+  [26.5, 67],
+  [30.5, 58],
+];
+/** half the width of the circuit road (the forest road is 2.1) */
+export const TRACK_HALF = 3.7;
+function chaikinLoop(pts: [number, number][], n: number): [number, number][] {
+  let p = pts;
+  for (let k = 0; k < n; k++) {
+    const out: [number, number][] = [];
+    for (let i = 0; i < p.length; i++) {
+      const [ax, az] = p[i];
+      const [bx, bz] = p[(i + 1) % p.length];
+      out.push([ax * 0.75 + bx * 0.25, az * 0.75 + bz * 0.25], [ax * 0.25 + bx * 0.75, az * 0.25 + bz * 0.75]);
+    }
+    p = out;
+  }
+  return p;
+}
+/** centre line of the loop sampled every ~1 m, starting on the start straight, driving east */
+export const TRACK: { x: number; z: number; s: number }[] = (() => {
+  const raw = chaikinLoop(TRACK_CTRL, 3);
+  // start the loop at the point nearest the lane
+  const end = PARK_LANE[PARK_LANE.length - 1];
+  let k0 = 0;
+  raw.forEach((p, i) => {
+    if (Math.hypot(p[0] - end[0], p[1] - end[1]) < Math.hypot(raw[k0][0] - end[0], raw[k0][1] - end[1])) k0 = i;
+  });
+  const ring = [...raw.slice(k0), ...raw.slice(0, k0)];
+  const out: { x: number; z: number; s: number }[] = [];
+  let s = 0;
+  for (let i = 0; i < ring.length; i++) {
+    const [ax, az] = ring[i];
+    const [bx, bz] = ring[(i + 1) % ring.length];
+    const l = Math.hypot(bx - ax, bz - az);
+    const n = Math.max(1, Math.round(l / 1));
+    for (let j = 0; j < n; j++) out.push({ x: ax + ((bx - ax) * j) / n, z: az + ((bz - az) * j) / n, s: s + (l * j) / n });
+    s += l;
+  }
+  return out;
+})();
+export const TRACK_LEN = (() => {
+  const a = TRACK[TRACK.length - 1];
+  return a.s + Math.hypot(TRACK[0].x - a.x, TRACK[0].z - a.z);
+})();
+const TB = TRACK.reduce((b, p) => ({ x0: Math.min(b.x0, p.x), x1: Math.max(b.x1, p.x), z0: Math.min(b.z0, p.z), z1: Math.max(b.z1, p.z) }), { x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity });
+const wrapS = (s: number) => ((s % TRACK_LEN) + TRACK_LEN) % TRACK_LEN;
+
+/** point on the circuit at distance s (any number: it wraps round), its direction and left normal */
+export function trackAt(s: number) {
+  const c = wrapS(s);
+  let lo = 0;
+  let hi = TRACK.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (TRACK[mid].s <= c) lo = mid;
+    else hi = mid - 1;
+  }
+  const a = TRACK[lo];
+  const b = TRACK[(lo + 1) % TRACK.length];
+  const bs = lo + 1 < TRACK.length ? b.s : TRACK_LEN;
+  const t = (c - a.s) / (bs - a.s || 1);
+  const l = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+  const dx = (b.x - a.x) / l;
+  const dz = (b.z - a.z) / l;
+  return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, dx, dz, nx: -dz, nz: dx };
+}
+
+/** distance to the circuit's centre line, the distance along it and which side (+ = left) */
+export function trackQuery(x: number, z: number, pad = 8) {
+  if (x < TB.x0 - pad || x > TB.x1 + pad || z < TB.z0 - pad || z > TB.z1 + pad) return null;
+  let best = Infinity;
+  let bs = 0;
+  let side = 0;
+  for (let i = 0; i < TRACK.length; i++) {
+    const a = TRACK[i];
+    const b = TRACK[(i + 1) % TRACK.length];
+    const dx = b.x - a.x;
+    const dz = b.z - a.z;
+    const l2 = dx * dx + dz * dz || 1;
+    const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / l2));
+    const px = a.x + dx * t;
+    const pz = a.z + dz * t;
+    const d = (x - px) ** 2 + (z - pz) ** 2;
+    if (d < best) {
+      best = d;
+      bs = a.s + Math.sqrt(l2) * t;
+      side = dx * (z - a.z) - dz * (x - a.x);
+    }
+  }
+  return { d: Math.sqrt(best), s: wrapS(bs), side: side >= 0 ? -1 : 1 };
+}
+
+/** muddy puddles across the road (s = middle, len = length along the road) */
+export const MUD = [
+  { s: TRACK_LEN * 0.27, len: 9 },
+  { s: TRACK_LEN * 0.6, len: 8 },
+  { s: TRACK_LEN * 0.86, len: 7 },
+];
+/** earth ramps: a little jump and a big hill (s = top, up / down = slope lengths, h = height) */
+export const RAMPS = [
+  { s: TRACK_LEN * 0.14, up: 4.8, down: 2.4, h: 1.1 },
+  { s: TRACK_LEN * 0.44, up: 11, down: 10, h: 2.4 },
+  { s: TRACK_LEN * 0.74, up: 4.2, down: 2.2, h: 0.95 },
+];
+const sDelta = (a: number, b: number) => {
+  let d = wrapS(a - b);
+  if (d > TRACK_LEN / 2) d -= TRACK_LEN;
+  return d;
+};
+/** how muddy the ground is here: 0 (dry) .. 1 (deep puddle) */
+export function mudAt(x: number, z: number, q = trackQuery(x, z, 2)) {
+  if (!q || q.d > TRACK_HALF + 1.2) return 0;
+  let m = 0;
+  for (const p of MUD) {
+    const d = Math.abs(sDelta(q.s, p.s));
+    // a wobbly puddle outline
+    const wob = Math.sin(q.s * 1.7 + p.s) * 0.6 + Math.sin(q.d * 2.3 + q.s) * 0.4;
+    const along = 1 - smoothstep(p.len / 2 - 1.2 + wob * 0.6, p.len / 2 + 0.6 + wob * 0.6, d);
+    const across = 1 - smoothstep(TRACK_HALF - 0.6 + wob * 0.4, TRACK_HALF + 0.9 + wob * 0.4, q.d);
+    m = Math.max(m, along * across);
+  }
+  return m;
+}
+/** extra height of the earth ramps on (and just beside) the circuit */
+function rampHeight(q: { d: number; s: number }) {
+  let h = 0;
+  for (const r of RAMPS) {
+    const d = sDelta(q.s, r.s);
+    let k = 0;
+    if (d < 0 && d > -r.up) k = smoothstep(-r.up, 0, d);
+    else if (d >= 0 && d < r.down) k = 1 - smoothstep(0, r.down, d);
+    if (k <= 0) continue;
+    // the bigger hill is a rounded mound, the jumps a straight wedge of earth
+    const prof = r.h > 2 ? Math.sin((k * Math.PI) / 2) ** 1.3 : k;
+    h = Math.max(h, prof * r.h * (1 - smoothstep(TRACK_HALF + 0.4, TRACK_HALF + 3.2, q.d)));
+  }
+  return h;
+}
+/** 0 outside the circuit's clearing .. 1 inside it */
+export function parkMask(x: number, z: number) {
+  const e = Math.hypot((x - PARK.x) / PARK.rx, (z - PARK.z) / PARK.rz);
+  return 1 - smoothstep(0.92, 1.25, e);
+}
+export const inPark = (x: number, z: number) => Math.hypot((x - PARK.x) / PARK.rx, (z - PARK.z) / PARK.rz) < 1.02;
+
+/** the roads the jeep can use: the forest road plus the lane to the circuit */
+const ROADS = [ROAD, PARK_LANE];
 export function distToRoad(x: number, z: number) {
   let d = Infinity;
-  for (let i = 0; i < ROAD.length - 1; i++) d = Math.min(d, distToSegment(x, z, ROAD[i][0], ROAD[i][1], ROAD[i + 1][0], ROAD[i + 1][1]));
+  for (const r of ROADS) for (let i = 0; i < r.length - 1; i++) d = Math.min(d, distToSegment(x, z, r[i][0], r[i][1], r[i + 1][0], r[i + 1][1]));
   return d;
 }
-/** nearest point on the road centre line */
+/** nearest point on a road centre line */
 function nearestOnRoad(x: number, z: number) {
   let best = { x: ROAD[0][0], z: ROAD[0][1], d: Infinity };
-  for (let i = 0; i < ROAD.length - 1; i++) {
-    const [ax, az] = ROAD[i];
-    const [bx, bz] = ROAD[i + 1];
-    const dx = bx - ax;
-    const dz = bz - az;
-    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
-    const px = ax + dx * t;
-    const pz = az + dz * t;
-    const d = Math.hypot(x - px, z - pz);
-    if (d < best.d) best = { x: px, z: pz, d };
-  }
+  for (const R of ROADS)
+    for (let i = 0; i < R.length - 1; i++) {
+      const [ax, az] = R[i];
+      const [bx, bz] = R[i + 1];
+      const dx = bx - ax;
+      const dz = bz - az;
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+      const px = ax + dx * t;
+      const pz = az + dz * t;
+      const d = Math.hypot(x - px, z - pz);
+      if (d < best.d) best = { x: px, z: pz, d };
+    }
   return best;
 }
 export const inValley = (x: number, z: number, pad = 0) => Math.hypot(x - VALLEY.x, z - VALLEY.z) < VALLEY.r + pad;
 
-const MAIN_R = 40;
+export const MAIN_R = S(40);
 const ROAD_ROOM = 3.6;
 /** Play area = the forest circle + the road corridor + the valley. Pulls a point back inside it. */
 export function clampForestBounds(pos: { x: number; z: number }) {
@@ -177,11 +369,16 @@ export function clampForestBounds(pos: { x: number; z: number }) {
   if (dv <= vr) return;
   const n = nearestOnRoad(pos.x, pos.z);
   if (n.d <= ROAD_ROOM) return;
-  // nearest of the three shapes
+  const ex = (pos.x - PARK.x) / PARK.rx;
+  const ez = (pos.z - PARK.z) / PARK.rz;
+  const e = Math.hypot(ex, ez);
+  if (e <= 1) return;
+  // nearest of the four shapes
   const opts = [
     { x: (pos.x * MAIN_R) / r, z: (pos.z * MAIN_R) / r },
     { x: VALLEY.x + ((pos.x - VALLEY.x) * vr) / dv, z: VALLEY.z + ((pos.z - VALLEY.z) * vr) / dv },
     { x: n.x + ((pos.x - n.x) * ROAD_ROOM) / n.d, z: n.z + ((pos.z - n.z) * ROAD_ROOM) / n.d },
+    { x: PARK.x + (ex / e) * PARK.rx, z: PARK.z + (ez / e) * PARK.rz },
   ];
   let best = opts[0];
   let bd = Infinity;
@@ -199,21 +396,33 @@ export function clampForestBounds(pos: { x: number; z: number }) {
 /** Ground height before the stream is carved in. */
 function baseHeight(x: number, z: number) {
   const r = Math.hypot(x, z);
-  let h = Math.sin(x * 0.085) * 0.55 + Math.cos(z * 0.07 + 1.3) * 0.5 + Math.sin((x + z) * 0.16) * 0.22 + Math.cos(x * 0.31 - z * 0.23) * 0.08;
+  // the gentle rolling ground was shaped on the smaller map: stretch it with the map
+  const u = x / K;
+  const w = z / K;
+  let h = Math.sin(u * 0.085) * 0.55 + Math.cos(w * 0.07 + 1.3) * 0.5 + Math.sin((u + w) * 0.16) * 0.22 + Math.cos(u * 0.31 - w * 0.23) * 0.08;
   // flat central glade where the fairy lives
-  h *= lerp(0.25, 1, smoothstep(3, 13, Math.hypot(x - FAIRY_POS.x, z - FAIRY_POS.z)));
-  // rising hills around the edge of the playable area, opened up for the jeep road and the valley
+  h *= lerp(0.25, 1, smoothstep(S(3), S(13), Math.hypot(x - FAIRY_POS.x, z - FAIRY_POS.z)));
+  // the Party Field is flat too
+  h *= lerp(0.15, 1, smoothstep(PARTY.r, PARTY.r + 6, Math.hypot(x - PARTY.x, z - PARTY.z)));
+  // rising hills around the edge of the playable area, opened up for the jeep road, the valley and the circuit
   const dv = Math.hypot(x - VALLEY.x, z - VALLEY.z);
-  const hill = Math.min(smoothstep(33, 58, r), smoothstep(VALLEY.r - 2, VALLEY.r + 22, dv), r > 30 ? smoothstep(4.5, 17, distToRoad(x, z)) : 1);
+  const pm = parkMask(x, z);
+  const hill = Math.min(smoothstep(S(33), S(58), r), smoothstep(VALLEY.r - 2, VALLEY.r + 22, dv), r > S(30) ? smoothstep(4.5, 17, distToRoad(x, z)) : 1) * (1 - pm);
   h += hill * 9;
-  // the festival square is flat
+  // the festival square is flat, the circuit's clearing nearly so
   h *= lerp(0.12, 1, smoothstep(PLAZA.r, PLAZA.r + 7, dv));
+  h *= 1 - pm * 0.6;
   // cliff behind the waterfall
   const dw = Math.hypot((x - WATERFALL.x) * 0.6, z - (WATERFALL.z - 3.5));
   h += (1 - smoothstep(2, 9, dw)) * 4.2;
   // pond basin
   const dp = Math.hypot(x - POND.x, z - POND.z);
   h = lerp(h, -1.5, 1 - smoothstep(POND.r * 0.55, POND.r + 2.2, dp));
+  // the circuit: earth ramps, and the puddles sit a little lower
+  if (pm > 0) {
+    const q = trackQuery(x, z, 6);
+    if (q && q.d < TRACK_HALF + 6) h += rampHeight(q) - mudAt(x, z, q) * 0.14;
+  }
   return h;
 }
 
@@ -232,9 +441,9 @@ const STREAM_CTRL: [number, number][] = [
   [-1, -25.5],
   [3, -23.5],
   [7, -22.2],
-  [10, -19.6],
-  [12.6, -18.4],
-];
+].map(([x, z]) => [S(x), S(z)] as [number, number]);
+// the last bends lead into the pond (kept at the same distance from it)
+STREAM_CTRL.push([POND.x - 7, POND.z - 2.6], [POND.x - 4.4, POND.z - 1.4]);
 /** half the width of the water */
 export const STREAM_HALF = 1.6;
 function chaikin(pts: [number, number][], n: number): [number, number][] {
@@ -279,7 +488,7 @@ export const STREAM_LEN = STREAM[STREAM.length - 1].s;
 /** where the stream flows into the pond (its ribbon stops here) */
 export const STREAM_MOUTH_S = STREAM.find((p) => Math.hypot(p.x - POND.x, p.z - POND.z) < POND.r + 1.65)?.s ?? STREAM_LEN;
 /** leaf race: the start (a little dock just inside the walkable area) and the finish arch before the pond */
-export const RACE_START_S = (STREAM.find((p) => Math.hypot(p.x, p.z) < 36)?.s ?? 2) + 0.6;
+export const RACE_START_S = (STREAM.find((p) => Math.hypot(p.x, p.z) < S(36))?.s ?? 2) + 0.6;
 export const RACE_END_S = STREAM_MOUTH_S - 2.2;
 const SB = STREAM.reduce((b, p) => ({ x0: Math.min(b.x0, p.x), x1: Math.max(b.x1, p.x), z0: Math.min(b.z0, p.z), z1: Math.max(b.z1, p.z) }), { x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity });
 
@@ -340,31 +549,34 @@ export interface Spot {
 }
 
 /** Mushroom steps: a little parkour to reach a star. */
+const MA = P(-9, 5.5);
 const MUSH_STEPS = [
-  { x: -9, z: 5.5, r: 1.25, h: 0.85 },
-  { x: -11.2, z: 7.4, r: 1.25, h: 1.65 },
-  { x: -13.6, z: 6.2, r: 1.45, h: 2.45 },
+  { x: MA.x, z: MA.z, r: 1.25, h: 0.85 },
+  { x: MA.x - 2.2, z: MA.z + 1.9, r: 1.25, h: 1.65 },
+  { x: MA.x - 4.6, z: MA.z + 0.7, r: 1.45, h: 2.45 },
 ];
+const STUMPS = P(7.8, 10.6);
+const ROCKS2 = P(-4.5, -22.5);
 
 export const PLATFORM_DEFS = [
   ...MUSH_STEPS.map((m) => ({ ...m, kind: 'mushroom' as const })),
-  { x: 7.8, z: 10.6, r: 1.1, h: 0.75, kind: 'stump' as const },
-  { x: 9.6, z: 12.4, r: 0.9, h: 1.45, kind: 'stump' as const },
-  { x: -4.5, z: -22.5, r: 1.4, h: 0.7, kind: 'rock' as const },
-  { x: -6.6, z: -24.4, r: 1.3, h: 1.45, kind: 'rock' as const },
-  { x: 4.5, z: 4.5, r: 0.85, h: 0.55, kind: 'stump' as const },
+  { x: STUMPS.x, z: STUMPS.z, r: 1.1, h: 0.75, kind: 'stump' as const },
+  { x: STUMPS.x + 1.8, z: STUMPS.z + 1.8, r: 0.9, h: 1.45, kind: 'stump' as const },
+  { x: ROCKS2.x, z: ROCKS2.z, r: 1.4, h: 0.7, kind: 'rock' as const },
+  { x: ROCKS2.x - 2.1, z: ROCKS2.z - 1.9, r: 1.3, h: 1.45, kind: 'rock' as const },
+  { ...P(4.5, 4.5), r: 0.85, h: 0.55, kind: 'stump' as const },
 ];
 
 export const PLATFORMS: Platform[] = PLATFORM_DEFS.map((p) => ({ x: p.x, z: p.z, r: p.r, top: terrainHeight(p.x, p.z) + p.h }));
 
 /** Lily pads across the pond to a little island with a golden lotus (jump from pad to pad). */
-export const LILY_START = { x: 10.5, z: -16 };
+export const LILY_START = { x: POND.x - 6.5, z: POND.z + 1 };
 export const LILY_PADS = [
-  { x: 12.2, z: -15.7, r: 0.6 },
-  { x: 13.4, z: -17.4, r: 0.6 },
-  { x: 14.9, z: -18.2, r: 0.6 },
+  { x: POND.x - 4.8, z: POND.z + 1.3, r: 0.6 },
+  { x: POND.x - 3.6, z: POND.z - 0.4, r: 0.6 },
+  { x: POND.x - 2.1, z: POND.z - 1.2, r: 0.6 },
 ];
-export const LOTUS_ISLAND = { x: 16.4, z: -17.0, r: 1.0 };
+export const LOTUS_ISLAND = { x: POND.x - 0.6, z: POND.z, r: 1.0 };
 export const LILY_TOP = WATER_LEVEL + 0.07;
 export const LILY_PLATFORMS: Platform[] = [
   ...LILY_PADS.map((p) => ({ x: p.x, z: p.z, r: p.r, top: LILY_TOP })),
@@ -372,8 +584,8 @@ export const LILY_PLATFORMS: Platform[] = [
 ];
 
 /** Spring mushroom under the giant lantern tree: bounce up onto a branch with a lantern treasure. */
-export const SPRING = { x: 13.5, z: 11.0, r: 0.75, h: 0.65, bounce: 12.5 };
-export const BRANCH = { x: 13.5, z: 9.0, r: 0.95, h: 2.8 };
+export const SPRING = { ...P(13.5, 11.0), r: 0.75, h: 0.65, bounce: 12.5 };
+export const BRANCH = { x: SPRING.x, z: SPRING.z - 2, r: 0.95, h: 2.8 };
 export const SPRING_PLATFORMS: Platform[] = [
   { x: SPRING.x, z: SPRING.z, r: SPRING.r, top: terrainHeight(SPRING.x, SPRING.z) + SPRING.h, bounce: SPRING.bounce },
   { x: BRANCH.x, z: BRANCH.z, r: BRANCH.r, top: terrainHeight(BRANCH.x, BRANCH.z) + BRANCH.h },
@@ -406,15 +618,15 @@ export const FIREFLY_SPOTS = [
   [-2.5, -12.5],
   [-22, 6],
   [22, -6],
-].map(([x, z], i) => ({ id: `ff-${i}`, x, z }));
+].map(([x, z], i) => ({ id: `ff-${i}`, ...P(x, z) }));
 
 /** Mama duck waits on the south shore; her four ducklings got lost in the forest. */
-export const MAMA_DUCK = { x: 18.2, z: -10.0 };
+export const MAMA_DUCK = { x: POND.x + 1.2, z: POND.z + 7 };
 export const DUCKLING_SPOTS = [
-  { id: 'duckling-1', x: -3, z: 17 },
-  { id: 'duckling-2', x: -17, z: -10 },
-  { id: 'duckling-3', x: -6, z: -17 },
-  { id: 'duckling-4', x: 6, z: -26 },
+  { id: 'duckling-1', ...P(-3, 17) },
+  { id: 'duckling-2', ...P(-17, -10) },
+  { id: 'duckling-3', ...P(-6, -17) },
+  { id: 'duckling-4', ...P(6, -26) },
 ];
 /** where the duck family swims (east part of the pond, clear of the lily pads) */
 export const DUCK_SWIM = { x: POND.x + 2.4, z: POND.z, r: 1.5 };
@@ -422,17 +634,17 @@ export const DUCK_SWIM = { x: POND.x + 2.4, z: POND.z, r: 1.5 };
 const top = (i: number) => PLATFORMS[i].top;
 
 export const STARS: Spot[] = [
-  { id: 'star-mushroom', x: -13.6, z: 6.2, y: top(2) + 1.0, abs: true },
-  { id: 'star-pond', x: 9.5, z: -22.5, y: 1.0 },
-  { id: 'star-flowers', x: -20.5, z: -19.5, y: 1.0 },
-  { id: 'star-stump', x: 9.6, z: 12.4, y: top(4) + 1.0, abs: true },
-  { id: 'star-rocks', x: -6.6, z: -24.4, y: top(6) + 1.0, abs: true },
+  { id: 'star-mushroom', x: MUSH_STEPS[2].x, z: MUSH_STEPS[2].z, y: top(2) + 1.0, abs: true },
+  { id: 'star-pond', x: POND.x - 7.5, z: POND.z - 5.5, y: 1.0 },
+  { id: 'star-flowers', x: ARENA.x, z: ARENA.z, y: 1.0 },
+  { id: 'star-stump', x: PLATFORM_DEFS[4].x, z: PLATFORM_DEFS[4].z, y: top(4) + 1.0, abs: true },
+  { id: 'star-rocks', x: PLATFORM_DEFS[6].x, z: PLATFORM_DEFS[6].z, y: top(6) + 1.0, abs: true },
 ];
 
 export const TREASURES: Spot[] = [
-  { id: 'chest-west', x: -25.5, z: 4.5, y: 0 },
-  { id: 'chest-east', x: 27.5, z: 3.0, y: 0 },
-  { id: 'chest-north', x: -3.5, z: -32.5, y: 0 },
+  { id: 'chest-west', ...P(-25.5, 4.5), y: 0 },
+  { id: 'chest-east', ...P(27.5, 3.0), y: 0 },
+  { id: 'chest-north', ...P(-3.5, -32.5), y: 0 },
 ];
 
 function coinsAlong(prefix: string, pts: [number, number][], count: number): Spot[] {
@@ -452,7 +664,7 @@ function coinsAlong(prefix: string, pts: [number, number][], count: number): Spo
       i++;
     }
     const t = d / seg[i];
-    out.push({ id: `${prefix}-${k}`, x: lerp(pts[i][0], pts[i + 1][0], t), z: lerp(pts[i][1], pts[i + 1][1], t), y: 0.75 });
+    out.push({ id: `${prefix}-${k}`, x: S(lerp(pts[i][0], pts[i + 1][0], t)), z: S(lerp(pts[i][1], pts[i + 1][1], t)), y: 0.75 });
   }
   return out;
 }
@@ -477,7 +689,8 @@ export interface TreeDef {
 }
 
 const KEEP_CLEAR: { x: number; z: number; r: number }[] = [
-  { x: FAIRY_POS.x, z: FAIRY_POS.z, r: 7 },
+  { x: FAIRY_POS.x, z: FAIRY_POS.z, r: 8.5 },
+  { x: PARTY.x, z: PARTY.z, r: PARTY.r + 3 },
   { x: HOUSE.x, z: HOUSE.z, r: 3 },
   { x: SPAWN.x, z: SPAWN.z, r: 4 },
   { x: POND.x, z: POND.z, r: POND.r + 3 },
@@ -498,26 +711,26 @@ function genTrees(): TreeDef[] {
     if (trees.some((t) => Math.hypot(t.x - x, t.z - z) < minGap * (t.s + s) * 0.5)) return;
     trees.push({ x, z, s, hue: rnd(), variant: Math.floor(rnd() * 5), rot: rnd() * Math.PI * 2 });
   };
-  // dense outer ring
-  for (let i = 0; i < 260; i++) {
+  // the outer ring (the edge of the forest): still a wall of trees, but with room between them
+  for (let i = 0; i < 520; i++) {
     const a = rnd() * Math.PI * 2;
-    const r = 34 + rnd() * 22;
-    tryAdd(Math.cos(a) * r, Math.sin(a) * r, 1.1 + rnd() * 0.9, 3.4);
+    const r = S(34) + rnd() * S(19);
+    tryAdd(Math.cos(a) * r, Math.sin(a) * r, 1.1 + rnd() * 0.9, 4.3);
   }
-  // natural groves: trees grow in clusters with open clearings between them
-  for (let c = 0; c < 18; c++) {
+  // natural groves: trees grow in loose clusters with open clearings between them
+  for (let c = 0; c < 22; c++) {
     const a = rnd() * Math.PI * 2;
-    const r = 10 + rnd() * 24;
+    const r = S(10) + rnd() * S(24);
     const cx = Math.cos(a) * r;
     const cz = Math.sin(a) * r;
-    const n = 3 + Math.floor(rnd() * 4);
-    for (let k = 0; k < n * 4; k++) tryAdd(cx + (rnd() - 0.5) * 8, cz + (rnd() - 0.5) * 8, 0.7 + rnd() * 0.75, 3.4);
+    const n = 3 + Math.floor(rnd() * 3);
+    for (let k = 0; k < n * 4; k++) tryAdd(cx + (rnd() - 0.5) * 11, cz + (rnd() - 0.5) * 11, 0.7 + rnd() * 0.75, 5.2);
   }
   // a few lone trees in the clearings
-  for (let i = 0; i < 60; i++) {
+  for (let i = 0; i < 70; i++) {
     const a = rnd() * Math.PI * 2;
-    const r = 8 + rnd() * 27;
-    tryAdd(Math.cos(a) * r, Math.sin(a) * r, 0.8 + rnd() * 0.6, 6.5);
+    const r = S(8) + rnd() * S(27);
+    tryAdd(Math.cos(a) * r, Math.sin(a) * r, 0.8 + rnd() * 0.6, 8.5);
   }
   return trees;
 }
@@ -527,13 +740,13 @@ const clearOfStream = (x: number, z: number, r: number) => {
   const q = streamQuery(x, z);
   return !q || q.d > STREAM_HALF + r;
 };
-const clearOfRoad = (x: number, z: number, r: number) => distToRoad(x, z) > ROAD_HALF + 1.4 + r && !inValley(x, z, 1 + r);
+const clearOfRoad = (x: number, z: number, r: number) => distToRoad(x, z) > ROAD_HALF + 1.4 + r && !inValley(x, z, 1 + r) && parkMask(x, z) < 0.05;
 /** trees round the valley and along the road outside the forest circle */
 function genValleyTrees(): TreeDef[] {
   const rnd = mulberry32(91);
   const out: TreeDef[] = [];
   const add = (x: number, z: number, s: number, gap: number) => {
-    if (Math.hypot(x, z) < 44) return;
+    if (Math.hypot(x, z) < MAIN_R + 4) return;
     if (!clearOfRoad(x, z, s * 0.9 + 0.8)) return;
     if (out.some((t) => Math.hypot(t.x - x, t.z - z) < gap * (t.s + s) * 0.5)) return;
     out.push({ x, z, s, hue: rnd(), variant: Math.floor(rnd() * 5), rot: rnd() * Math.PI * 2 });
@@ -541,10 +754,16 @@ function genValleyTrees(): TreeDef[] {
   for (let i = 0; i < 320; i++) {
     const a = rnd() * Math.PI * 2;
     const rr = VALLEY.r + 1.5 + rnd() * 20;
-    add(VALLEY.x + Math.cos(a) * rr, VALLEY.z + Math.sin(a) * rr, 1.0 + rnd() * 1.0, 3.2);
+    add(VALLEY.x + Math.cos(a) * rr, VALLEY.z + Math.sin(a) * rr, 1.0 + rnd() * 1.0, 3.8);
+  }
+  // round the Mud Circuit's clearing
+  for (let i = 0; i < 170; i++) {
+    const a = rnd() * Math.PI * 2;
+    const e = 1.28 + rnd() * 0.45;
+    add(PARK.x + Math.cos(a) * PARK.rx * e, PARK.z + Math.sin(a) * PARK.rz * e, 1.0 + rnd() * 1.0, 3.8);
   }
   // both sides of the road through the hills
-  for (let i = 0; i < 160; i++) {
+  for (let i = 0; i < 220; i++) {
     const k = Math.floor(rnd() * (ROAD.length - 1));
     const t = rnd();
     const [ax, az] = ROAD[k];
@@ -552,7 +771,7 @@ function genValleyTrees(): TreeDef[] {
     const side = rnd() < 0.5 ? -1 : 1;
     const off = 5 + rnd() * 14;
     const l = Math.hypot(bx - ax, bz - az);
-    add(ax + (bx - ax) * t + (-(bz - az) / l) * off * side, az + (bz - az) * t + ((bx - ax) / l) * off * side, 0.9 + rnd() * 1.0, 3.2);
+    add(ax + (bx - ax) * t + (-(bz - az) / l) * off * side, az + (bz - az) * t + ((bx - ax) / l) * off * side, 0.9 + rnd() * 1.0, 3.8);
   }
   // a few lone shade trees inside the valley (not on the square)
   for (let i = 0; i < 40; i++) {
@@ -571,9 +790,9 @@ export const TREES = [...TREES_ALL.filter((t) => clearOfStream(t.x, t.z, 0.8 + 0
 
 /** Hand-placed giant "hero" trees with glowing lanterns. */
 export const HERO_TREES = [
-  { x: -13.2, z: -12.2, s: 2.1 },
-  { x: 13.5, z: 6.5, s: 1.8 },
-  { x: -18, z: 13, s: 1.9 },
+  { ...P(-13.2, -12.2), s: 2.1 },
+  { ...P(13.5, 6.5), s: 1.8 },
+  { ...P(-18, 13), s: 1.9 },
 ];
 
 function scatter(seed: number, count: number, rMin: number, rMax: number, gap = 0) {
@@ -588,7 +807,7 @@ function scatter(seed: number, count: number, rMin: number, rMax: number, gap = 
     if (distToPath(x, z) < 1.4 + gap) continue;
     if (Math.hypot(x - POND.x, z - POND.z) < POND.r + 0.5) continue;
     if (Math.hypot(x - PUZZLE_TABLET.x, z - PUZZLE_TABLET.z) < 2.6) continue; // keep the flower puzzle clear
-    if (Math.hypot(x - MUSIC.x, z - MUSIC.z) < MUSIC.r + 1.3) continue; // and the singing flowers
+    if (Math.hypot(x - PARTY.x, z - PARTY.z) < PARTY.r + 0.6 + gap) continue; // and the Party Field
     if (Math.hypot(x - SHOP.x, z - SHOP.z) < 2.2) continue; // and Kiki's shop
     if (TREES_ALL.some((t) => Math.hypot(t.x - x, t.z - z) < 0.9 * t.s)) continue;
     out.push({ x, z, s: 0.6 + rnd() * 0.8, r: rnd() * Math.PI * 2, c: rnd() });
@@ -625,7 +844,7 @@ function valleyScatter(seed: number, count: number, gap = 0) {
       x = ROAD[k][0] + (ROAD[k + 1][0] - ROAD[k][0]) * t + (rnd() - 0.5) * 12;
       z = ROAD[k][1] + (ROAD[k + 1][1] - ROAD[k][1]) * t + (rnd() - 0.5) * 12;
     }
-    if (Math.hypot(x, z) < 42) continue;
+    if (Math.hypot(x, z) < MAIN_R + 2) continue;
     if (distToRoad(x, z) < ROAD_HALF + 0.3 + gap) continue;
     if (Math.hypot(x - PLAZA.x, z - PLAZA.z) < PLAZA.r + 0.5 + gap) continue;
     if (VALLEY_TREES.some((t) => Math.hypot(t.x - x, t.z - z) < 0.9 * t.s)) continue;
@@ -633,26 +852,45 @@ function valleyScatter(seed: number, count: number, gap = 0) {
   }
   return out;
 }
-export const FLOWERS = [...notInGarden(scatter(11, 900, 2, 40)), ...valleyScatter(13, 520)];
-export const GRASS = [...notInGarden(scatter(23, 5200, 0, 44, -0.4), -1.2), ...valleyScatter(29, 2400, -0.4)];
-export const MUSHROOMS = notInGarden(scatter(31, 70, 4, 36, 0.2));
-export const ROCKS = [...notInGarden(scatter(41, 26, 6, 38, 0.6), 0.6), ...valleyScatter(43, 14, 1.5)];
+/** meadow decoration in the circuit's clearing (kept off the circuit and the lane) */
+function parkScatter(seed: number, count: number, gap = 0) {
+  const rnd = mulberry32(seed);
+  const out: { x: number; z: number; s: number; r: number; c: number }[] = [];
+  let guard = 0;
+  while (out.length < count && guard++ < count * 20) {
+    const a = rnd() * Math.PI * 2;
+    const e = Math.sqrt(rnd()) * 1.25;
+    const x = PARK.x + Math.cos(a) * PARK.rx * e;
+    const z = PARK.z + Math.sin(a) * PARK.rz * e;
+    const q = trackQuery(x, z, 4);
+    if (q && q.d < TRACK_HALF + 1.2 + gap) continue;
+    if (distToRoad(x, z) < ROAD_HALF + 0.3 + gap) continue;
+    if (Math.hypot(x, z) < MAIN_R + 2) continue;
+    out.push({ x, z, s: 0.6 + rnd() * 0.8, r: rnd() * Math.PI * 2, c: rnd() });
+  }
+  return out;
+}
+const FR = MAIN_R + 2;
+export const FLOWERS = [...notInGarden(scatter(11, 1250, 2, FR)), ...valleyScatter(13, 520), ...parkScatter(17, 260)];
+export const GRASS = [...notInGarden(scatter(23, 5800, 0, FR + 3, -0.4), -1.2), ...valleyScatter(29, 2400, -0.4), ...parkScatter(37, 900, -0.6)];
+export const MUSHROOMS = notInGarden(scatter(31, 95, 4, S(36), 0.2));
+export const ROCKS = [...notInGarden(scatter(41, 34, 6, S(38), 0.6), 0.6), ...valleyScatter(43, 14, 1.5), ...parkScatter(47, 10, 2.5)];
 /** Ground detail: bushes, pebbles, ferns and fallen leaves. */
-export const BUSHES = [...notInGarden(scatter(53, 120, 5, 38, 0.5), 0.6), ...valleyScatter(57, 60, 1.2)];
-export const PEBBLES = notInGarden(scatter(61, 320, 1, 40, -0.7));
-export const FERNS = notInGarden(scatter(67, 160, 4, 40, 0.3));
-export const LEAVES = notInGarden(scatter(71, 650, 1, 40, -1.2), -1);
+export const BUSHES = [...notInGarden(scatter(53, 160, 5, S(38), 0.5), 0.6), ...valleyScatter(57, 60, 1.2), ...parkScatter(59, 30, 2)];
+export const PEBBLES = notInGarden(scatter(61, 440, 1, FR, -0.7));
+export const FERNS = notInGarden(scatter(67, 220, 4, FR, 0.3));
+export const LEAVES = notInGarden(scatter(71, 900, 1, FR, -1.2), -1);
 
 /** Fallen logs (decoration + obstacles). */
 export const LOGS = [
-  { x: -23.5, z: -3.5, rot: 0.7, len: 3.2 },
-  { x: 21.5, z: 11.5, rot: -0.45, len: 2.8 },
-  { x: 7.5, z: -31, rot: 1.2, len: 3.4 },
-  { x: -29, z: 16, rot: 2.1, len: 2.6 },
+  { ...P(-23.5, -3.5), rot: 0.7, len: 3.2 },
+  { ...P(21.5, 11.5), rot: -0.45, len: 2.8 },
+  { ...P(7.5, -31), rot: 1.2, len: 3.4 },
+  { ...P(-29, 16), rot: 2.1, len: 2.6 },
 ].filter((l) => clearAt(l.x, l.z, 0.5));
 
 /** Flower meadow patch around the flower star. */
-export const MEADOW = { x: -20.5, z: -19.5, r: 6 };
+export const MEADOW = { x: ARENA.x, z: ARENA.z, r: 6 };
 
 /** Hollow log at the wand position (blocks walking through). */
 export const LOG = { x: WAND_POS.x + 0.6, z: WAND_POS.z - 1.2 };
@@ -675,7 +913,6 @@ export function buildForestPhysics(): WorldPhysics {
     { x: FAIRY_POS.x, z: FAIRY_POS.z, r: 0.9 },
     { x: HOUSE.x, z: HOUSE.z, r: 1.55 },
     { x: OWL_POS.x, z: OWL_POS.z, r: 0.6 },
-    { x: MUSIC.x, z: MUSIC.z, r: 0.35 }, // the magic bud in the middle of the singing flowers
     { x: SHOP.x, z: SHOP.z, r: 0.95 }, // Kiki's shop stall
     { x: MAMA_DUCK.x, z: MAMA_DUCK.z, r: 0.35 },
     ...LANTERN_POSTS.map((l) => ({ x: l.x, z: l.z, r: 0.18 })),
@@ -683,5 +920,5 @@ export function buildForestPhysics(): WorldPhysics {
     { x: GARDEN_STUMP.x, z: GARDEN_STUMP.z, r: 0.4 },
     { x: TREEHOUSE.x, z: TREEHOUSE.z, r: 1.05 }, // the tree-house oak
   ];
-  return { height: terrainHeight, colliders, platforms: [...PLATFORMS, ...LILY_PLATFORMS, ...SPRING_PLATFORMS], boundaryRadius: 40, clampBounds: clampForestBounds, surfaceAt: (x, z) => (distToPath(x, z) < 1.6 || distToRoad(x, z) < ROAD_HALF ? 'dirt' : 'grass') };
+  return { height: terrainHeight, colliders, platforms: [...PLATFORMS, ...LILY_PLATFORMS, ...SPRING_PLATFORMS], boundaryRadius: MAIN_R, clampBounds: clampForestBounds, surfaceAt: (x, z) => (distToPath(x, z) < 1.6 || distToRoad(x, z) < ROAD_HALF || (trackQuery(x, z, 1)?.d ?? 99) < TRACK_HALF ? 'dirt' : 'grass') };
 }

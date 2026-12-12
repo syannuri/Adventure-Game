@@ -108,15 +108,6 @@ const EN = {
     L('kiki', 'I trade pretty things for golden acorns. Here, a little welcome present: five acorns for you!'),
   ],
   kikiAgain: [L('kiki', 'Chitter! Come and see what I have today!')],
-  musicFound: [
-    L('anett', 'Wow, these giant flowers can sing! Every flower sings a different note.'),
-    L('anett', 'If I touch the magic bud in the middle, they sing a song. Then I step on the flowers in the same order!'),
-  ],
-  musicAgain: [L('anett', 'Oops, that was a different flower. Let me listen one more time!')],
-  musicWin: [
-    L('anett', 'I sang all three flower songs!'),
-    L('anett', 'Now the flowers can play any song I like. La la la!'),
-  ],
   bunnyIntro: [
     L('pip', 'Oh, Anet! My three little brothers are playing hide-and-seek, and now they won\'t come home!'),
     L('pip', 'They giggle when someone comes close. Listen carefully: the louder the giggle, the closer you are!'),
@@ -316,15 +307,6 @@ const ID: typeof EN = {
     L('kiki', 'Aku menukar barang-barang cantik dengan biji ek emas. Ini hadiah kecil untukmu: lima biji ek!'),
   ],
   kikiAgain: [L('kiki', 'Cicit! Ayo lihat barang-barangku hari ini!')],
-  musicFound: [
-    L('anett', 'Wah, bunga-bunga raksasa ini bisa bernyanyi! Setiap bunga punya nada yang berbeda.'),
-    L('anett', 'Kalau aku sentuh kuncup ajaib di tengah, mereka menyanyikan lagu. Lalu aku injak bunganya dengan urutan yang sama!'),
-  ],
-  musicAgain: [L('anett', 'Ups, itu bunga yang lain. Ayo dengarkan sekali lagi!')],
-  musicWin: [
-    L('anett', 'Aku berhasil menyanyikan ketiga lagu bunga!'),
-    L('anett', 'Sekarang bunga-bunga bisa memainkan lagu apa saja. La la la!'),
-  ],
   bunnyIntro: [
     L('pip', 'Oh, Anet! Tiga adik kecilku sedang main petak umpet, dan sekarang mereka tidak mau pulang!'),
     L('pip', 'Mereka suka cekikikan kalau ada yang mendekat. Dengarkan baik-baik: makin keras cekikikannya, makin dekat kamu!'),

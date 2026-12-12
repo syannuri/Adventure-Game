@@ -13,7 +13,7 @@ export const ACHIEVEMENTS: Record<string, Achievement> = {
   dancer: { id: 'dancer', title: 'Forest Dancer', description: 'Danced with the woodland friends.', icon: '♪' },
   puzzle_master: { id: 'puzzle_master', title: 'Flower Wizard', description: 'Solved the colour flower puzzle.', icon: '✿' },
   high_jumper: { id: 'high_jumper', title: 'Mushroom Hopper', description: 'Reached the top of the giant mushrooms.', icon: '▲' },
-  flower_singer: { id: 'flower_singer', title: 'Flower Singer', description: "Sang all three songs of Lumi's singing flowers.", icon: '♫' },
+  rope_jumper: { id: 'rope_jumper', title: 'Rope Jumper', description: 'Jumped the giant spinning rope 20 times at the Party Field.', icon: '➰' },
   crystal_keeper: { id: 'crystal_keeper', title: 'Crystal Keeper', description: 'Lit up the Crystal Cave for Drako.', icon: '◇' },
   light_master: { id: 'light_master', title: 'Light Master', description: 'Guided the sunbeam to the Heart Crystal.', icon: '✧' },
   gem_collector: { id: 'gem_collector', title: 'Gem Collector', description: 'Collected every little gem in the Crystal Cave.', icon: '◆' },

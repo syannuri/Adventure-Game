@@ -16,7 +16,7 @@ import { cameraState, player } from '../../../systems/playerState';
 import { input } from '../../../systems/input';
 import { getWorldPhysics, resolveCollisions } from '../../../systems/physics';
 import { registerInteractable, rideAction } from '../interaction/interactions';
-import { ROAD, JEEP_HOME, VALLEY, streamQuery, STREAM_HALF } from '../../worlds/EnchantedForest/layout';
+import { ROAD, JEEP_HOME, VALLEY, streamQuery, STREAM_HALF, mudAt } from '../../worlds/EnchantedForest/layout';
 import { angleDelta, clamp, damp } from '../../../utils/math';
 import { audio } from '../../audio/audioEngine';
 import { spawnBurst, spawnDust } from '../../effects/Bursts';
@@ -671,7 +671,7 @@ export function Jeep() {
   const spins = useRef<(THREE.Group | null)[]>([]);
   const steerL = useRef<THREE.Group>(null!);
   const steerR = useRef<THREE.Group>(null!);
-  const st = useRef({ x: JEEP_HOME.x, z: JEEP_HOME.z, y: 0, heading: JEEP_HOME.facing, speed: 0, steer: 0, pitch: 0, roll: 0, spin: 0, bonk: 0, dust: 0, splash: 0, bounce: 0, camDist: 0, introShown: false });
+  const st = useRef({ x: JEEP_HOME.x, z: JEEP_HOME.z, y: 0, heading: JEEP_HOME.facing, speed: 0, steer: 0, pitch: 0, roll: 0, spin: 0, bonk: 0, dust: 0, splash: 0, bounce: 0, camDist: 0, introShown: false, vy: 0, air: false, airT: 0, mud: 0, vg: 0 });
   const seatW = useMemo(() => new THREE.Vector3(), []);
   /** the delivery job whose cargo rides in the back (-1 = empty) */
   const cargoJob = useGame((s) => (s.level.jeep.cargo ? s.level.jeep.job : -1));
@@ -724,6 +724,8 @@ export function Jeep() {
       s.speed = 0;
       s.steer = 0;
       s.y = 0;
+      s.vy = 0;
+      s.air = false;
     };
     jeepControl.enter = () => {
       st.current.introShown = true;
@@ -818,8 +820,13 @@ export function Jeep() {
       }
     } else player.rideJump = false;
 
+    // mud: the wheels sink and slip, so the jeep only crawls through a puddle
+    const mudHere = s.air ? 0 : mudAt(s.x, s.z);
+    s.mud += (mudHere - s.mud) * damp(8, dt);
+    target *= 1 - 0.55 * s.mud;
     if (!g.paused) {
       s.steer += (steerTarget - s.steer) * damp(6, dt);
+      if (s.mud > 0.2 && Math.abs(s.speed) > 1) s.heading += Math.sin(clock.elapsedTime * 7.3) * 0.35 * s.mud * dt;
       const accel = Math.abs(target) > Math.abs(s.speed) && Math.sign(target || 1) === Math.sign(s.speed || target || 1) ? 5.5 : 9;
       const dv = target - s.speed;
       s.speed += clamp(dv, -accel * dt, accel * dt);
@@ -862,11 +869,41 @@ export function Jeep() {
       const bl = h(-HALF_BASE, HALF_TRACK);
       const br = h(-HALF_BASE, -HALF_TRACK);
       const gy = (fl + fr + bl + br) / 4;
-      s.y += (gy - s.y) * (s.y === 0 ? 1 : damp(18, dt));
+      if (s.air) {
+        // flying off an earth ramp: fall back down, nose dipping a little
+        s.vy -= 22 * dt;
+        s.y += s.vy * dt;
+        s.airT += dt;
+        s.pitch += (Math.min(0.25, -s.vy * 0.03) - s.pitch) * damp(2, dt);
+        if (s.y <= gy) {
+          s.y = gy;
+          s.air = false;
+          s.bounce = 1;
+          if (s.airT > 0.2) {
+            audio.sfx('land', { pitch: 0.65, volume: 1.2 });
+            spawnDust(s.x, gy + 0.1, s.z, 12, 1.5);
+            if (driving && s.airT > 0.35) audio.sfx('cheer', { volume: 0.35 });
+          }
+          s.vy = 0;
+        }
+      } else {
+        s.y += (gy - s.y) * (s.y === 0 ? 1 : damp(18, dt));
+      }
+      // how fast the ground under the jeep rises or falls; when it suddenly falls away faster than
+      // gravity could pull the jeep down (over the top of an earth ramp), the jeep flies
+      const vg = (((fl + fr) / 2 - (bl + br) / 2) / (HALF_BASE * 2)) * s.speed;
+      if (!s.air && driving && s.vg > 1.0 && (vg - s.vg) / dt < -16 && s.speed > 4) {
+        s.air = true;
+        s.airT = 0;
+        s.vy = s.vg;
+      }
+      s.vg = vg;
       const pitch = -Math.atan2((fl + fr) / 2 - (bl + br) / 2, HALF_BASE * 2);
       const roll = Math.atan2((fl + bl) / 2 - (fr + br) / 2, HALF_TRACK * 2);
-      s.pitch += (pitch - s.pitch) * damp(10, dt);
-      s.roll += (roll - s.roll) * damp(10, dt);
+      if (!s.air) {
+        s.pitch += (pitch - s.pitch) * damp(10, dt);
+        s.roll += (roll - s.roll) * damp(10, dt);
+      }
       s.spin += (s.speed / WHEEL_R) * dt;
       s.bounce = Math.max(0, s.bounce - dt * 3);
 
@@ -877,6 +914,18 @@ export function Jeep() {
         if (s.dust > 1.6) {
           s.dust = 0;
           spawnDust(s.x - fx * 1.4, s.y + 0.1, s.z - fz * 1.4, 3, Math.min(1.4, sp / 6));
+        }
+      }
+      // brown mud flying up behind the wheels
+      if (s.mud > 0.3 && sp > 1) {
+        s.splash += dt;
+        if (s.splash > 0.09) {
+          s.splash = 0;
+          const side = Math.random() < 0.5 ? -1 : 1;
+          const rx2 = Math.cos(s.heading);
+          const rz2 = -Math.sin(s.heading);
+          spawnBurst(s.x - fx * 1.1 + rx2 * 0.8 * side, s.y + 0.3, s.z - fz * 1.1 + rz2 * 0.8 * side, Math.random() < 0.5 ? '#6b4a2b' : '#8a5f38', 10, { speed: 2.2 + sp * 0.2, up: 3.2, life: 0.7 });
+          if (Math.random() < 0.25) audio.sfx('splash', { volume: 0.45, pitch: 0.7 + Math.random() * 0.2 });
         }
       }
       const q = streamQuery(s.x, s.z);

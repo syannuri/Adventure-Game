@@ -12,7 +12,6 @@ import { forestObjective, FOREST_HINTS, type Objective } from '../components/gam
 import { candyObjective } from '../components/gameplay/missions/candyObjective';
 import { matchedCount } from '../components/gameplay/puzzles/FlowerPuzzle';
 import { tr } from '../i18n';
-import { musicStatus } from '../components/gameplay/puzzles/MusicFlowers';
 import { duckStatus } from '../components/gameplay/sidequests/DucklingQuest';
 import { riddleStatus } from '../components/gameplay/sidequests/OlliRiddles';
 import { nightObjective } from '../components/gameplay/missions/NightQuest';
@@ -25,6 +24,7 @@ import { jeepStatus } from '../components/gameplay/vehicles/Jeep';
 import { festivalFunStatus } from '../components/gameplay/sidequests/FestivalFun';
 import { nightFestStatus } from '../components/gameplay/sidequests/NightFestival';
 import { deliveryStatus, deliveryTarget } from '../components/gameplay/sidequests/JeepDelivery';
+import { ropeStatus } from '../components/gameplay/sidequests/PartyRope';
 import type { ForestStage } from '../systems/store';
 
 export interface WorldHud {
@@ -42,6 +42,8 @@ export interface WorldHud {
     pathColor: string;
     /** extra map lines (e.g. the chocolate river) */
     lines?: { pts: [number, number][]; color: string; width: number }[];
+    /** radius of the main ground circle (default 42) */
+    radius?: number;
     /** extra ground beyond the main circle (e.g. the festival valley) */
     areas?: { x: number; z: number; r: number }[];
     /** a second, side-activity target (e.g. where the jeep delivery goes next) */
@@ -70,12 +72,15 @@ export const WORLD_HUD: Record<string, WorldHud> = {
       ground: '#bfe6a8',
       paths: Forest.PATHS,
       pathColor: '#e7cd98',
-      areas: [Forest.VALLEY],
+      radius: Forest.MAIN_R + 2,
+      areas: [Forest.VALLEY, { x: Forest.PARK.x - 13, z: Forest.PARK.z, r: 23 }, { x: Forest.PARK.x + 13, z: Forest.PARK.z, r: 23 }],
       marker: deliveryTarget,
       lines: [
         { pts: Forest.STREAM.filter((_, i) => i % 4 === 0).map((p) => [p.x, p.z] as [number, number]), color: '#7fd0e0', width: Forest.STREAM_HALF * 2 },
         { pts: Forest.ROAD, color: '#bfe6a8', width: 9 },
         { pts: Forest.ROAD, color: '#d9b27a', width: Forest.ROAD_HALF * 2 },
+        { pts: Forest.PARK_LANE, color: '#d9b27a', width: Forest.ROAD_HALF * 2 },
+        { pts: [...Forest.TRACK.filter((_, i) => i % 3 === 0).map((p) => [p.x, p.z] as [number, number]), [Forest.TRACK[0].x, Forest.TRACK[0].z]], color: '#c08a56', width: Forest.TRACK_HALF * 2 },
       ],
       landmarks: [
         { x: Forest.POND.x, z: Forest.POND.z, r: Forest.POND.r, fill: '#7fd0e0' },
@@ -83,6 +88,8 @@ export const WORLD_HUD: Record<string, WorldHud> = {
         { x: Forest.GARDEN.x, z: Forest.GARDEN.z, r: 2.3, fill: '#c9a26b' },
         { x: Forest.TREEHOUSE.x, z: Forest.TREEHOUSE.z, r: 2.4, fill: '#e0625a' },
         { x: Forest.PICNIC.x, z: Forest.PICNIC.z, r: 1.6, fill: '#ff8fb3' },
+        { x: Forest.PARTY.x, z: Forest.PARTY.z, r: Forest.PARTY.r, fill: '#f3d79c' },
+        { x: Forest.PARTY.x, z: Forest.PARTY.z, r: 1.4, fill: '#ff9f43' },
         { x: Forest.PLAZA.x, z: Forest.PLAZA.z, r: Forest.PLAZA.r, fill: '#f1d9a0' },
         { x: Forest.PLAZA.x, z: Forest.PLAZA.z, r: 1.6, fill: '#ff6f91' },
       ],
@@ -96,7 +103,7 @@ export const WORLD_HUD: Record<string, WorldHud> = {
     hint: () => (useGame.getState().kusut ? (['match', 'done'].includes(level().kusutStage) ? '' : tr().kusut.hint) : useGame.getState().night ? (level().nightStage === 'collect' ? tr().night.hint : '') : (FOREST_HINTS()[level().stage as ForestStage] ?? '')),
     side: () => {
       const l = level();
-      const parts = [nightFestStatus(), festivalFunStatus(), deliveryStatus(), jeepStatus(), musicStatus(), riddleStatus(), duckStatus(), gardenStatus(), treehouseStatus(), picnicStatus(), rainStatus(), l.bunnyQuest === 'active' ? '🐰 ' + tr().hud.bunnies(l.bunnies.length, 3) : null].filter(Boolean);
+      const parts = [nightFestStatus(), festivalFunStatus(), deliveryStatus(), jeepStatus(), ropeStatus(), riddleStatus(), duckStatus(), gardenStatus(), treehouseStatus(), picnicStatus(), rainStatus(), l.bunnyQuest === 'active' ? '🐰 ' + tr().hud.bunnies(l.bunnies.length, 3) : null].filter(Boolean);
       return parts as string[];
     },
   },

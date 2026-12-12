@@ -19,6 +19,8 @@ export const player = {
   ride: null as null | { x: number; y: number; z: number; facing: number; pose?: AnimState; phase?: number },
   /** the vehicle Anet is driving (shared with friends in online play) */
   vehicle: null as null | { kind: 'jeep'; x: number; y: number; z: number; heading: number },
+  /** bumped by something (the party rope): the controller throws Anet this way once */
+  knock: null as null | { vx: number; vy: number; vz: number },
   /** jump pressed while riding (the jeep honks its horn); the ride clears it */
   rideJump: false,
   /** reset hook set by the controller */

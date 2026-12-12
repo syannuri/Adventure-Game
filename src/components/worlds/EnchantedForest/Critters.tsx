@@ -21,8 +21,8 @@ export function Butterflies({ count = 16 }) {
   const flies = useMemo(() => {
     const rnd = mulberry32(8);
     return Array.from({ length: count }, (_, i) => ({
-      cx: (rnd() - 0.5) * 50,
-      cz: (rnd() - 0.5) * 50,
+      cx: (rnd() - 0.5) * 68,
+      cz: (rnd() - 0.5) * 68,
       rx: 1.5 + rnd() * 3,
       rz: 1.5 + rnd() * 3,
       sp: 0.3 + rnd() * 0.4,

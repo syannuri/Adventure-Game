@@ -1225,3 +1225,8 @@ html.ios-full .ui-layer, html.ios-full .menu-backdrop, html.ios-full .game-canva
   .tg-choice small { display: none; }
   .cover-bubble { display: none; }
 }
+
+/* the Party Field's spinning rope: jumps, hearts and the animals still in the game */
+.rope-box .race-line { font-size: 1.15em; }
+.rope-others { display: flex; gap: 10px; justify-content: center; font-size: 0.85em; margin-top: 4px; flex-wrap: wrap; }
+.rope-others .out { opacity: 0.45; }

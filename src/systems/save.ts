@@ -53,6 +53,9 @@ export interface SaveData {
   /** won the jeep race against Grumble (acorns once), best time in seconds */
   rallyWon?: boolean;
   rallyBest?: number;
+  /** the giant spinning rope at the Party Field: best number of jumps, and whether 20 was reached */
+  ropeBest?: number;
+  ropeWon?: boolean;
   /** the record board at the jeep race start: fastest finishes (yours and friends') */
   raceRecords?: RaceRecord[];
   /** let all the wish lanterns fly at the night festival (acorns once) */

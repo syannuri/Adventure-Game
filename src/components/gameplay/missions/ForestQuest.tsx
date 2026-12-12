@@ -23,7 +23,6 @@ import { ACHIEVEMENTS } from '../../../data/achievements';
 import { player } from '../../../systems/playerState';
 import { FlowerPuzzle } from '../puzzles/FlowerPuzzle';
 import { BunnyHideSeek, pipBunnyLines, startBunnyQuest } from '../sidequests/BunnyHideSeek';
-import { MusicFlowers } from '../puzzles/MusicFlowers';
 import { KikiShopQuest } from '../shop/KikiShopQuest';
 import { LilyPads } from '../sidequests/LilyPads';
 import { DucklingQuest } from '../sidequests/DucklingQuest';
@@ -225,7 +224,6 @@ export function ForestQuest() {
       <WandSpot />
       <FlowerPuzzle />
       <BunnyHideSeek />
-      <MusicFlowers />
       <KikiShopQuest />
       <LilyPads />
       <DucklingQuest />
