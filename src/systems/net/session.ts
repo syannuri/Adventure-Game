@@ -55,6 +55,8 @@ export interface Friend {
   char?: Look;
   eq: Record<string, string>;
   paint: string;
+  /** the jeep's bonnet decoration and antenna flag (Kiki's garage) */
+  jd?: { deco: string; flag: string };
   /** world key ("enchanted-forest", "enchanted-forest:night", ...) or null in the menus */
   world: string | null;
 }
@@ -114,12 +116,12 @@ export const useNet = create<NetState>(() => ({ status: 'idle', error: null, rol
 
 // ------------------------------------------------------------------ messages
 type Msg =
-  | { k: 'hi'; v: number; animal: Animal; char: Look; eq: Record<string, string>; paint: string }
+  | { k: 'hi'; v: number; animal: Animal; char: Look; eq: Record<string, string>; paint: string; jd?: { deco: string; flag: string } }
   | { k: 'welcome'; id: string; friends: Friend[] }
   | { k: 'full' }
   | { k: 'old' }
   | { k: 'roster'; friends: Friend[] }
-  | { k: 'prof'; id: string; animal: Animal; char: Look; eq: Record<string, string>; paint: string }
+  | { k: 'prof'; id: string; animal: Animal; char: Look; eq: Record<string, string>; paint: string; jd?: { deco: string; flag: string } }
   | ({ k: 'st'; id: string } & Omit<Sample, 't'>)
   | { k: 'emo'; id: string; e: EmoteKey }
   | { k: 'game'; id: string; d: GameMsg }
@@ -157,6 +159,7 @@ function profile() {
     char: myLook(),
     eq: { ...save.equipped },
     paint: partById(jeepStyleOf(save).paint)?.color ?? '#ffc23d',
+    jd: { deco: jeepStyleOf(save).deco, flag: jeepStyleOf(save).flag },
   };
 }
 
@@ -238,7 +241,7 @@ function hostOnLink(l: Link) {
       }
       id = 'g' + nextGuest++;
       links.set(id, l);
-      setFriend(id, { animal: m.animal, char: m.char, eq: m.eq, paint: m.paint, world: null });
+      setFriend(id, { animal: m.animal, char: m.char, eq: m.eq, paint: m.paint, jd: m.jd, world: null });
       remotes.set(id, { samples: [], lastAt: performance.now(), emote: null });
       l.send({ k: 'welcome', id, friends: roster() } satisfies Msg);
       broadcast({ k: 'roster', friends: roster() }, id);
@@ -255,7 +258,7 @@ function hostOnLink(l: Link) {
       onGame(id, m.d);
       broadcast(m, id);
     } else if (m.k === 'prof' && m.id === id) {
-      setFriend(id, { animal: m.animal, char: m.char, eq: m.eq, paint: m.paint });
+      setFriend(id, { animal: m.animal, char: m.char, eq: m.eq, paint: m.paint, jd: m.jd });
       broadcast({ k: 'roster', friends: roster() });
     } else if (m.k === 'bye') l.onClose();
   };

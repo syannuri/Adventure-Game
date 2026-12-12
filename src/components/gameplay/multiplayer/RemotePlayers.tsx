@@ -19,6 +19,8 @@ import { useT } from '../../../i18n/useT';
 import { angleDelta, clamp, damp, lerp } from '../../../utils/math';
 import { contactShadowTexture } from '../../effects/textures';
 import { audio } from '../../audio/audioEngine';
+import { JeepShape, useJeepMaterials } from '../vehicles/Jeep';
+import { DEFAULT_JEEP } from '../../../data/jeepParts';
 
 /** how far in the past friends are shown (ms): smooth even when packets arrive unevenly */
 const DELAY = 160;
@@ -123,50 +125,16 @@ function EmoteBubble({ source, height }: { source: () => { e: string | null; at:
 }
 
 /** a toy version of the festival jeep under a friend who is driving */
-function FriendJeep({ paint, jeepRef }: { paint: string; jeepRef: React.RefObject<THREE.Group> }) {
-  const mats = useMemo(
-    () => ({
-      body: new THREE.MeshStandardMaterial({ color: paint, roughness: 0.5 }),
-      dark: new THREE.MeshStandardMaterial({ color: '#3b3346', roughness: 0.8 }),
-      trim: new THREE.MeshStandardMaterial({ color: '#f4efe6', roughness: 0.6 }),
-      seat: new THREE.MeshStandardMaterial({ color: '#8a5a3c', roughness: 0.8 }),
-    }),
-    [paint],
-  );
-  const wheels: [number, number][] = [
-    [0.78, 1.0],
-    [-0.78, 1.0],
-    [0.78, -1.0],
-    [-0.78, -1.0],
-  ];
+/** a friend's jeep: the same model as Anet's, in the friend's paint, decoration and flag */
+function FriendJeep({ paint, jd, jeepRef, spins }: { paint: string; jd?: { deco: string; flag: string }; jeepRef: React.RefObject<THREE.Group>; spins: React.RefObject<(THREE.Group | null)[]> }) {
+  const m = useJeepMaterials();
+  useEffect(() => {
+    m.body.color.set(paint);
+  }, [m, paint]);
+  const style = useMemo(() => ({ deco: jd?.deco ?? DEFAULT_JEEP.deco, flag: jd?.flag ?? DEFAULT_JEEP.flag }), [jd?.deco, jd?.flag]);
   return (
     <group ref={jeepRef} visible={false} name="friend-jeep">
-      <mesh material={mats.body} position={[0, 0.62, -0.15]} castShadow>
-        <boxGeometry args={[1.5, 0.42, 1.9]} />
-      </mesh>
-      <mesh material={mats.body} position={[0, 0.55, 0.95]} castShadow>
-        <boxGeometry args={[1.42, 0.32, 0.7]} />
-      </mesh>
-      <mesh material={mats.trim} position={[0, 0.5, 1.31]}>
-        <boxGeometry args={[1.2, 0.16, 0.04]} />
-      </mesh>
-      <mesh material={mats.seat} position={[-0.36, 0.86, -0.25]}>
-        <boxGeometry args={[0.5, 0.1, 0.5]} />
-      </mesh>
-      <mesh material={mats.seat} position={[0.36, 0.86, -0.25]}>
-        <boxGeometry args={[0.5, 0.1, 0.5]} />
-      </mesh>
-      <mesh material={mats.dark} position={[0, 1.15, 0.5]} rotation={[0.35, 0, 0]}>
-        <boxGeometry args={[1.35, 0.5, 0.05]} />
-      </mesh>
-      <mesh material={mats.dark} position={[0, 1.4, -0.9]} rotation={[0, 0, Math.PI / 2]}>
-        <torusGeometry args={[0.7, 0.05, 6, 16, Math.PI]} />
-      </mesh>
-      {wheels.map(([x, z], i) => (
-        <mesh key={i} material={mats.dark} position={[x, 0.38, z]} rotation={[0, 0, Math.PI / 2]} castShadow>
-          <cylinderGeometry args={[0.38, 0.38, 0.26, 18]} />
-        </mesh>
-      ))}
+      <JeepShape m={m} style={style} lights={false} refs={{ spins }} />
     </group>
   );
 }
@@ -216,6 +184,7 @@ function FriendAnet({ friend }: { friend: Friend }) {
   const group = useRef<THREE.Group>(null!);
   const body = useRef<THREE.Group>(null!);
   const jeep = useRef<THREE.Group>(null!);
+  const wheelSpins = useRef<(THREE.Group | null)[]>([]);
   const blob = useRef<THREE.Mesh>(null!);
   const tagRef = useRef<THREE.Sprite>(null!);
   const blobTex = useMemo(() => contactShadowTexture(), []);
@@ -223,7 +192,7 @@ function FriendAnet({ friend }: { friend: Friend }) {
   const name = friendName(friend);
   const tag = useMemo(() => nameTagTexture(info.emoji, name, info.color), [info, name]);
   const monster = friend.char !== 'anet';
-  const st = useRef({ x: 0, y: 0, z: 0, f: 0, sp: 0, init: false, emoteAt: 0, pick: { a: null as unknown as Sample, b: null as unknown as Sample, k: 1 } });
+  const st = useRef({ x: 0, y: 0, z: 0, f: 0, sp: 0, wheel: 0, init: false, emoteAt: 0, pick: { a: null as unknown as Sample, b: null as unknown as Sample, k: 1 } });
   /** handed to the body every frame */
   const mo = useRef<BodyMotion>({ sp: 0, air: false, vy: 0, pose: null, emote: null });
   const motion = useMemo(() => () => mo.current, []);
@@ -269,7 +238,16 @@ function FriendAnet({ friend }: { friend: Friend }) {
     jeep.current.visible = !!jp;
     if (jp) {
       const ja = a.jeep ?? jp;
-      jeep.current.position.set(lerp(ja[0], jp[0], k), lerp(ja[1], jp[1], k), lerp(ja[2], jp[2], k));
+      const nx = lerp(ja[0], jp[0], k);
+      const nz = lerp(ja[2], jp[2], k);
+      // roll the wheels by the distance driven (forwards or backwards)
+      const moved = Math.hypot(nx - jeep.current.position.x, nz - jeep.current.position.z);
+      if (moved < 3) {
+        const fwd = (nx - jeep.current.position.x) * Math.sin(jp[3]) + (nz - jeep.current.position.z) * Math.cos(jp[3]);
+        s.wheel += (Math.sign(fwd) * moved) / 0.38;
+        wheelSpins.current.forEach((w) => w && (w.rotation.x = s.wheel));
+      }
+      jeep.current.position.set(nx, lerp(ja[1], jp[1], k), nz);
       jeep.current.rotation.y = ja[3] + angleDelta(ja[3], jp[3]) * k;
     }
 
@@ -294,7 +272,7 @@ function FriendAnet({ friend }: { friend: Friend }) {
 
   return (
     <group ref={group} visible={false}>
-      <FriendJeep paint={friend.paint} jeepRef={jeep} />
+      <FriendJeep paint={friend.paint} jd={friend.jd} jeepRef={jeep} spins={wheelSpins} />
       <group ref={body} name={'friend-' + friend.id}>
         {monster ? <MonsterBody motion={motion} /> : <AnetBody motion={motion} eq={friend.eq} />}
         <mesh ref={blob} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]} renderOrder={-1}>

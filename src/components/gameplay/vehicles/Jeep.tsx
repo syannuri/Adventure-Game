@@ -267,7 +267,9 @@ function plateTexture() {
   return t;
 }
 
-function useJeepMaterials() {
+export type JeepMaterials = ReturnType<typeof useJeepMaterials>;
+
+export function useJeepMaterials() {
   return useMemo(
     () => ({
       body: new THREE.MeshStandardMaterial({ color: '#ffc23d', roughness: 0.45, metalness: 0.05 }),
@@ -365,6 +367,293 @@ function Balloon({ id, x, z, color }: { id: string; x: number; z: number; color:
         <meshBasicMaterial color="#ffffff" transparent opacity={0.7} />
       </mesh>
     </group>
+  );
+}
+
+/** what the jeep is made of, shared by Anet's jeep and the friends' jeeps online */
+export interface JeepRefs {
+  body?: React.RefObject<THREE.Group | null>;
+  wheel?: React.RefObject<THREE.Group | null>;
+  flag?: React.RefObject<THREE.Group | null>;
+  spins?: React.RefObject<(THREE.Group | null)[]>;
+  steerL?: React.RefObject<THREE.Group | null>;
+  steerR?: React.RefObject<THREE.Group | null>;
+}
+export function JeepShape({ m, style, cargoJob = -1, lights = true, refs = {} }: { m: JeepMaterials; style: { deco: string; flag: string }; cargoJob?: number; lights?: boolean; refs?: JeepRefs }) {
+  return (
+    <>
+    {/* wheels stay on the ground; the body rocks on top */}
+    {[
+      [HALF_TRACK + 0.08, HALF_BASE, refs.steerL],
+      [-HALF_TRACK - 0.08, HALF_BASE, refs.steerR],
+      [HALF_TRACK + 0.08, -HALF_BASE, undefined],
+      [-HALF_TRACK - 0.08, -HALF_BASE, undefined],
+    ].map(([x, z, sref], i) => (
+      <group key={i} position={[x as number, WHEEL_R, z as number]} ref={(sref as React.RefObject<THREE.Group> | undefined) ?? undefined}>
+        <Wheel m={m} spinRef={(gr) => refs.spins && (refs.spins.current[i] = gr)} />
+      </group>
+    ))}
+    <group ref={refs.body}>
+      {/* ---- body: rounded tub and bonnet */}
+      <RoundedBox args={[1.62, 0.44, 2.7]} radius={0.09} smoothness={3} material={m.body} position={[0, 0.62, -0.05]} castShadow receiveShadow />
+      <RoundedBox args={[1.5, 0.24, 1.02]} radius={0.08} smoothness={3} material={m.body} position={[0, 0.88, 0.86]} castShadow />
+      {/* bonnet ridge, hinges and rubber latches */}
+      <mesh material={m.body} position={[0, 1.005, 0.86]}>
+        <boxGeometry args={[0.5, 0.03, 0.96]} />
+      </mesh>
+      {[0.66, -0.66].map((x) => (
+        <group key={x}>
+          <mesh material={m.dark} position={[x + Math.sign(x) * 0.09, 0.9, 1.08]} rotation-z={Math.sign(x) * 0.2}>
+            <boxGeometry args={[0.05, 0.12, 0.08]} />
+          </mesh>
+          <mesh material={m.chrome} position={[x * 0.9, 1.0, 0.37]} rotation-z={Math.PI / 2}>
+            <cylinderGeometry args={[0.025, 0.025, 0.12, 8]} />
+          </mesh>
+        </group>
+      ))}
+      {/* bonnet vents */}
+      {[-0.12, 0, 0.12].map((z) => (
+        <mesh key={z} material={m.dark} position={[0.5, 1.0, 0.95 + z]}>
+          <boxGeometry args={[0.18, 0.012, 0.04]} />
+        </mesh>
+      ))}
+      {/* trim stripe and the open door cut-outs (dark recess on each side) */}
+      <mesh material={m.trim} position={[0, 0.74, -0.05]}>
+        <boxGeometry args={[1.645, 0.07, 2.4]} />
+      </mesh>
+      {[0.815, -0.815].map((x) => (
+        <mesh key={x} material={m.dark} position={[x, 0.74, -0.18]}>
+          <boxGeometry args={[0.01, 0.2, 0.62]} />
+        </mesh>
+      ))}
+      {/* ---- flared wheel arches over each wheel */}
+      {[
+        [0.86, 1.0],
+        [-0.86, 1.0],
+        [0.86, -1.0],
+        [-0.86, -1.0],
+      ].map(([x, z], i) => (
+        <group key={i} position={[x, 0.42, z]} rotation-y={Math.PI / 2}>
+          <mesh material={m.trim} scale={[1, 1, 0.34 / 0.12]} castShadow>
+            <torusGeometry args={[0.5, 0.06, 6, 16, Math.PI]} />
+          </mesh>
+        </group>
+      ))}
+      {/* side steps between the arches */}
+      {[0.9, -0.9].map((x) => (
+        <group key={x}>
+          <mesh material={m.dark} position={[x, 0.4, 0]} castShadow>
+            <boxGeometry args={[0.2, 0.06, 0.95]} />
+          </mesh>
+          {[-0.3, 0, 0.3].map((z) => (
+            <mesh key={z} material={m.chrome} position={[x, 0.435, z]}>
+              <boxGeometry args={[0.18, 0.012, 0.05]} />
+            </mesh>
+          ))}
+        </group>
+      ))}
+      {/* ---- front: slotted grille, round lamps with chrome rings, indicators */}
+      <RoundedBox args={[1.08, 0.36, 0.08]} radius={0.03} smoothness={2} material={m.body} position={[0, 0.79, 1.36]} />
+      <mesh material={m.dark} position={[0, 0.78, 1.385]}>
+        <boxGeometry args={[0.62, 0.28, 0.04]} />
+      </mesh>
+      {[-0.24, -0.12, 0, 0.12, 0.24].map((x) => (
+        <mesh key={x} material={m.body} position={[x, 0.78, 1.405]}>
+          <boxGeometry args={[0.05, 0.28, 0.03]} />
+        </mesh>
+      ))}
+      {[0.52, -0.52].map((x) => (
+        <group key={x}>
+          <mesh material={m.light} position={[x, 0.84, 1.39]} rotation-x={Math.PI / 2}>
+            <cylinderGeometry args={[0.13, 0.13, 0.08, 18]} />
+          </mesh>
+          <mesh material={m.chrome} position={[x, 0.84, 1.42]}>
+            <torusGeometry args={[0.135, 0.025, 8, 20]} />
+          </mesh>
+          <mesh material={m.amber} position={[x * 0.62, 0.68, 1.41]}>
+            <sphereGeometry args={[0.045, 10, 8]} />
+          </mesh>
+        </group>
+      ))}
+      {lights && <NightLights />}
+      {/* chunky bumpers with red tow hooks, a little winch in front */}
+      <RoundedBox args={[1.78, 0.18, 0.2]} radius={0.05} smoothness={2} material={m.dark} position={[0, 0.46, 1.44]} castShadow />
+      <RoundedBox args={[1.78, 0.18, 0.2]} radius={0.05} smoothness={2} material={m.dark} position={[0, 0.46, -1.45]} castShadow />
+      {[0.6, -0.6].map((x) => (
+        <group key={x}>
+          <mesh material={m.hook} position={[x, 0.46, 1.56]} rotation-y={Math.PI / 2}>
+            <torusGeometry args={[0.06, 0.022, 6, 12]} />
+          </mesh>
+          <mesh material={m.hook} position={[x, 0.46, -1.57]} rotation-y={Math.PI / 2}>
+            <torusGeometry args={[0.06, 0.022, 6, 12]} />
+          </mesh>
+        </group>
+      ))}
+      <mesh material={m.chrome} position={[0, 0.46, 1.56]} rotation-z={Math.PI / 2}>
+        <cylinderGeometry args={[0.07, 0.07, 0.36, 12]} />
+      </mesh>
+      <mesh material={m.hook} position={[0, 0.46, 1.64]}>
+        <boxGeometry args={[0.08, 0.06, 0.06]} />
+      </mesh>
+      {/* ---- back: round tail lamps, number plate, fuel cap */}
+      {[0.62, -0.62].map((x) => (
+        <group key={x}>
+          <mesh material={m.tail} position={[x, 0.72, -1.415]} rotation-x={Math.PI / 2}>
+            <cylinderGeometry args={[0.07, 0.07, 0.04, 14]} />
+          </mesh>
+          <mesh material={m.amber} position={[x, 0.58, -1.415]} rotation-x={Math.PI / 2}>
+            <cylinderGeometry args={[0.04, 0.04, 0.04, 12]} />
+          </mesh>
+        </group>
+      ))}
+      <mesh material={m.plate} position={[0, 0.585, -1.414]} rotation-y={Math.PI}>
+        <planeGeometry args={[0.34, 0.13]} />
+      </mesh>
+      <mesh material={m.chrome} position={[-0.815, 0.76, -0.95]} rotation-z={Math.PI / 2}>
+        <cylinderGeometry args={[0.07, 0.07, 0.03, 14]} />
+      </mesh>
+      {/* a decoration on the bonnet (Kiki's garage) */}
+      <group position={[0.35, 1.0, 0.95]}>
+        <BonnetDeco id={style.deco} m={m} />
+      </group>
+      {/* ---- windscreen with frame, wipers and round mirrors */}
+      <group position={[0, 1.0, 0.36]} rotation-x={-0.2}>
+        <mesh material={m.body} position={[0.72, 0.27, 0]}>
+          <boxGeometry args={[0.07, 0.58, 0.07]} />
+        </mesh>
+        <mesh material={m.body} position={[-0.72, 0.27, 0]}>
+          <boxGeometry args={[0.07, 0.58, 0.07]} />
+        </mesh>
+        <mesh material={m.body} position={[0, 0.55, 0]}>
+          <boxGeometry args={[1.51, 0.07, 0.07]} />
+        </mesh>
+        <mesh material={m.body} position={[0, 0.0, 0]}>
+          <boxGeometry args={[1.51, 0.06, 0.07]} />
+        </mesh>
+        <mesh material={m.glass} position={[0, 0.27, 0]}>
+          <boxGeometry args={[1.38, 0.5, 0.02]} />
+        </mesh>
+        {[0.3, -0.3].map((x) => (
+          <mesh key={x} material={m.dark} position={[x, 0.12, 0.03]} rotation-z={x > 0 ? 0.5 : -0.5}>
+            <boxGeometry args={[0.36, 0.018, 0.015]} />
+          </mesh>
+        ))}
+        {[0.82, -0.82].map((x) => (
+          <group key={x} position={[x, 0.1, 0]}>
+            <mesh material={m.dark} position={[Math.sign(x) * 0.07, 0.05, 0]} rotation-z={Math.sign(x) * -0.9}>
+              <cylinderGeometry args={[0.012, 0.012, 0.18, 5]} />
+            </mesh>
+            <mesh material={m.dark} position={[Math.sign(x) * 0.14, 0.13, 0]} rotation-x={Math.PI / 2}>
+              <cylinderGeometry args={[0.075, 0.075, 0.03, 14]} />
+            </mesh>
+            <mesh material={m.mirror} position={[Math.sign(x) * 0.14, 0.13, -0.017]} rotation-x={Math.PI / 2}>
+              <cylinderGeometry args={[0.06, 0.06, 0.005, 14]} />
+            </mesh>
+          </group>
+        ))}
+      </group>
+      {/* dashboard with two round dials */}
+      <RoundedBox args={[1.46, 0.16, 0.2]} radius={0.04} smoothness={2} material={m.dark} position={[0, 0.96, 0.26]} />
+      {[-0.5, -0.24].map((x) => (
+        <group key={x} position={[x, 1.0, 0.155]} rotation-x={0.25}>
+          <mesh material={m.white} rotation-x={Math.PI / 2}>
+            <cylinderGeometry args={[0.055, 0.055, 0.01, 14]} />
+          </mesh>
+          <mesh material={m.hook} position={[0.015, 0.012, -0.007]} rotation-z={-0.8}>
+            <boxGeometry args={[0.008, 0.045, 0.004]} />
+          </mesh>
+        </group>
+      ))}
+      {/* seats: two buckets with headrests in front, a bench behind */}
+      {[0.36, -0.36].map((x) => (
+        <group key={x} position={[x, 0, -0.12]}>
+          <RoundedBox args={[0.5, 0.13, 0.48]} radius={0.05} smoothness={2} material={m.seat} position={[0, 0.86, 0]} castShadow />
+          <RoundedBox args={[0.5, 0.5, 0.11]} radius={0.05} smoothness={2} material={m.seat} position={[0, 1.12, -0.24]} rotation-x={-0.12} castShadow />
+          <RoundedBox args={[0.3, 0.16, 0.1]} radius={0.04} smoothness={2} material={m.seat} position={[0, 1.47, -0.28]} rotation-x={-0.12} />
+          {[-0.1, 0.1].map((sx) => (
+            <mesh key={sx} material={m.chrome} position={[sx, 1.38, -0.28]}>
+              <cylinderGeometry args={[0.012, 0.012, 0.1, 5]} />
+            </mesh>
+          ))}
+          <mesh material={m.stitch} position={[0, 1.13, -0.18]} rotation-x={-0.12}>
+            <boxGeometry args={[0.36, 0.02, 0.005]} />
+          </mesh>
+        </group>
+      ))}
+      <RoundedBox args={[1.3, 0.13, 0.45]} radius={0.05} smoothness={2} material={m.seat} position={[0, 0.86, -0.95]} />
+      <RoundedBox args={[1.3, 0.34, 0.1]} radius={0.04} smoothness={2} material={m.seat} position={[0, 1.06, -1.18]} rotation-x={-0.1} />
+      {cargoJob >= 0 && (
+        <group position={[0, 0.92, -0.97]}>
+          <CargoModel kind={JOB_CARGO[cargoJob]} />
+        </group>
+      )}
+      {/* steering wheel (right-hand drive) */}
+      <group position={[-0.36, 1.12, 0.3]} rotation-x={-1.05}>
+        <group ref={refs.wheel}>
+          <mesh material={m.dark}>
+            <torusGeometry args={[0.17, 0.03, 8, 20]} />
+          </mesh>
+          <mesh material={m.dark} rotation-z={Math.PI / 2}>
+            <boxGeometry args={[0.03, 0.32, 0.03]} />
+          </mesh>
+          <mesh material={m.hook}>
+            <cylinderGeometry args={[0.045, 0.045, 0.03, 12]} />
+          </mesh>
+        </group>
+        <mesh material={m.dark} position={[0, 0, -0.18]} rotation-x={Math.PI / 2}>
+          <cylinderGeometry args={[0.025, 0.025, 0.34, 6]} />
+        </mesh>
+      </group>
+      {/* ---- roll cage: hoop behind the seats, bars forward to the windscreen and back to the tail */}
+      {[0.74, -0.74].map((x) => (
+        <group key={x}>
+          <mesh material={m.bar} position={[x, 1.25, -0.55]} castShadow>
+            <cylinderGeometry args={[0.045, 0.045, 0.85, 8]} />
+          </mesh>
+          <mesh material={m.bar} position={[x * 0.99, 1.605, -0.15]} rotation-x={Math.PI / 2 + 0.16} castShadow>
+            <cylinderGeometry args={[0.035, 0.035, 0.82, 8]} />
+          </mesh>
+          <mesh material={m.bar} position={[x, 1.265, -0.95]} rotation-x={0.78}>
+            <cylinderGeometry args={[0.035, 0.035, 1.14, 8]} />
+          </mesh>
+          {/* little round side lamp on the hoop */}
+          <mesh material={m.light} position={[x, 1.72, -0.5]} rotation-x={Math.PI / 2}>
+            <cylinderGeometry args={[0.05, 0.05, 0.05, 10]} />
+          </mesh>
+        </group>
+      ))}
+      <mesh material={m.bar} position={[0, 1.67, -0.55]} rotation-z={Math.PI / 2} castShadow>
+        <cylinderGeometry args={[0.045, 0.045, 1.52, 8]} />
+      </mesh>
+      <mesh material={m.bar} position={[0, 1.25, -0.55]} rotation-z={Math.PI / 2}>
+        <cylinderGeometry args={[0.03, 0.03, 1.48, 8]} />
+      </mesh>
+      {/* spare wheel on the back, with a cover in the body colour */}
+      <group position={[0, 1.04, -1.6]} rotation-y={Math.PI / 2}>
+        <mesh material={m.tyre} rotation-z={Math.PI / 2}>
+          <cylinderGeometry args={[0.3, 0.3, 0.2, 18]} />
+        </mesh>
+        <mesh material={m.body} rotation-z={Math.PI / 2} position={[0.02, 0, 0]}>
+          <cylinderGeometry args={[0.26, 0.26, 0.2, 18]} />
+        </mesh>
+        <mesh material={m.white} rotation-z={Math.PI / 2} position={[0.125, 0, 0]}>
+          <cylinderGeometry args={[0.11, 0.11, 0.01, 16]} />
+        </mesh>
+        <mesh material={m.dark} position={[-0.15, 0, 0]} rotation-z={Math.PI / 2}>
+          <cylinderGeometry args={[0.05, 0.05, 0.12, 8]} />
+        </mesh>
+      </group>
+      {/* antenna with a little pink flag */}
+      <group position={[0.74, 1.67, -0.55]}>
+        <mesh material={m.dark} position={[0, 0.35, 0]}>
+          <cylinderGeometry args={[0.012, 0.012, 0.7, 4]} />
+        </mesh>
+        <group ref={refs.flag} position={[0, 0.62, 0]}>
+          <FlagCloth id={style.flag} />
+        </group>
+      </group>
+    </group>
+    </>
   );
 }
 
@@ -663,277 +952,7 @@ export function Jeep() {
         <Balloon key={b.id} {...b} />
       ))}
       <group ref={root} position={[JEEP_HOME.x, 0, JEEP_HOME.z]}>
-        {/* wheels stay on the ground; the body rocks on top */}
-        {[
-          [HALF_TRACK + 0.08, HALF_BASE, steerL],
-          [-HALF_TRACK - 0.08, HALF_BASE, steerR],
-          [HALF_TRACK + 0.08, -HALF_BASE, null],
-          [-HALF_TRACK - 0.08, -HALF_BASE, null],
-        ].map(([x, z, sref], i) => (
-          <group key={i} position={[x as number, WHEEL_R, z as number]} ref={(sref as React.RefObject<THREE.Group> | null) ?? undefined}>
-            <Wheel m={m} spinRef={(gr) => (spins.current[i] = gr)} />
-          </group>
-        ))}
-        <group ref={body}>
-          {/* ---- body: rounded tub and bonnet */}
-          <RoundedBox args={[1.62, 0.44, 2.7]} radius={0.09} smoothness={3} material={m.body} position={[0, 0.62, -0.05]} castShadow receiveShadow />
-          <RoundedBox args={[1.5, 0.24, 1.02]} radius={0.08} smoothness={3} material={m.body} position={[0, 0.88, 0.86]} castShadow />
-          {/* bonnet ridge, hinges and rubber latches */}
-          <mesh material={m.body} position={[0, 1.005, 0.86]}>
-            <boxGeometry args={[0.5, 0.03, 0.96]} />
-          </mesh>
-          {[0.66, -0.66].map((x) => (
-            <group key={x}>
-              <mesh material={m.dark} position={[x + Math.sign(x) * 0.09, 0.9, 1.08]} rotation-z={Math.sign(x) * 0.2}>
-                <boxGeometry args={[0.05, 0.12, 0.08]} />
-              </mesh>
-              <mesh material={m.chrome} position={[x * 0.9, 1.0, 0.37]} rotation-z={Math.PI / 2}>
-                <cylinderGeometry args={[0.025, 0.025, 0.12, 8]} />
-              </mesh>
-            </group>
-          ))}
-          {/* bonnet vents */}
-          {[-0.12, 0, 0.12].map((z) => (
-            <mesh key={z} material={m.dark} position={[0.5, 1.0, 0.95 + z]}>
-              <boxGeometry args={[0.18, 0.012, 0.04]} />
-            </mesh>
-          ))}
-          {/* trim stripe and the open door cut-outs (dark recess on each side) */}
-          <mesh material={m.trim} position={[0, 0.74, -0.05]}>
-            <boxGeometry args={[1.645, 0.07, 2.4]} />
-          </mesh>
-          {[0.815, -0.815].map((x) => (
-            <mesh key={x} material={m.dark} position={[x, 0.74, -0.18]}>
-              <boxGeometry args={[0.01, 0.2, 0.62]} />
-            </mesh>
-          ))}
-          {/* ---- flared wheel arches over each wheel */}
-          {[
-            [0.86, 1.0],
-            [-0.86, 1.0],
-            [0.86, -1.0],
-            [-0.86, -1.0],
-          ].map(([x, z], i) => (
-            <group key={i} position={[x, 0.42, z]} rotation-y={Math.PI / 2}>
-              <mesh material={m.trim} scale={[1, 1, 0.34 / 0.12]} castShadow>
-                <torusGeometry args={[0.5, 0.06, 6, 16, Math.PI]} />
-              </mesh>
-            </group>
-          ))}
-          {/* side steps between the arches */}
-          {[0.9, -0.9].map((x) => (
-            <group key={x}>
-              <mesh material={m.dark} position={[x, 0.4, 0]} castShadow>
-                <boxGeometry args={[0.2, 0.06, 0.95]} />
-              </mesh>
-              {[-0.3, 0, 0.3].map((z) => (
-                <mesh key={z} material={m.chrome} position={[x, 0.435, z]}>
-                  <boxGeometry args={[0.18, 0.012, 0.05]} />
-                </mesh>
-              ))}
-            </group>
-          ))}
-          {/* ---- front: slotted grille, round lamps with chrome rings, indicators */}
-          <RoundedBox args={[1.08, 0.36, 0.08]} radius={0.03} smoothness={2} material={m.body} position={[0, 0.79, 1.36]} />
-          <mesh material={m.dark} position={[0, 0.78, 1.385]}>
-            <boxGeometry args={[0.62, 0.28, 0.04]} />
-          </mesh>
-          {[-0.24, -0.12, 0, 0.12, 0.24].map((x) => (
-            <mesh key={x} material={m.body} position={[x, 0.78, 1.405]}>
-              <boxGeometry args={[0.05, 0.28, 0.03]} />
-            </mesh>
-          ))}
-          {[0.52, -0.52].map((x) => (
-            <group key={x}>
-              <mesh material={m.light} position={[x, 0.84, 1.39]} rotation-x={Math.PI / 2}>
-                <cylinderGeometry args={[0.13, 0.13, 0.08, 18]} />
-              </mesh>
-              <mesh material={m.chrome} position={[x, 0.84, 1.42]}>
-                <torusGeometry args={[0.135, 0.025, 8, 20]} />
-              </mesh>
-              <mesh material={m.amber} position={[x * 0.62, 0.68, 1.41]}>
-                <sphereGeometry args={[0.045, 10, 8]} />
-              </mesh>
-            </group>
-          ))}
-          <NightLights />
-          {/* chunky bumpers with red tow hooks, a little winch in front */}
-          <RoundedBox args={[1.78, 0.18, 0.2]} radius={0.05} smoothness={2} material={m.dark} position={[0, 0.46, 1.44]} castShadow />
-          <RoundedBox args={[1.78, 0.18, 0.2]} radius={0.05} smoothness={2} material={m.dark} position={[0, 0.46, -1.45]} castShadow />
-          {[0.6, -0.6].map((x) => (
-            <group key={x}>
-              <mesh material={m.hook} position={[x, 0.46, 1.56]} rotation-y={Math.PI / 2}>
-                <torusGeometry args={[0.06, 0.022, 6, 12]} />
-              </mesh>
-              <mesh material={m.hook} position={[x, 0.46, -1.57]} rotation-y={Math.PI / 2}>
-                <torusGeometry args={[0.06, 0.022, 6, 12]} />
-              </mesh>
-            </group>
-          ))}
-          <mesh material={m.chrome} position={[0, 0.46, 1.56]} rotation-z={Math.PI / 2}>
-            <cylinderGeometry args={[0.07, 0.07, 0.36, 12]} />
-          </mesh>
-          <mesh material={m.hook} position={[0, 0.46, 1.64]}>
-            <boxGeometry args={[0.08, 0.06, 0.06]} />
-          </mesh>
-          {/* ---- back: round tail lamps, number plate, fuel cap */}
-          {[0.62, -0.62].map((x) => (
-            <group key={x}>
-              <mesh material={m.tail} position={[x, 0.72, -1.415]} rotation-x={Math.PI / 2}>
-                <cylinderGeometry args={[0.07, 0.07, 0.04, 14]} />
-              </mesh>
-              <mesh material={m.amber} position={[x, 0.58, -1.415]} rotation-x={Math.PI / 2}>
-                <cylinderGeometry args={[0.04, 0.04, 0.04, 12]} />
-              </mesh>
-            </group>
-          ))}
-          <mesh material={m.plate} position={[0, 0.585, -1.414]} rotation-y={Math.PI}>
-            <planeGeometry args={[0.34, 0.13]} />
-          </mesh>
-          <mesh material={m.chrome} position={[-0.815, 0.76, -0.95]} rotation-z={Math.PI / 2}>
-            <cylinderGeometry args={[0.07, 0.07, 0.03, 14]} />
-          </mesh>
-          {/* a decoration on the bonnet (Kiki's garage) */}
-          <group position={[0.35, 1.0, 0.95]}>
-            <BonnetDeco id={style.deco} m={m} />
-          </group>
-          {/* ---- windscreen with frame, wipers and round mirrors */}
-          <group position={[0, 1.0, 0.36]} rotation-x={-0.2}>
-            <mesh material={m.body} position={[0.72, 0.27, 0]}>
-              <boxGeometry args={[0.07, 0.58, 0.07]} />
-            </mesh>
-            <mesh material={m.body} position={[-0.72, 0.27, 0]}>
-              <boxGeometry args={[0.07, 0.58, 0.07]} />
-            </mesh>
-            <mesh material={m.body} position={[0, 0.55, 0]}>
-              <boxGeometry args={[1.51, 0.07, 0.07]} />
-            </mesh>
-            <mesh material={m.body} position={[0, 0.0, 0]}>
-              <boxGeometry args={[1.51, 0.06, 0.07]} />
-            </mesh>
-            <mesh material={m.glass} position={[0, 0.27, 0]}>
-              <boxGeometry args={[1.38, 0.5, 0.02]} />
-            </mesh>
-            {[0.3, -0.3].map((x) => (
-              <mesh key={x} material={m.dark} position={[x, 0.12, 0.03]} rotation-z={x > 0 ? 0.5 : -0.5}>
-                <boxGeometry args={[0.36, 0.018, 0.015]} />
-              </mesh>
-            ))}
-            {[0.82, -0.82].map((x) => (
-              <group key={x} position={[x, 0.1, 0]}>
-                <mesh material={m.dark} position={[Math.sign(x) * 0.07, 0.05, 0]} rotation-z={Math.sign(x) * -0.9}>
-                  <cylinderGeometry args={[0.012, 0.012, 0.18, 5]} />
-                </mesh>
-                <mesh material={m.dark} position={[Math.sign(x) * 0.14, 0.13, 0]} rotation-x={Math.PI / 2}>
-                  <cylinderGeometry args={[0.075, 0.075, 0.03, 14]} />
-                </mesh>
-                <mesh material={m.mirror} position={[Math.sign(x) * 0.14, 0.13, -0.017]} rotation-x={Math.PI / 2}>
-                  <cylinderGeometry args={[0.06, 0.06, 0.005, 14]} />
-                </mesh>
-              </group>
-            ))}
-          </group>
-          {/* dashboard with two round dials */}
-          <RoundedBox args={[1.46, 0.16, 0.2]} radius={0.04} smoothness={2} material={m.dark} position={[0, 0.96, 0.26]} />
-          {[-0.5, -0.24].map((x) => (
-            <group key={x} position={[x, 1.0, 0.155]} rotation-x={0.25}>
-              <mesh material={m.white} rotation-x={Math.PI / 2}>
-                <cylinderGeometry args={[0.055, 0.055, 0.01, 14]} />
-              </mesh>
-              <mesh material={m.hook} position={[0.015, 0.012, -0.007]} rotation-z={-0.8}>
-                <boxGeometry args={[0.008, 0.045, 0.004]} />
-              </mesh>
-            </group>
-          ))}
-          {/* seats: two buckets with headrests in front, a bench behind */}
-          {[0.36, -0.36].map((x) => (
-            <group key={x} position={[x, 0, -0.12]}>
-              <RoundedBox args={[0.5, 0.13, 0.48]} radius={0.05} smoothness={2} material={m.seat} position={[0, 0.86, 0]} castShadow />
-              <RoundedBox args={[0.5, 0.5, 0.11]} radius={0.05} smoothness={2} material={m.seat} position={[0, 1.12, -0.24]} rotation-x={-0.12} castShadow />
-              <RoundedBox args={[0.3, 0.16, 0.1]} radius={0.04} smoothness={2} material={m.seat} position={[0, 1.47, -0.28]} rotation-x={-0.12} />
-              {[-0.1, 0.1].map((sx) => (
-                <mesh key={sx} material={m.chrome} position={[sx, 1.38, -0.28]}>
-                  <cylinderGeometry args={[0.012, 0.012, 0.1, 5]} />
-                </mesh>
-              ))}
-              <mesh material={m.stitch} position={[0, 1.13, -0.18]} rotation-x={-0.12}>
-                <boxGeometry args={[0.36, 0.02, 0.005]} />
-              </mesh>
-            </group>
-          ))}
-          <RoundedBox args={[1.3, 0.13, 0.45]} radius={0.05} smoothness={2} material={m.seat} position={[0, 0.86, -0.95]} />
-          <RoundedBox args={[1.3, 0.34, 0.1]} radius={0.04} smoothness={2} material={m.seat} position={[0, 1.06, -1.18]} rotation-x={-0.1} />
-          {cargoJob >= 0 && (
-            <group position={[0, 0.92, -0.97]}>
-              <CargoModel kind={JOB_CARGO[cargoJob]} />
-            </group>
-          )}
-          {/* steering wheel (right-hand drive) */}
-          <group position={[-0.36, 1.12, 0.3]} rotation-x={-1.05}>
-            <group ref={wheel}>
-              <mesh material={m.dark}>
-                <torusGeometry args={[0.17, 0.03, 8, 20]} />
-              </mesh>
-              <mesh material={m.dark} rotation-z={Math.PI / 2}>
-                <boxGeometry args={[0.03, 0.32, 0.03]} />
-              </mesh>
-              <mesh material={m.hook}>
-                <cylinderGeometry args={[0.045, 0.045, 0.03, 12]} />
-              </mesh>
-            </group>
-            <mesh material={m.dark} position={[0, 0, -0.18]} rotation-x={Math.PI / 2}>
-              <cylinderGeometry args={[0.025, 0.025, 0.34, 6]} />
-            </mesh>
-          </group>
-          {/* ---- roll cage: hoop behind the seats, bars forward to the windscreen and back to the tail */}
-          {[0.74, -0.74].map((x) => (
-            <group key={x}>
-              <mesh material={m.bar} position={[x, 1.25, -0.55]} castShadow>
-                <cylinderGeometry args={[0.045, 0.045, 0.85, 8]} />
-              </mesh>
-              <mesh material={m.bar} position={[x * 0.99, 1.605, -0.15]} rotation-x={Math.PI / 2 + 0.16} castShadow>
-                <cylinderGeometry args={[0.035, 0.035, 0.82, 8]} />
-              </mesh>
-              <mesh material={m.bar} position={[x, 1.265, -0.95]} rotation-x={0.78}>
-                <cylinderGeometry args={[0.035, 0.035, 1.14, 8]} />
-              </mesh>
-              {/* little round side lamp on the hoop */}
-              <mesh material={m.light} position={[x, 1.72, -0.5]} rotation-x={Math.PI / 2}>
-                <cylinderGeometry args={[0.05, 0.05, 0.05, 10]} />
-              </mesh>
-            </group>
-          ))}
-          <mesh material={m.bar} position={[0, 1.67, -0.55]} rotation-z={Math.PI / 2} castShadow>
-            <cylinderGeometry args={[0.045, 0.045, 1.52, 8]} />
-          </mesh>
-          <mesh material={m.bar} position={[0, 1.25, -0.55]} rotation-z={Math.PI / 2}>
-            <cylinderGeometry args={[0.03, 0.03, 1.48, 8]} />
-          </mesh>
-          {/* spare wheel on the back, with a cover in the body colour */}
-          <group position={[0, 1.04, -1.6]} rotation-y={Math.PI / 2}>
-            <mesh material={m.tyre} rotation-z={Math.PI / 2}>
-              <cylinderGeometry args={[0.3, 0.3, 0.2, 18]} />
-            </mesh>
-            <mesh material={m.body} rotation-z={Math.PI / 2} position={[0.02, 0, 0]}>
-              <cylinderGeometry args={[0.26, 0.26, 0.2, 18]} />
-            </mesh>
-            <mesh material={m.white} rotation-z={Math.PI / 2} position={[0.125, 0, 0]}>
-              <cylinderGeometry args={[0.11, 0.11, 0.01, 16]} />
-            </mesh>
-            <mesh material={m.dark} position={[-0.15, 0, 0]} rotation-z={Math.PI / 2}>
-              <cylinderGeometry args={[0.05, 0.05, 0.12, 8]} />
-            </mesh>
-          </group>
-          {/* antenna with a little pink flag */}
-          <group position={[0.74, 1.67, -0.55]}>
-            <mesh material={m.dark} position={[0, 0.35, 0]}>
-              <cylinderGeometry args={[0.012, 0.012, 0.7, 4]} />
-            </mesh>
-            <group ref={flag} position={[0, 0.62, 0]}>
-              <FlagCloth id={style.flag} />
-            </group>
-          </group>
-        </group>
+        <JeepShape m={m} style={style} cargoJob={cargoJob} refs={{ body, wheel, flag, spins, steerL, steerR }} />
       </group>
     </>
   );

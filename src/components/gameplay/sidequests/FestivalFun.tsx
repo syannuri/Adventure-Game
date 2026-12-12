@@ -20,7 +20,7 @@ import { spawnBurst } from '../../effects/Bursts';
 import { tr } from '../../../i18n';
 import { writeSave } from '../../../systems/save';
 import { rewardAcorns } from '../shop/KikiShopQuest';
-import { angleDelta, damp } from '../../../utils/math';
+import { angleDelta, clamp, damp } from '../../../utils/math';
 import { patchSave } from '../../../systems/festivalStamps';
 
 type Mode = 'none' | 'ferris' | 'ring' | 'dance';
@@ -40,6 +40,8 @@ export const fun = {
   car: 0,
   startRot: 0,
   top: false,
+  /** the camera's round trip at the top of the ferris wheel has started */
+  panorama: false,
   // ring toss
   rings: [] as Ring[],
   thrown: 0,
@@ -108,6 +110,7 @@ function startFerris() {
   fun.car = best;
   fun.startRot = ferris.rot;
   fun.top = false;
+  fun.panorama = false;
   fun.camDist = cameraState.distance;
   ferris.speed = 0.5;
   audio.sfx('magic');
@@ -256,10 +259,30 @@ export function FestivalFun() {
         audio.sfx('achievement');
         toast(tr().fun.ferrisTitle, tr().fun.ferrisText, '🎡');
       }
+      // near the top the wheel slows down and the camera swings out over the open side of the
+      // wheel and rises, so Anet sees the whole festival below; then it settles back for the
+      // way down (it stays clear of the wheel's own plane, where the rims would block the view)
+      const TOP_FROM = Math.PI * 0.55;
+      const TOP_TO = Math.PI * 1.45;
+      const atTop = turned > TOP_FROM && turned < TOP_TO;
+      const k = clamp((turned - TOP_FROM) / (TOP_TO - TOP_FROM), 0, 1);
       if (!g.paused) {
-        cameraState.distance += (12 - cameraState.distance) * damp(1, dt);
-        cameraState.pitch += (0.18 - cameraState.pitch) * damp(1, dt);
-        cameraState.yaw += angleDelta(cameraState.yaw, WHEEL.rotY + 0.7) * damp(0.8, dt);
+        ferris.speed += ((atTop ? 0.2 : 0.5) - ferris.speed) * damp(1.5, dt);
+        if (atTop) {
+          const lift = Math.sin(k * Math.PI);
+          const yaw = WHEEL.rotY + 0.7 + 1.7 * lift;
+          cameraState.distance += (11 - 1.2 * lift - cameraState.distance) * damp(1.5, dt);
+          cameraState.pitch += (0.18 + 0.4 * lift - cameraState.pitch) * damp(1.5, dt);
+          cameraState.yaw += angleDelta(cameraState.yaw, yaw) * damp(2.5, dt);
+          if (!fun.panorama) {
+            fun.panorama = true;
+            audio.sfx('magic', { pitch: 1.2 });
+          }
+        } else {
+          cameraState.distance += (12 - cameraState.distance) * damp(1, dt);
+          cameraState.pitch += (0.18 - cameraState.pitch) * damp(1, dt);
+          cameraState.yaw += angleDelta(cameraState.yaw, WHEEL.rotY + 0.7) * damp(0.8, dt);
+        }
       }
       if (turned >= Math.PI * 2) {
         ferris.speed = 0.22;
