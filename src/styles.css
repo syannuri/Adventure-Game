@@ -1153,3 +1153,75 @@ html.ios-full .ui-layer, html.ios-full .menu-backdrop, html.ios-full .game-canva
 .fh-invite-ico { font-size: 28px; }
 .fh-invite-sec { background: #ff8fb3; color: #fff; border-radius: 999px; min-width: 30px; height: 30px; display: inline-grid; place-items: center; font-size: 16px; }
 .fh-invite-btns { display: flex; gap: 10px; justify-content: center; margin-top: 10px; }
+
+/* ------------------------------------------------------------ device fit (iPhone / iPad) */
+/* iOS Safari: vh counts the hidden toolbar; dvh is the part you can really see */
+@supports (height: 100dvh) {
+  .modal, .shop-modal, .sticker-modal, .passport-modal { max-height: 92dvh; }
+}
+@supports (height: 100dvh) {
+  @media (orientation: landscape) and (max-height: 500px) {
+    .modal.panel, .controls-card { max-height: calc(100dvh - 16px); }
+  }
+}
+/* Play Together: keep the big buttons on screen on a phone */
+.tg-modal h2 { padding: 0 44px; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .tg-modal { width: min(720px, calc(100vw - 32px - env(safe-area-inset-left) - env(safe-area-inset-right))); padding: 10px 16px 12px; }
+  .tg-modal h2 { font-size: 22px; margin-bottom: 2px; }
+  .tg-x { width: 34px; height: 34px; top: 8px; right: 10px; font-size: 15px; }
+  .tg-intro { display: none; }
+  .tg-pick-label { margin: 2px 0 4px; }
+  .tg-looks { gap: 8px; margin-bottom: 6px; }
+  .tg-look { padding: 3px 10px 3px 3px; border-width: 2px; }
+  .tg-look img { width: 34px; height: 34px; border-width: 2px; }
+  .tg-look b { font-size: 14px; }
+  .tg-animals { gap: 6px; margin-bottom: 8px; }
+  .tg-animal { flex-direction: row; justify-content: center; gap: 4px; padding: 3px 2px; border-width: 2px; border-radius: 14px; }
+  .tg-animal .tg-emoji { font-size: 20px; }
+  .tg-animal small { font-size: 11px; }
+  .tg-choices { gap: 10px; }
+  .tg-choice { flex-direction: row; justify-content: center; gap: 8px; padding: 8px 10px; border-radius: 18px; }
+  .tg-choice-ic { font-size: 22px; }
+  .tg-choice b { font-size: 17px; }
+  .tg-choice small { display: none; }
+  .tg-safety { margin: 6px 0 0; font-size: 13px; }
+  .fh-invite { top: 10%; padding: 10px 14px; }
+}
+@media (orientation: portrait) and (max-width: 699px) {
+  .tg-modal { padding: 16px 14px; }
+  .tg-modal h2 { font-size: 26px; }
+  .tg-intro { font-size: 15px; margin: 2px 0 6px; }
+  .tg-look { gap: 6px; padding: 4px 8px 4px 4px; }
+  .tg-look img { width: 40px; height: 40px; }
+  .tg-look b { font-size: 15px; line-height: 1.1; text-align: left; }
+  .tg-animals { gap: 6px; }
+  .tg-choice { padding: 10px 6px; }
+  .tg-choice b { font-size: 18px; }
+  .tg-safety { font-size: 13px; }
+  .fh-invite { top: 22%; }
+  .fh-invite-text { font-size: 17px; }
+}
+/* home menu on a small phone (iPhone SE / mini): the round buttons wrap instead of running off */
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 820px) {
+  .home-col { width: min(640px, 60vw); }
+  .home-row { flex-wrap: wrap; row-gap: 6px; }
+  .home-pill { height: 34px; font-size: 12px; padding: 0 10px 0 4px; gap: 6px; }
+  .home-pill .ic { width: 26px; height: 26px; }
+  .home-play { height: 48px; font-size: 22px; padding: 0 28px; }
+  .home .logo-word { font-size: clamp(40px, 13vh, 64px); }
+  .home-next .thumb { width: 40px; height: 40px; }
+}
+@media (orientation: portrait) and (max-height: 700px) {
+  .tg-intro { display: none; }
+  .tg-modal h2 { font-size: 24px; }
+  .tg-animal { flex-direction: row; justify-content: center; gap: 3px; padding: 4px 2px; border-radius: 14px; }
+  .tg-animal .tg-emoji { font-size: 20px; }
+  .tg-animal small { font-size: 11px; }
+  .tg-animals { margin-bottom: 10px; }
+  .tg-choice { padding: 8px 4px; border-radius: 18px; }
+  .tg-choice-ic { font-size: 22px; }
+  .tg-choice b { font-size: 16px; }
+  .tg-choice small { display: none; }
+  .cover-bubble { display: none; }
+}

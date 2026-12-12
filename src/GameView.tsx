@@ -78,9 +78,9 @@ export default function GameView({ review = false }: { review?: boolean }) {
         camera={{ fov: 55, near: 0.1, far: 900, position: [0, 3, 8] }}
         className="game-canvas"
         style={{ position: 'fixed', inset: 0 }}
-        onCreated={({ gl, scene }) => {
+        onCreated={({ gl, scene, camera }) => {
           gl.toneMapping = THREE.NeutralToneMapping;
-          (window as unknown as { __anettScene: unknown }).__anettScene = { scene, gl };
+          (window as unknown as { __anettScene: unknown }).__anettScene = { scene, gl, camera };
         }}
       >
         <Suspense fallback={null}>

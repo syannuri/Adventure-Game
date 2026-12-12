@@ -14,6 +14,7 @@ import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { Sparkles } from '@react-three/drei';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PLAZA, ROAD, VALLEY, JEEP_HOME, terrainHeight } from './layout';
 import { player } from '../../../systems/playerState';
 import { getWorldPhysics, type CircleCollider } from '../../../systems/physics';
@@ -366,61 +367,246 @@ function WheelLights() {
   return <instancedMesh ref={ref} args={[geo, matl, BULBS * 2]} />;
 }
 
+// ---- ferris wheel model: built from merged parts (few draw calls, lots of detail)
+
+type Part = { g: THREE.BufferGeometry; m: THREE.Matrix4 };
+const _q = new THREE.Quaternion();
+const _e = new THREE.Euler();
+const _v = new THREE.Vector3();
+const _s = new THREE.Vector3();
+function part(g: THREE.BufferGeometry, pos: [number, number, number], rot: [number, number, number] = [0, 0, 0], scale: [number, number, number] = [1, 1, 1]): Part {
+  return { g, m: new THREE.Matrix4().compose(_v.set(...pos), _q.setFromEuler(_e.set(...rot)), _s.set(...scale)) };
+}
+/** a round bar from a to b */
+function bar(a: [number, number, number], b: [number, number, number], r: number): Part {
+  const va = new THREE.Vector3(...a);
+  const vb = new THREE.Vector3(...b);
+  const d = vb.clone().sub(va);
+  const len = d.length();
+  const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+  return { g: FW.rod, m: new THREE.Matrix4().compose(va.add(vb).multiplyScalar(0.5), q, new THREE.Vector3(r, len, r)) };
+}
+function merge(parts: Part[]) {
+  const geos = parts.map((p) => {
+    const g = p.g.index ? p.g.toNonIndexed() : p.g.clone();
+    g.applyMatrix4(p.m);
+    return g;
+  });
+  const out = mergeGeometries(geos)!;
+  geos.forEach((g) => g.dispose());
+  return out;
+}
+const FW = {
+  rod: new THREE.CylinderGeometry(1, 1, 1, 8, 1),
+  box: new THREE.BoxGeometry(1, 1, 1),
+  ball: new THREE.SphereGeometry(1, 10, 8),
+  dome: new THREE.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2),
+  disc: new THREE.CylinderGeometry(1, 1, 1, 20, 1),
+  torus: (r: number, t: number) => new THREE.TorusGeometry(r, t, 8, 64).deleteAttribute('uv'),
+};
+for (const k of ['rod', 'box', 'ball', 'dome', 'disc'] as const) FW[k].deleteAttribute('uv');
+
+/**
+ * One gondola, hanging from its pivot (0,0,0): a domed roof with a scalloped rim, four corner
+ * posts, a tub with a padded bench and backrest, a little door with a heart window and a safety
+ * bar. Anet sits on the bench facing +z (her hips are 1.32 m under the pivot).
+ */
+function gondolaParts() {
+  const W = 0.62; // half width (x)
+  const D = 0.4; // half depth (z): stays between the two rims
+  const FLOOR = -1.9;
+  const TOP = -1.12; // top of the tub walls
+  const ROOF = -0.36;
+  const body: Part[] = [];
+  const trim: Part[] = [];
+  const seat: Part[] = [];
+  const metal: Part[] = [];
+  // hanger: a yoke over the pivot and two rods down to the roof
+  metal.push(part(FW.rod, [0, 0, 0], [Math.PI / 2, 0, 0], [0.05, 0.95, 0.05]));
+  metal.push(bar([0, 0.02, -0.12], [0, ROOF + 0.32, -0.12], 0.028), bar([0, 0.02, 0.12], [0, ROOF + 0.32, 0.12], 0.028));
+  metal.push(part(FW.ball, [0, 0.02, 0], [0, 0, 0], [0.08, 0.08, 0.08]));
+  // roof: dome + rim + knob
+  body.push(part(FW.dome, [0, ROOF, 0], [0, 0, 0], [W + 0.06, 0.36, D + 0.06]));
+  trim.push(part(FW.disc, [0, ROOF, 0], [0, 0, 0], [W + 0.1, 0.05, D + 0.1]));
+  for (let i = 0; i < 18; i++) {
+    const a = (i / 18) * Math.PI * 2;
+    trim.push(part(FW.ball, [Math.cos(a) * (W + 0.08), ROOF - 0.05, Math.sin(a) * (D + 0.08)], [0, 0, 0], [0.065, 0.065, 0.065]));
+  }
+  metal.push(part(FW.ball, [0, ROOF + 0.4, 0], [0, 0, 0], [0.07, 0.07, 0.07]));
+  // corner posts
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) metal.push(bar([sx * (W - 0.05), TOP, sz * (D - 0.05)], [sx * (W - 0.05), ROOF - 0.02, sz * (D - 0.05)], 0.025));
+  // tub: floor, walls, rounded top rail
+  body.push(part(FW.box, [0, FLOOR, 0], [0, 0, 0], [W * 2, 0.08, D * 2]));
+  const wallH = TOP - FLOOR;
+  body.push(part(FW.box, [0, FLOOR + wallH / 2, -D + 0.03], [0, 0, 0], [W * 2, wallH, 0.06])); // back
+  body.push(part(FW.box, [-W + 0.03, FLOOR + wallH / 2, 0], [0, 0, 0], [0.06, wallH, D * 2])); // sides
+  body.push(part(FW.box, [W - 0.03, FLOOR + wallH / 2, 0], [0, 0, 0], [0.06, wallH, D * 2]));
+  const frontH = wallH * 0.72; // a lower front, so Anet can see out
+  body.push(part(FW.box, [0, FLOOR + frontH / 2, D - 0.03], [0, 0, 0], [W * 2, frontH, 0.06]));
+  // rounded top rails
+  trim.push(part(FW.rod, [0, TOP, -D + 0.03], [0, 0, Math.PI / 2], [0.045, W * 2 + 0.04, 0.045]));
+  trim.push(part(FW.rod, [-W + 0.03, TOP, 0], [Math.PI / 2, 0, 0], [0.045, D * 2 + 0.04, 0.045]));
+  trim.push(part(FW.rod, [W - 0.03, TOP, 0], [Math.PI / 2, 0, 0], [0.045, D * 2 + 0.04, 0.045]));
+  trim.push(part(FW.rod, [0, FLOOR + frontH, D - 0.03], [0, 0, Math.PI / 2], [0.045, W * 2 + 0.04, 0.045]));
+  // bottom trim band + little hearts (balls) on the sides
+  trim.push(part(FW.box, [0, FLOOR + 0.1, 0], [0, 0, 0], [W * 2 + 0.03, 0.06, D * 2 + 0.03]));
+  for (const sx of [-1, 1]) {
+    trim.push(part(FW.ball, [sx * (W + 0.005), FLOOR + wallH * 0.55, -0.05], [0, 0, 0], [0.02, 0.09, 0.09]));
+    trim.push(part(FW.ball, [sx * (W + 0.005), FLOOR + wallH * 0.55, 0.07], [0, 0, 0], [0.02, 0.09, 0.09]));
+    trim.push(part(FW.box, [sx * (W + 0.005), FLOOR + wallH * 0.47, 0.01], [Math.PI / 4, 0, 0], [0.02, 0.11, 0.11]));
+  }
+  // bench + backrest cushions
+  seat.push(part(FW.box, [0, -1.5, -0.14], [0, 0, 0], [W * 2 - 0.16, 0.12, 0.42]));
+  seat.push(part(FW.box, [0, -1.27, -D + 0.1], [-0.12, 0, 0], [W * 2 - 0.16, 0.42, 0.1]));
+  for (const sx of [-0.27, 0.27]) seat.push(part(FW.box, [sx, -1.43, -0.14], [0, 0, 0], [0.5, 0.04, 0.38])); // buttons of the two cushions
+  metal.push(part(FW.box, [0, -1.72, -0.14], [0, 0, 0], [W * 2 - 0.22, 0.32, 0.36])); // bench box
+  // safety bar across the front
+  metal.push(part(FW.rod, [0, TOP + 0.04, D - 0.1], [0, 0, Math.PI / 2], [0.03, W * 2 - 0.1, 0.03]));
+  for (const sx of [-1, 1]) metal.push(bar([sx * (W - 0.1), FLOOR + frontH, D - 0.08], [sx * (W - 0.1), TOP + 0.04, D - 0.1], 0.025));
+  return { body: merge(body), trim: merge(trim), seat: merge(seat), metal: merge(metal) };
+}
+
+/** the turning wheel itself: rims, inner ring, spokes, truss, hub, cross ties and day bulbs */
+function wheelParts(R: number) {
+  const pink: Part[] = [];
+  const white: Part[] = [];
+  const gold: Part[] = [];
+  const bulbs: Part[] = [];
+  const RI = R * 0.52;
+  const N = 16;
+  for (const z of [-0.45, 0.45]) {
+    pink.push(part(FW.torus(R, 0.085), [0, 0, z]));
+    pink.push(part(FW.torus(R - 0.24, 0.045), [0, 0, z]));
+    white.push(part(FW.torus(RI, 0.055), [0, 0, z]));
+    gold.push(part(FW.torus(0.75, 0.07), [0, 0, z]));
+    for (let i = 0; i < N; i++) {
+      const a = (i / N) * Math.PI * 2;
+      const b = ((i + 1) / N) * Math.PI * 2;
+      white.push(bar([Math.cos(a) * 0.4, Math.sin(a) * 0.4, z], [Math.cos(a) * R, Math.sin(a) * R, z], 0.035));
+      // zig-zag truss between the inner ring and the rim
+      white.push(bar([Math.cos(a) * RI, Math.sin(a) * RI, z], [Math.cos(b) * (R - 0.24), Math.sin(b) * (R - 0.24), z], 0.022));
+      // little braces between the two outer rims
+      white.push(bar([Math.cos(a) * R, Math.sin(a) * R, z], [Math.cos(a) * (R - 0.24), Math.sin(a) * (R - 0.24), z], 0.02));
+    }
+    for (let i = 0; i < 32; i++) {
+      const a = (i / 32) * Math.PI * 2;
+      bulbs.push(part(FW.ball, [Math.cos(a) * (R + 0.02), Math.sin(a) * (R + 0.02), z + Math.sign(z) * 0.07], [0, 0, 0], [0.07, 0.07, 0.07]));
+    }
+  }
+  // cross ties from rim to rim (and at the inner ring)
+  for (let i = 0; i < N; i++) {
+    const a = (i / N) * Math.PI * 2;
+    gold.push(part(FW.rod, [Math.cos(a) * R, Math.sin(a) * R, 0], [Math.PI / 2, 0, 0], [0.04, 0.9, 0.04]));
+    if (i % 2 === 0) white.push(part(FW.rod, [Math.cos(a) * RI, Math.sin(a) * RI, 0], [Math.PI / 2, 0, 0], [0.03, 0.9, 0.03]));
+  }
+  // hub drum with flower caps
+  gold.push(part(FW.disc, [0, 0, 0], [Math.PI / 2, 0, 0], [0.42, 1.0, 0.42]));
+  for (const z of [-0.52, 0.52]) {
+    pink.push(part(FW.disc, [0, 0, z], [Math.PI / 2, 0, 0], [0.55, 0.06, 0.55]));
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      white.push(part(FW.ball, [Math.cos(a) * 0.32, Math.sin(a) * 0.32, z + Math.sign(z) * 0.05], [0, 0, 0], [0.15, 0.15, 0.05]));
+    }
+    gold.push(part(FW.ball, [0, 0, z + Math.sign(z) * 0.07], [0, 0, 0], [0.16, 0.16, 0.08]));
+  }
+  return { pink: merge(pink), white: merge(white), gold: merge(gold), bulbs: merge(bulbs) };
+}
+
+/** the stand: two A-frames with cross braces, the axle, a base with a boarding deck and steps */
+function standParts(hub: number) {
+  const white: Part[] = [];
+  const blue: Part[] = [];
+  const yellow: Part[] = [];
+  const FOOT = 2.2;
+  for (const z of [-0.85, 0.85]) {
+    for (const sx of [-1, 1]) white.push(bar([sx * FOOT, 0.25, z], [sx * 0.12, hub + 0.1, z * 0.82], 0.11));
+    // cross bars (none low down on the boarding side, so you can see into the gondola)
+    for (const h of z > 0 ? [3.6, 5.2] : [1.8, 3.6, 5.2]) {
+      const w = FOOT * (1 - (h - 0.25) / (hub - 0.15));
+      white.push(bar([-w, h, z * (1 - 0.18 * (h / hub))], [w, h, z * (1 - 0.18 * (h / hub))], 0.055));
+    }
+  }
+  // braces from front frame to back frame
+  for (const sx of [-1, 1]) for (const h of [1.8, 3.6]) {
+    const w = sx * FOOT * (1 - (h - 0.25) / (hub - 0.15));
+    white.push(bar([w, h, -0.85 * (1 - 0.18 * (h / hub))], [w, h, 0.85 * (1 - 0.18 * (h / hub))], 0.045));
+  }
+  // axle + bearing blocks
+  yellow.push(part(FW.rod, [0, hub, 0], [Math.PI / 2, 0, 0], [0.12, 1.75, 0.12]));
+  for (const z of [-0.72, 0.72]) yellow.push(part(FW.box, [0, hub, z], [0, 0, 0], [0.38, 0.38, 0.18]));
+  // base platform with a yellow edge, and a boarding deck with steps in front
+  blue.push(part(FW.box, [0, 0.12, 0], [0, 0, 0], [5.4, 0.24, 2.6]));
+  // yellow edge band round the base
+  yellow.push(part(FW.box, [0, 0.25, 1.28], [0, 0, 0], [5.5, 0.04, 0.12]), part(FW.box, [0, 0.25, -1.28], [0, 0, 0], [5.5, 0.04, 0.12]));
+  yellow.push(part(FW.box, [2.68, 0.25, 0], [0, 0, 0], [0.12, 0.04, 2.6]), part(FW.box, [-2.68, 0.25, 0], [0, 0, 0], [0.12, 0.04, 2.6]));
+  for (let i = 0; i < 9; i++) yellow.push(part(FW.box, [-2.4 + i * 0.6, 0.13, 1.305], [0, 0, 0], [0.28, 0.16, 0.02])); // stripes on the front
+  yellow.push(part(FW.box, [0, 0.03, 1.95], [0, 0, 0], [2.0, 0.1, 1.3]));
+  blue.push(part(FW.box, [0, 0.085, 1.95], [0, 0, 0], [1.7, 0.02, 1.0]));
+  // railings on the deck sides
+  for (const sx of [-1, 1]) {
+    for (const z of [1.4, 2.45]) white.push(bar([sx * 0.95, 0.08, z], [sx * 0.95, 0.9, z], 0.03));
+    white.push(bar([sx * 0.95, 0.9, 1.35], [sx * 0.95, 0.9, 2.5], 0.035));
+  }
+  return { white: merge(white), blue: merge(blue), yellow: merge(yellow) };
+}
+
+const GONDOLA_COLORS = ['#ff6f91', '#ffd23f', '#4aa8ff', '#2fbf8f', '#9b6bff', '#ff9f43', '#ff5a6e', '#7fd6ff'];
+const SEAT_COLORS = ['#ffe3ec', '#fff3c4', '#e0f0ff', '#dcf7ec', '#efe6ff', '#ffe8d1', '#ffe0e4', '#e2f7ff'];
+
 function FerrisWheel() {
   const night = useGame((s) => s.night);
   const wheel = useRef<THREE.Group>(null!);
   const cars = useRef<THREE.Group[]>([]);
   const y = terrainHeight(WHEEL.x, WHEEL.z);
-  const n = 8;
-  const colors = ['#ff6f91', '#ffd23f', '#4aa8ff', '#2fbf8f', '#9b6bff', '#ff9f43', '#ff5a6e', '#7fd6ff'];
+  const n = WHEEL.cars;
+  const hub = WHEEL.hub;
+  const g = useMemo(() => ({ car: gondolaParts(), wheel: wheelParts(WHEEL.r), stand: standParts(hub) }), [hub]);
+  const m = useMemo(
+    () => ({
+      white: new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.4, metalness: 0.15 }),
+      pink: new THREE.MeshStandardMaterial({ color: '#ff6f91', roughness: 0.45, metalness: 0.1 }),
+      gold: new THREE.MeshStandardMaterial({ color: '#ffcf3a', roughness: 0.35, metalness: 0.45 }),
+      blue: new THREE.MeshStandardMaterial({ color: '#5aa0e0', roughness: 0.7 }),
+      yellow: new THREE.MeshStandardMaterial({ color: '#ffd23f', roughness: 0.55 }),
+      trim: new THREE.MeshStandardMaterial({ color: '#fff7e6', roughness: 0.5 }),
+      metal: new THREE.MeshStandardMaterial({ color: '#f2f2f6', roughness: 0.35, metalness: 0.35 }),
+      bulb: new THREE.MeshStandardMaterial({ color: '#fff3a0', emissive: '#fff1a0', emissiveIntensity: 1.2 }),
+      bodies: GONDOLA_COLORS.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.4, metalness: 0.05 })),
+      seats: SEAT_COLORS.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85 })),
+    }),
+    [],
+  );
+  useEffect(() => {
+    m.gold.emissive.set(night ? '#ffb000' : '#000000');
+    m.gold.emissiveIntensity = night ? 0.5 : 0;
+  }, [m, night]);
   useFrame((_, dt) => {
     if (!wheel.current) return;
     ferris.rot += Math.min(dt, 0.05) * ferris.speed;
     wheel.current.rotation.z = ferris.rot;
-    // gondolas hang straight down
-    cars.current.forEach((c) => c && (c.rotation.z = -wheel.current.rotation.z));
+    // gondolas hang straight down, with a gentle sway
+    const t = performance.now() / 1000;
+    cars.current.forEach((c, k) => c && ((c.rotation.z = -wheel.current.rotation.z + Math.sin(t * 1.3 + k) * 0.015), (c.rotation.x = Math.sin(t * 0.9 + k * 1.7) * 0.012)));
   });
-  const hub = WHEEL.hub;
   return (
-    <group position={[WHEEL.x, y, WHEEL.z]} rotation-y={WHEEL.rotY}>
-      {/* A-frame legs */}
-      {[-0.7, 0.7].map((zz) =>
-        [-1, 1].map((sx) => (
-          <mesh key={`${zz}${sx}`} geometry={GEO.cyl} material={mat('#ffffff')} position={[sx * 1.4, hub / 2, zz]} rotation-z={sx * 0.29} scale={[0.1, hub * 1.05, 0.1]} castShadow />
-        )),
-      )}
-      <mesh geometry={GEO.box} material={mat('#5aa0e0')} position={[0, 0.15, 0]} scale={[4.4, 0.3, 2.2]} receiveShadow />
+    <group position={[WHEEL.x, y, WHEEL.z]} rotation-y={WHEEL.rotY} name="ferris-wheel">
+      <mesh geometry={g.stand.white} material={m.white} castShadow />
+      <mesh geometry={g.stand.blue} material={m.blue} receiveShadow />
+      <mesh geometry={g.stand.yellow} material={m.yellow} castShadow />
       <group ref={wheel} position={[0, hub, 0]}>
-        <mesh geometry={GEO.cyl} material={mat('#ffd23f', { emissive: night ? 1.2 : 0 })} rotation-x={Math.PI / 2} scale={[0.35, 1.7, 0.35]} />
+        <mesh geometry={g.wheel.pink} material={m.pink} castShadow />
+        <mesh geometry={g.wheel.white} material={m.white} />
+        <mesh geometry={g.wheel.gold} material={m.gold} />
+        {!night && <mesh geometry={g.wheel.bulbs} material={m.bulb} />}
         {night && <WheelLights />}
-        {[-0.45, 0.45].map((zz) => (
-          <mesh key={zz} position={[0, 0, zz]} material={mat('#ff6f91')}>
-            <torusGeometry args={[WHEEL.r, 0.07, 8, 48]} />
-          </mesh>
-        ))}
-        {Array.from({ length: n }, (_, k) => {
-          const a = (k / n) * Math.PI * 2;
-          return (
-            <group key={k} rotation-z={a}>
-              {[-0.45, 0.45].map((zz) => (
-                <mesh key={zz} geometry={GEO.cyl} material={mat('#ffffff')} position={[0, WHEEL.r / 2, zz]} scale={[0.04, WHEEL.r, 0.04]} />
-              ))}
-              {/* light bulbs on the rim */}
-              <mesh geometry={GEO.lowBall} material={mat('#fff3a0', { emissive: 1.4 })} position={[0, WHEEL.r, 0.52]} scale={0.09} />
-            </group>
-          );
-        })}
         {Array.from({ length: n }, (_, k) => {
           const a = (k / n) * Math.PI * 2 + Math.PI / n;
           return (
-            <group key={k} position={[Math.cos(a) * WHEEL.r, Math.sin(a) * WHEEL.r, 0]} ref={(g) => void (g && (cars.current[k] = g))}>
-              {/* an open tub hanging under a little roof: there is room for Anet to sit inside */}
-              <mesh geometry={GEO.cone} material={mat(colors[(k + 3) % n])} position={[0, -0.12, 0]} scale={[0.75, 0.3, 0.65]} castShadow />
-              {[-0.42, 0.42].map((xx) => (
-                <mesh key={xx} geometry={GEO.cyl} material={mat('#ffffff')} position={[xx, -0.78, 0]} scale={[0.03, 1.2, 0.03]} />
-              ))}
-              <mesh geometry={GEO.box} material={mat(colors[k])} position={[0, -1.6, 0]} scale={[1.0, 0.42, 0.85]} castShadow />
-              <mesh geometry={GEO.box} material={mat('#fff4e0')} position={[0, -1.38, 0]} scale={[1.04, 0.05, 0.89]} />
+            <group key={k} position={[Math.cos(a) * WHEEL.r, Math.sin(a) * WHEEL.r, 0]} ref={(gr) => void (gr && (cars.current[k] = gr))}>
+              <mesh geometry={g.car.body} material={m.bodies[k % m.bodies.length]} castShadow />
+              <mesh geometry={g.car.trim} material={m.trim} />
+              <mesh geometry={g.car.seat} material={m.seats[k % m.seats.length]} />
+              <mesh geometry={g.car.metal} material={m.metal} />
             </group>
           );
         })}
