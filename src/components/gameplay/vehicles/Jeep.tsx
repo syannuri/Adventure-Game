@@ -132,6 +132,7 @@ const HEART_GEO = shapeGeo('heart');
 
 /** what sits on the bonnet */
 function BonnetDeco({ id, m }: { id: string; m: ReturnType<typeof useJeepMaterials> }) {
+  if (id === 'none') return null;
   if (id === 'deco-star') return <mesh geometry={STAR_GEO} material={dmat('#ffd23f')} position={[0, 0.0, 0.04]} castShadow />;
   if (id === 'deco-heart') return <mesh geometry={HEART_GEO} material={dmat('#ff5a8a')} position={[0, 0.0, 0.02]} rotation-y={Math.PI} castShadow />;
   if (id === 'deco-paw')
@@ -187,6 +188,21 @@ function FlagCloth({ id }: { id: string }) {
       <>
         {box('#ffd23f', 0, -0.14, 0.16, 0.28)}
         <mesh geometry={STAR_GEO} material={dmat('#ffffff')} position={[0.012, 0, -0.14]} rotation-z={Math.PI / 2} scale={0.38} />
+      </>
+    );
+  if (id === 'flag-monster')
+    return (
+      <>
+        {box('#6a3fb0', 0, -0.14, 0.16, 0.28)}
+        {[
+          ['#ffd23f', 0.035, -0.09, 0.04, 0.04],
+          ['#ffd23f', 0.035, -0.19, 0.04, 0.04],
+          ['#ffffff', -0.035, -0.14, 0.025, 0.14],
+        ].map(([c, y, z, h, w], i) => (
+          <mesh key={i} material={dmat(c as string)} position={[0, y as number, z as number]}>
+            <boxGeometry args={[0.02, h as number, w as number]} />
+          </mesh>
+        ))}
       </>
     );
   return box(id === 'flag-blue' ? '#4aa8ff' : '#ff7fb0', 0, -0.14, 0.16, 0.28);
@@ -247,7 +263,7 @@ function arrive() {
 // ------------------------------------------------------------------ the jeep model
 
 /** the little number plate on the back */
-function plateTexture() {
+export function plateTexture(text = 'ANET') {
   const c = document.createElement('canvas');
   c.width = 128;
   c.height = 48;
@@ -261,7 +277,7 @@ function plateTexture() {
   g.font = "900 30px 'Baloo 2', Nunito, sans-serif";
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.fillText('ANET', 64, 26);
+  g.fillText(text, 64, 26);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
