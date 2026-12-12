@@ -21,7 +21,7 @@ import { cameraState } from '../../../systems/playerState';
 import { getWorldPhysics, type CircleCollider } from '../../../systems/physics';
 import { registerInteractable } from '../interaction/interactions';
 import { mudAt, TRACK_HALF, TRACK_LEN, trackAt, trackQuery, terrainHeight } from '../../worlds/EnchantedForest/layout';
-import { jeepControl, jeepEvents, jeepState } from '../vehicles/Jeep';
+import { jeepControl, jeepEvents, jeepState, JeepShape, plateTexture, useJeepMaterials } from '../vehicles/Jeep';
 import { Kusut } from '../../characters/npc/Kusut';
 import { champion, useRaceHud } from '../../../systems/raceHud';
 import { audio } from '../../audio/audioEngine';
@@ -267,69 +267,178 @@ function finish(won: boolean) {
 
 // ------------------------------------------------------------------ models
 
-function GrumbleKart({ kartRef, kusutRef }: { kartRef: React.RefObject<THREE.Group | null>; kusutRef: React.RefObject<THREE.Group | null> }) {
-  const m = useMemo(
-    () => ({
-      body: new THREE.MeshStandardMaterial({ color: '#8f5ad8', roughness: 0.45 }),
-      trim: new THREE.MeshStandardMaterial({ color: '#ffd23f', roughness: 0.5 }),
-      dark: new THREE.MeshStandardMaterial({ color: '#2b2238', roughness: 0.85 }),
-      hub: new THREE.MeshStandardMaterial({ color: '#ffd23f', roughness: 0.4, metalness: 0.2 }),
-      flame: new THREE.MeshStandardMaterial({ color: '#ff8a3c', emissive: '#ff6a1c', emissiveIntensity: 0.5 }),
-    }),
-    [],
-  );
+/** where Grumble sits: the driver's bucket seat of his jeep */
+const KUSUT_SEAT = { x: -0.36, y: 1.22, z: -0.16 };
+
+function monsterBadge() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#ffd23f';
+  g.beginPath();
+  g.arc(64, 64, 60, 0, Math.PI * 2);
+  g.fill();
+  g.lineWidth = 8;
+  g.strokeStyle = '#2b2238';
+  g.stroke();
+  // a grinning monster face: two eyes and a toothy smile
+  g.fillStyle = '#2b2238';
+  for (const x of [42, 86]) {
+    g.beginPath();
+    g.arc(x, 52, 12, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.beginPath();
+  g.arc(64, 70, 34, 0.15 * Math.PI, 0.85 * Math.PI);
+  g.closePath();
+  g.fill();
+  g.fillStyle = '#ffffff';
+  for (const x of [48, 64, 80]) {
+    g.beginPath();
+    g.moveTo(x - 7, 78);
+    g.lineTo(x + 7, 78);
+    g.lineTo(x, 92);
+    g.fill();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+const GRUMBLE_STYLE = { deco: 'none', flag: 'flag-monster' };
+
+/** Grumble's jeep: the festival jeep's full model in monster purple, with horns, googly headlamp eyes, fangs,
+ *  a spiky roll bar, side exhausts with flames, mud flaps, mud splats and his monster badge on the doors */
+function GrumbleJeep({ kartRef, kusutRef, spins }: { kartRef: React.RefObject<THREE.Group | null>; kusutRef: React.RefObject<THREE.Group | null>; spins: React.RefObject<(THREE.Group | null)[]> }) {
+  const m = useJeepMaterials();
+  const x = useMemo(() => {
+    m.body.color.set('#8f5ad8');
+    m.trim.color.set('#ffd23f');
+    m.seat.color.set('#4a2f6e');
+    m.hub.color.set('#ffd23f');
+    m.bar.color.set('#3a2a52');
+    m.stitch.color.set('#ffd23f');
+    m.plate.map = plateTexture('KUSUT');
+    return {
+      horn: new THREE.MeshStandardMaterial({ color: '#fff3d6', roughness: 0.5 }),
+      pupil: new THREE.MeshStandardMaterial({ color: '#1d1626', roughness: 0.3 }),
+      brow: new THREE.MeshStandardMaterial({ color: '#5b3796', roughness: 0.6 }),
+      tooth: new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.4 }),
+      mud: new THREE.MeshStandardMaterial({ color: '#6b4a2b', roughness: 1 }),
+      flame: new THREE.MeshStandardMaterial({ color: '#ffb03c', emissive: '#ff6a1c', emissiveIntensity: 0.9, transparent: true, opacity: 0.9 }),
+      badge: new THREE.MeshStandardMaterial({ map: monsterBadge(), roughness: 0.6, transparent: true }),
+    };
+  }, [m]);
+  const flames = useRef<THREE.Group>(null);
+  const eyes = useRef<(THREE.Mesh | null)[]>([]);
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime;
+    const go = race.phase === 'race' && race.mode === 'kusut' ? 1 : 0.35;
+    if (flames.current)
+      flames.current.children.forEach((f, i) => {
+        const k = go * (0.75 + Math.abs(Math.sin(t * 23 + i * 1.7)) * 0.5);
+        f.scale.set(1, k, 1);
+      });
+    // the googly pupils wobble round the headlamps
+    eyes.current.forEach((e, i) => {
+      if (!e) return;
+      const a = t * 3 + i * 2.1;
+      e.position.x = Math.cos(a) * 0.035;
+      e.position.y = Math.sin(a * 1.3) * 0.035;
+    });
+  });
   return (
     <group ref={kartRef}>
-      {[
-        [0.72, 0.85],
-        [-0.72, 0.85],
-        [0.75, -0.8],
-        [-0.75, -0.8],
-      ].map(([x, z], i) => (
-        <group key={i} position={[x, 0.34, z]} name="wheel">
-          <mesh material={m.dark} rotation-z={Math.PI / 2} castShadow>
-            <cylinderGeometry args={[0.34, 0.34, 0.3, 14]} />
+      <JeepShape m={m} style={GRUMBLE_STYLE} lights={false} refs={{ spins }} />
+      {/* curly monster horns on the bonnet */}
+      {[1, -1].map((s) => (
+        <group key={s} position={[s * 0.45, 1.0, 1.0]} rotation-z={-s * 0.5} rotation-x={0.25}>
+          <mesh material={x.horn} position={[0, 0.12, 0]} castShadow>
+            <coneGeometry args={[0.08, 0.26, 10]} />
           </mesh>
-          <mesh material={m.hub} rotation-z={Math.PI / 2}>
-            <cylinderGeometry args={[0.15, 0.15, 0.32, 10]} />
+          <mesh material={x.horn} position={[s * -0.03, 0.28, 0.02]} rotation-z={s * 0.7}>
+            <coneGeometry args={[0.05, 0.16, 8]} />
+          </mesh>
+          <mesh material={m.trim} position={[0, 0.0, 0]}>
+            <cylinderGeometry args={[0.095, 0.11, 0.05, 12]} />
           </mesh>
         </group>
       ))}
-      {/* low purple kart body with a yellow stripe and stubby horns on the nose */}
-      <mesh material={m.body} position={[0, 0.5, 0]} castShadow>
-        <boxGeometry args={[1.3, 0.34, 2.3]} />
-      </mesh>
-      <mesh material={m.trim} position={[0, 0.6, 0]}>
-        <boxGeometry args={[1.32, 0.07, 2.32]} />
-      </mesh>
-      <mesh material={m.body} position={[0, 0.66, 0.85]} rotation-x={0.25}>
-        <boxGeometry args={[1.1, 0.2, 0.7]} />
-      </mesh>
-      {[0.3, -0.3].map((x) => (
-        <mesh key={x} material={m.trim} position={[x, 0.85, 1.05]} rotation-x={0.6}>
-          <coneGeometry args={[0.09, 0.28, 8]} />
+      {/* headlamps become googly eyes with grumpy eyebrows */}
+      {[0.52, -0.52].map((ex, i) => (
+        <group key={ex} position={[ex, 0.84, 1.44]}>
+          <mesh ref={(e) => { eyes.current[i] = e; }} material={x.pupil} scale={[1, 1, 0.45]}>
+            <sphereGeometry args={[0.06, 12, 8]} />
+          </mesh>
+          <mesh material={x.brow} position={[0, 0.2, -0.02]} rotation-z={(ex > 0 ? 1 : -1) * 0.35}>
+            <boxGeometry args={[0.3, 0.06, 0.06]} />
+          </mesh>
+        </group>
+      ))}
+      {/* fangs on the front bumper */}
+      {[-0.42, -0.25, 0.25, 0.42].map((fx, i) => (
+        <mesh key={fx} material={x.tooth} position={[fx, 0.61 + (i === 1 || i === 2 ? 0.02 : 0), 1.48]} castShadow>
+          <coneGeometry args={[0.05, i === 1 || i === 2 ? 0.17 : 0.12, 8]} />
         </mesh>
       ))}
-      {/* spoiler + exhaust puffs */}
-      <mesh material={m.trim} position={[0, 1.0, -1.05]}>
-        <boxGeometry args={[1.2, 0.06, 0.32]} />
-      </mesh>
-      {[0.45, -0.45].map((x) => (
-        <mesh key={x} material={m.dark} position={[x, 0.82, -1.05]}>
-          <boxGeometry args={[0.06, 0.32, 0.12]} />
+      {/* spikes along the roll bar and a row of amber roof lamps */}
+      {[-0.56, -0.28, 0, 0.28, 0.56].map((sx) => (
+        <mesh key={sx} material={m.trim} position={[sx, 1.76, -0.58]}>
+          <coneGeometry args={[0.05, 0.15, 8]} />
         </mesh>
       ))}
-      {[0.3, -0.3].map((x) => (
-        <mesh key={x} material={m.flame} position={[x, 0.45, -1.2]} rotation-x={Math.PI / 2}>
-          <cylinderGeometry args={[0.07, 0.07, 0.15, 8]} />
+      {[-0.36, 0.36].map((sx) => (
+        <mesh key={sx} material={m.amber} position={[sx, 1.7, -0.47]} rotation-x={Math.PI / 2}>
+          <cylinderGeometry args={[0.055, 0.055, 0.06, 12]} />
         </mesh>
       ))}
-      {/* steering wheel */}
-      <mesh material={m.dark} position={[0, 0.95, 0.38]} rotation-x={-1.1}>
-        <torusGeometry args={[0.14, 0.025, 6, 16]} />
-      </mesh>
-      <group ref={kusutRef} position={[0, 1.08, -0.15]}>
-        <Kusut scale={0.82} happy lively />
+      {/* side exhaust pipes with flickering flames */}
+      {[0.9, -0.9].map((sx) => (
+        <group key={sx}>
+          <mesh material={m.chrome} position={[sx, 0.52, -0.75]} rotation-x={Math.PI / 2}>
+            <cylinderGeometry args={[0.06, 0.07, 1.0, 10]} />
+          </mesh>
+          <mesh material={m.dark} position={[sx, 0.52, -1.26]} rotation-x={Math.PI / 2}>
+            <cylinderGeometry args={[0.05, 0.05, 0.03, 10]} />
+          </mesh>
+        </group>
+      ))}
+      <group ref={flames}>
+        {[0.9, -0.9].map((sx) => (
+          <group key={sx} position={[sx, 0.52, -1.27]} rotation-x={-Math.PI / 2}>
+            <mesh material={x.flame} position={[0, 0.12, 0]}>
+              <coneGeometry args={[0.06, 0.24, 8]} />
+            </mesh>
+          </group>
+        ))}
+      </group>
+      {/* mud flaps behind the rear wheels */}
+      {[0.86, -0.86].map((sx) => (
+        <mesh key={sx} material={m.dark} position={[sx, 0.3, -1.45]}>
+          <boxGeometry args={[0.3, 0.32, 0.03]} />
+        </mesh>
+      ))}
+      {/* the monster badge on both doors */}
+      {[0.826, -0.826].map((sx) => (
+        <mesh key={sx} material={x.badge} position={[sx, 0.56, -0.18]} rotation-y={sx > 0 ? Math.PI / 2 : -Math.PI / 2}>
+          <planeGeometry args={[0.24, 0.24]} />
+        </mesh>
+      ))}
+      {/* mud splats from the circuit */}
+      {[
+        [0.83, 0.5, 0.55, 0.09],
+        [0.83, 0.62, -0.62, 0.07],
+        [-0.83, 0.48, 0.5, 0.08],
+        [-0.83, 0.58, -0.7, 0.1],
+        [0.3, 0.44, 1.55, 0.06],
+        [-0.5, 0.5, -1.55, 0.07],
+      ].map(([sx, sy, sz, r], i) => (
+        <mesh key={i} material={x.mud} position={[sx, sy, sz]} scale={[Math.abs(sz) > 1.4 ? 1 : 0.25, 0.8, Math.abs(sz) > 1.4 ? 0.25 : 1]}>
+          <sphereGeometry args={[r, 8, 6]} />
+        </mesh>
+      ))}
+      <group ref={kusutRef} position={[KUSUT_SEAT.x, KUSUT_SEAT.y, KUSUT_SEAT.z]}>
+        <Kusut scale={0.72} happy lively />
       </group>
     </group>
   );
@@ -401,6 +510,7 @@ function Gate({ at, idx }: { at: number; idx: number }) {
 export function JeepRace() {
   const kart = useRef<THREE.Group>(null);
   const kusut = useRef<THREE.Group>(null);
+  const spins = useRef<(THREE.Group | null)[]>([]);
   const k = useRef({ x: WAIT.x, z: WAIT.z, heading: WAIT.heading, y: 0, spin: 0 });
   const lastHud = useRef(0);
   const kusutMode = useGame((s) => s.kusut);
@@ -422,10 +532,12 @@ export function JeepRace() {
         useGame.getState().openDialogue((friend ? tr().jeepRace.introFriend : tr().jeepRace.intro) as DialogueLine[], begin);
       },
     });
-    // the kart is solid while it is parked
+    // Grumble's jeep is solid while it is parked
     const w = getWorldPhysics();
     const cols: CircleCollider[] = [
-      { x: WAIT.x, z: WAIT.z, r: 1.1 },
+      // the parked jeep: one circle over each axle
+      { x: WAIT.x + Math.sin(WAIT.heading) * 0.75, z: WAIT.z + Math.cos(WAIT.heading) * 0.75, r: 1.05 },
+      { x: WAIT.x - Math.sin(WAIT.heading) * 0.75, z: WAIT.z - Math.cos(WAIT.heading) * 0.75, r: 1.05 },
       { x: BOARD.x, z: BOARD.z, r: 1.2 },
     ];
     w.colliders.push(...cols);
@@ -554,7 +666,7 @@ export function JeepRace() {
         kk.x = kp.x;
         kk.z = kp.z;
         kk.heading += angleDelta(kk.heading, kp.heading) * damp(8, dt);
-        kk.spin += (race.kv / 0.34) * dt;
+        kk.spin += (race.kv / 0.38) * dt;
       }
       // Grumble lost? keep the race from running forever
       if (race.mode === 'kusut' && race.kusutDone && race.time > 150) finish(false);
@@ -568,14 +680,14 @@ export function JeepRace() {
       const pitch = -Math.atan2((h(0.8, 0) - h(-0.8, 0)), 1.6);
       kart.current.position.set(kk.x, kk.y + (race.phase === 'race' ? Math.abs(Math.sin(t * 20)) * 0.015 : 0), kk.z);
       kart.current.rotation.set(pitch, kk.heading, 0, 'YXZ');
-      kart.current.children.forEach((c) => {
-        if (c.name === 'wheel') c.rotation.x = kk.spin;
+      spins.current.forEach((w) => {
+        if (w) w.rotation.x = kk.spin;
       });
     }
     if (kusut.current) {
       // Grumble bounces in his seat; after winning he jumps for joy
       const joy = race.kusutDone || race.phase === 'idle';
-      kusut.current.position.y = 1.08 + (joy ? Math.abs(Math.sin(t * (race.kusutDone ? 7 : 2))) * (race.kusutDone ? 0.25 : 0.05) : Math.abs(Math.sin(t * 14)) * 0.03);
+      kusut.current.position.y = KUSUT_SEAT.y + (joy ? Math.abs(Math.sin(t * (race.kusutDone ? 7 : 2))) * (race.kusutDone ? 0.25 : 0.05) : Math.abs(Math.sin(t * 14)) * 0.03);
     }
 
     // ---- HUD
@@ -627,7 +739,7 @@ export function JeepRace() {
       {UNIQUE_S.map((at, i) => (
         <Gate key={at} at={at} idx={i} />
       ))}
-      <GrumbleKart kartRef={kart} kusutRef={kusut} />
+      <GrumbleJeep kartRef={kart} kusutRef={kusut} spins={spins} />
       {online && <FriendsFlag />}
       <RecordBoard />
     </>
