@@ -220,6 +220,7 @@ export const en = {
     high_jumper: { title: 'Mushroom Hopper', description: 'Reached the top of the giant mushrooms.' },
     puzzle_master: { title: 'Flower Wizard', description: 'Solved the colour flower puzzle.' },
     secret_cave: { title: 'Secret Cave Explorer', description: 'Found the grotto behind the waterfall and woke its singing crystals.' },
+    ring_jumper: { title: 'Ring Jumper', description: 'Caught all six golden rings over the creek jump in one jeep race.' },
     tree_night: { title: 'Night Star', description: 'Won the Giant Tree Night Race in first place.' },
     tree_top: { title: 'Treetop', description: 'Climbed the Giant Tree and rang the bell.' },
     tree_champ: { title: 'Treetop Champion', description: 'Won the Giant Tree climbing race in first place.' },
@@ -735,11 +736,12 @@ export const en = {
     talk: 'Race Greg in the jeep',
     intro: [
       { speaker: 'kusut', text: 'Hmph! Your jeep is tiny. My Greg-kart is the fastest thing in the forest!' },
-      { speaker: 'kusut', text: 'Race me on the Mud Circuit: two laps! There are slippery mud puddles and earth ramps. Drive through every flag gate in order, the shining one is next!' },
+      { speaker: 'kusut', text: 'Race me on the new Mud Circuit, it is much longer now: two laps! Drive through every flag gate in order, the shining one is next!' },
+      { speaker: 'kusut', text: 'Hit the glowing turbo pads to zoom! Go fast at the creek jump and catch the golden rings in the air. There is a hollow log tunnel, bumpy roots, cones to knock over and a tight hairpin too. Hehe!' },
       { speaker: 'anett', text: 'Deal! Ready, steady…' },
     ],
     introFriend: [
-      { speaker: 'kusut', text: 'Anet! I polished my Greg-kart. Race again? Two laps of the Mud Circuit, mind the mud!' },
+      { speaker: 'kusut', text: 'Anet! I polished my Greg-kart. Race again? Two laps of the Mud Circuit! Use a turbo before the creek so you can jump it!' },
       { speaker: 'anett', text: 'Yes! Ready, steady…' },
     ],
     win: [
@@ -753,6 +755,11 @@ export const en = {
     missed: 'Go through the shining gate',
     quit: 'Race stopped',
     lastLap: 'Last lap!',
+    ring: 'Golden ring!',
+    ringCount: '{n}/{t} rings',
+    allRings: 'All the golden rings!',
+    allRingsText: 'Super jumper! +3 acorns',
+    newTrack: 'The circuit is longer now! Old records were cleared.',
   },
   deliver: {
     board: 'Read the delivery board',

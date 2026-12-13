@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import * as THREE from 'three';
-import { BUG_MEADOW, COURSE_HALF, GIANT, distToCourse, distToPath, distToRoad, distToTrail, LAKE, MAIN_R, MEADOW, mudAt, parkMask, PARTY, PLAZA, POND, ROAD_HALF, STREAM_HALF, streamQuery, terrainHeight, TRACK_HALF, trackQuery, VALLEY, WILD } from './layout';
+import { BUG_MEADOW, COURSE_HALF, creekDepth, GIANT, distToCourse, distToPath, distToRoad, distToTrail, LAKE, MAIN_R, MEADOW, mudAt, parkMask, PARTY, PLAZA, POND, ROAD_HALF, STREAM_HALF, streamQuery, terrainHeight, TRACK_HALF, trackQuery, VALLEY, WILD } from './layout';
 import { mulberry32, smoothstep } from '../../../utils/math';
 
 /** Adds natural variation to the ground colour: soft grass patches, mossy spots and fine speckle. */
@@ -38,10 +38,10 @@ function groundDetailShader(shader: { vertexShader: string; fragmentShader: stri
 export function Terrain() {
   const geo = useMemo(() => {
     // the forest (-100..100) plus the road and Happy Valley to the east (up to x = 140) and the Mud
-    // Circuit to the south-east (up to z = 118), and Taman Rimba to the west (from x = -150)
-    const g = new THREE.PlaneGeometry(290, 218, 319, 240);
+    // Circuit to the south-east (up to z = 150), and Taman Rimba to the west (from x = -150)
+    const g = new THREE.PlaneGeometry(290, 250, 319, 275);
     g.rotateX(-Math.PI / 2);
-    g.translate(-5, 0, 9);
+    g.translate(-5, 0, 25);
     const pos = g.attributes.position as THREE.BufferAttribute;
     const colors = new Float32Array(pos.count * 3);
     const grassA = new THREE.Color('#6fbf55');
@@ -116,6 +116,8 @@ export function Terrain() {
           const m = mudAt(x, z, q);
           c.lerp(mud, m * 0.92);
         }
+        // the creek across the bottom straight: a sandy bed under the water
+        if (q && q.d < TRACK_HALF + 7) c.lerp(sand, smoothstep(0.08, 0.5, creekDepth(q)) * 0.9);
       }
       // the Party Field: a round, sandy play ground
       const dParty = Math.hypot(x - PARTY.x, z - PARTY.z);

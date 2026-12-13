@@ -74,7 +74,7 @@ export const WORLD_HUD: Record<string, WorldHud> = {
       paths: Forest.PATHS,
       pathColor: '#e7cd98',
       radius: Forest.MAIN_R + 2,
-      areas: [Forest.WILD, Forest.GIANT, Forest.VALLEY, { x: Forest.PARK.x - 13, z: Forest.PARK.z, r: 23 }, { x: Forest.PARK.x + 13, z: Forest.PARK.z, r: 23 }],
+      areas: [Forest.WILD, Forest.GIANT, Forest.VALLEY, { x: Forest.PARK.x - 14, z: Forest.PARK.z - 6, r: 30 }, { x: Forest.PARK.x + 14, z: Forest.PARK.z - 6, r: 30 }, { x: Forest.PARK.x, z: Forest.PARK.z + 10, r: 30 }],
       marker: deliveryTarget,
       lines: [
         { pts: Forest.STREAM.filter((_, i) => i % 4 === 0).map((p) => [p.x, p.z] as [number, number]), color: '#7fd0e0', width: Forest.STREAM_HALF * 2 },

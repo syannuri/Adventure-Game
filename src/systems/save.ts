@@ -61,6 +61,10 @@ export interface SaveData {
   /** won the jeep race against Grumble (acorns once), best time in seconds */
   rallyWon?: boolean;
   rallyBest?: number;
+  /** which version of the Mud Circuit the race records belong to (the long loop is 2) */
+  rallyTrack?: number;
+  /** most golden rings caught over the creek jump in one race */
+  rallyRings?: number;
   /** the giant spinning rope at the Party Field: best number of jumps, and whether 20 was reached */
   ropeBest?: number;
   ropeWon?: boolean;

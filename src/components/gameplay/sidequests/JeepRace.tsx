@@ -20,13 +20,14 @@ import { useGame, type DialogueLine } from '../../../systems/store';
 import { cameraState } from '../../../systems/playerState';
 import { getWorldPhysics, type CircleCollider } from '../../../systems/physics';
 import { registerInteractable } from '../interaction/interactions';
-import { mudAt, TRACK_HALF, TRACK_LEN, trackAt, trackQuery, terrainHeight } from '../../worlds/EnchantedForest/layout';
-import { jeepControl, jeepEvents, jeepState, JeepShape, plateTexture, useJeepMaterials } from '../vehicles/Jeep';
+import { BOOSTS, CREEK, inCreek, mudAt, RAMPS, RINGS, TRACK_HALF, TRACK_LEN, trackAt, trackQuery, terrainHeight } from '../../worlds/EnchantedForest/layout';
+import { jeepControl, jeepEvents, jeepState, kartState, JeepShape, plateTexture, useJeepMaterials } from '../vehicles/Jeep';
 import { Kusut } from '../../characters/npc/Kusut';
 import { champion, useRaceHud } from '../../../systems/raceHud';
 import { audio } from '../../audio/audioEngine';
 import { spawnBurst } from '../../effects/Bursts';
 import { tr } from '../../../i18n';
+import { ACHIEVEMENTS } from '../../../data/achievements';
 import { writeSave, type RaceRecord } from '../../../systems/save';
 import { rewardAcorns } from '../shop/KikiShopQuest';
 import { angleDelta, clamp, damp } from '../../../utils/math';
@@ -36,7 +37,7 @@ import { animalInfo, friendName, myAnimal, netHooks, netRace, raceSlot, remotes,
 
 /** two laps of the Mud Circuit, through the flag gates in order; the last one is the finish line */
 const LAPS = 2;
-const GATE_FR = [0.24, 0.5, 0.78, 1];
+const GATE_FR = [46, 88, 138, 170, 200].map((s) => s / TRACK_LEN).concat(1);
 const GATE_S = Array.from({ length: LAPS }, (_, l) => GATE_FR.map((f) => (l + f) * TRACK_LEN)).flat();
 /** where the gates stand on the loop (the finish line is at s = 0) */
 const UNIQUE_S = GATE_FR.map((f) => (f % 1) * TRACK_LEN);
@@ -63,6 +64,36 @@ function pathAt(s: number) {
   const p = trackAt(s);
   return { x: p.x - p.nx * LANE, z: p.z - p.nz * LANE, heading: Math.atan2(p.dx, p.dz) };
 }
+/** how much Grumble brakes for the bend ahead (1 = not at all) */
+const BEND = (() => {
+  const n = Math.ceil(TRACK_LEN);
+  const out = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    let worst = 1;
+    for (const ahead of [0, 3, 6]) {
+      const a = trackAt(i + ahead - 3);
+      const b = trackAt(i + ahead + 3);
+      const turn = Math.abs(Math.atan2(a.dx * b.dz - a.dz * b.dx, a.dx * b.dx + a.dz * b.dz)) / 6;
+      const r = 1 / Math.max(turn, 1e-3);
+      worst = Math.min(worst, clamp(r / 16, 0.5, 1));
+    }
+    out[i] = worst;
+  }
+  return out;
+})();
+const bendSlow = (s: number) => BEND[Math.floor(loopS(s)) % BEND.length];
+/** the creek jump: Grumble flies from the ramp's top to the far bank */
+const JUMP = (() => {
+  const r = RAMPS.find((x) => x.s < CREEK.s0 && x.s > CREEK.s0 - 2)!;
+  return { s0: r.s, s1: CREEK.s1 + 1.2, h: r.h };
+})();
+const kartJump = (s: number) => s > JUMP.s0 && s < JUMP.s1;
+/** where the golden rings hang (world position) */
+const RING_POS = RINGS.map((r) => {
+  const p = trackAt(r.s);
+  const top = trackAt(JUMP.s0);
+  return { x: p.x, z: p.z, y: terrainHeight(top.x, top.z) + r.y + 0.9, heading: Math.atan2(p.dx, p.dz) };
+});
 /** the side of the road away from the infield (the lane and the parking spots are out there) */
 const beside = (s: number, off: number) => {
   const p = trackAt(s);
@@ -105,6 +136,11 @@ export const race = {
   loop: 0,
   kusutDone: false,
   meDone: false,
+  /** Grumble's turbo left (seconds) */
+  kboost: 0,
+  /** golden rings caught this race */
+  rings: 0,
+  ringGot: [] as boolean[],
   missedAt: 0,
   /** racing Grumble, or friends online */
   mode: 'kusut' as 'kusut' | 'friends',
@@ -113,6 +149,8 @@ export const race = {
   startAt: 0,
 };
 const COUNT = 3;
+/** when each golden ring was last caught (it spins away and comes back) */
+export const ringEvents = { at: [] as number[] };
 
 function toast(title: string, text: string, icon: string) {
   useGame.setState((s) => ({ toasts: [...s.toasts, { id: Date.now() + Math.random(), title, text, icon }] }));
@@ -140,6 +178,9 @@ function begin() {
   race.ks = START_S;
   race.kusutDone = false;
   race.meDone = false;
+  race.kboost = 0;
+  race.rings = 0;
+  race.ringGot = [];
   cameraState.yaw = me.heading + Math.PI;
   cameraState.pitch = 0.3;
 }
@@ -199,6 +240,7 @@ function rivals() {
 }
 
 function finishFriends() {
+  saveRings();
   race.phase = 'done';
   jeepControl.onExit = null;
   jeepControl.busy = false;
@@ -238,7 +280,17 @@ function stop() {
   useRaceHud.setState({ hud: null });
 }
 
+function saveRings() {
+  const save = useGame.getState().save;
+  if (race.rings > (save.rallyRings ?? 0)) {
+    const next = { ...save, rallyRings: race.rings };
+    writeSave(next);
+    useGame.setState({ save: next });
+  }
+}
+
 function finish(won: boolean) {
+  saveRings();
   race.phase = 'done';
   jeepControl.onExit = null;
   jeepControl.busy = false;
@@ -517,6 +569,18 @@ export function JeepRace() {
   const online = useNet((s) => s.status === 'online');
 
   useEffect(() => {
+    // the circuit got longer: old lap times no longer compare, so the record board starts afresh
+    const sv = useGame.getState().save;
+    if ((sv.rallyTrack ?? 1) < 2) {
+      const had = (sv.raceRecords?.length ?? 0) > 0 || sv.rallyBest !== undefined;
+      const next = { ...sv, rallyTrack: 2, raceRecords: [], rallyBest: undefined };
+      writeSave(next);
+      useGame.setState({ save: next });
+      if (had) window.setTimeout(() => toast('🏁', tr().jeepRace.newTrack, '🚙'), 2500);
+    }
+  }, []);
+
+  useEffect(() => {
     if (kusutMode) return;
     const off = registerInteractable({
       id: 'jeep-race',
@@ -567,7 +631,7 @@ export function JeepRace() {
       if (inv.startAt - performance.now() < 1200) return;
       beginFriends(inv.rid, inv.startAt);
     };
-    (window as unknown as { __anettRace2: unknown }).__anettRace2 = { race, WAIT, FLAG, GATE_S, gateAt: (i: number) => trackAt(GATE_S[i]), begin, beginFriends, champion, BOARD, RACE_LEN, FINISH_S, startGrid, trackAt, trackQuery };
+    (window as unknown as { __anettRace2: unknown }).__anettRace2 = { race, RING_POS, JUMP, ringEvents, WAIT, FLAG, GATE_S, gateAt: (i: number) => trackAt(GATE_S[i]), begin, beginFriends, champion, BOARD, RACE_LEN, FINISH_S, startGrid, trackAt, trackQuery };
     return () => {
       off();
       offFlag();
@@ -633,6 +697,30 @@ export function JeepRace() {
           else finish(!race.kusutDone);
         }
       }
+      // golden rings over the creek jump (only reachable flying)
+      for (let i = 0; i < RING_POS.length; i++) {
+        const r = RING_POS[i];
+        const lap = race.gate >= GATE_FR.length ? 1 : 0;
+        const key = lap * RING_POS.length + i;
+        if (race.ringGot[key]) continue;
+        if (Math.hypot(jeepState.x - r.x, jeepState.z - r.z) < 1.7 && Math.abs(jeepState.y + 0.9 - r.y) < 1.25) {
+          race.ringGot[key] = true;
+          race.rings++;
+          ringEvents.at[i] = performance.now();
+          audio.sfx('coin', { pitch: 1.3 + race.rings * 0.08 });
+          audio.sfx('star', { pitch: 1.2, volume: 0.6 });
+          spawnBurst(r.x, r.y, r.z, '#ffd23f', 30, { speed: 3 });
+          toast(tr().jeepRace.ring, tr().jeepRace.ringCount.replace('{n}', String(race.rings)).replace('{t}', String(RING_POS.length * LAPS)), '💫');
+          if (race.rings === RING_POS.length * LAPS) {
+            const gs = useGame.getState();
+            if (!gs.save.achievements.includes('ring_jumper')) {
+              gs.unlockAchievement('ring_jumper', ACHIEVEMENTS.ring_jumper.title, ACHIEVEMENTS.ring_jumper.icon);
+              rewardAcorns(3);
+              window.setTimeout(() => toast(tr().jeepRace.allRings, tr().jeepRace.allRingsText, '🌟'), 900);
+            } else window.setTimeout(() => toast(tr().jeepRace.allRings, '', '🌟'), 900);
+          }
+        }
+      }
       // how far Anet has driven round the loop (for Grumble's pacing and the HUD bar)
       const q = trackQuery(jeepState.x, jeepState.z, 30);
       if (q) {
@@ -643,7 +731,7 @@ export function JeepRace() {
       }
       if (race.mode === 'friends') {
         if (race.phase === 'race') netRace.p = clamp(race.me / FINISH_S, 0, 0.99);
-        if (race.time > 300) stop();
+        if (race.time > 480) stop();
       }
       // ---- Grumble: drives his line; eases off when far ahead, pushes on when behind; the mud and the big hill slow him too
       if (race.mode === 'friends') {
@@ -652,8 +740,15 @@ export function JeepRace() {
         const lead = race.ks - race.me;
         const want = lead > 16 ? 5.4 : lead > 7 ? 6.8 : lead < -12 ? 8.8 : 7.6;
         const kp0 = pathAt(race.ks);
-        const slow = 1 - 0.5 * mudAt(kp0.x, kp0.z);
-        race.kv += (want * slow - race.kv) * damp(1.4, dt);
+        const ls = loopS(race.ks);
+        // mud and the creek slow him, sharp bends make him brake, turbo pads push him on
+        let slow = 1 - 0.5 * mudAt(kp0.x, kp0.z);
+        if (inCreek(kp0.x, kp0.z) && !kartJump(ls)) slow *= 0.55;
+        slow *= bendSlow(ls);
+        if (BOOSTS.some((b) => Math.abs(ls - b) < 1.4)) race.kboost = 1.3;
+        race.kboost = Math.max(0, race.kboost - dt);
+        const push = race.kboost > 0 ? 4.5 : 0;
+        race.kv += (want * slow + push - race.kv) * damp(race.kboost > 0 ? 4 : 1.4, dt);
         race.ks += race.kv * dt;
         if (race.ks >= FINISH_S) {
           race.kusutDone = true;
@@ -669,7 +764,7 @@ export function JeepRace() {
         kk.spin += (race.kv / 0.38) * dt;
       }
       // Grumble lost? keep the race from running forever
-      if (race.mode === 'kusut' && race.kusutDone && race.time > 150) finish(false);
+      if (race.mode === 'kusut' && race.kusutDone && race.time > 300) finish(false);
     }
 
     // ---- place the kart
@@ -677,8 +772,21 @@ export function JeepRace() {
       const h = (a: number, b: number) => terrainHeight(kk.x + Math.sin(kk.heading) * a + Math.cos(kk.heading) * b, kk.z + Math.cos(kk.heading) * a - Math.sin(kk.heading) * b);
       const gy = (h(0.8, 0.7) + h(0.8, -0.7) + h(-0.8, 0.7) + h(-0.8, -0.7)) / 4;
       kk.y = kk.y === 0 ? gy : kk.y + (gy - kk.y) * damp(16, dt);
+      // over the creek he flies in an arc from the ramp's top to the far bank
+      const ls = loopS(race.ks);
+      if (race.phase === 'race' && kartJump(ls)) {
+        const a = trackAt(JUMP.s0);
+        const b = trackAt(JUMP.s1);
+        const ya = terrainHeight(a.x, a.z);
+        const yb = terrainHeight(b.x, b.z);
+        const u = (ls - JUMP.s0) / (JUMP.s1 - JUMP.s0);
+        kk.y = ya + (yb - ya) * u + Math.sin(u * Math.PI) * 1.1;
+      }
       const pitch = -Math.atan2((h(0.8, 0) - h(-0.8, 0)), 1.6);
       kart.current.position.set(kk.x, kk.y + (race.phase === 'race' ? Math.abs(Math.sin(t * 20)) * 0.015 : 0), kk.z);
+      kartState.x = kk.x;
+      kartState.z = kk.z;
+      kartState.speed = race.phase === 'race' ? race.kv : 0;
       kart.current.rotation.set(pitch, kk.heading, 0, 'YXZ');
       spins.current.forEach((w) => {
         if (w) w.rotation.x = kk.spin;
@@ -739,9 +847,49 @@ export function JeepRace() {
       {UNIQUE_S.map((at, i) => (
         <Gate key={at} at={at} idx={i} />
       ))}
+      <GoldenRings />
       <GrumbleJeep kartRef={kart} kusutRef={kusut} spins={spins} />
       {online && <FriendsFlag />}
       <RecordBoard />
+    </>
+  );
+}
+
+/** the golden rings over the creek jump: they spin and glow; a caught ring spins away and comes back */
+function GoldenRings() {
+  const refs = useRef<(THREE.Group | null)[]>([]);
+  const mat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#ffd23f', emissive: '#ffb300', emissiveIntensity: 0.6, metalness: 0.6, roughness: 0.25 }), []);
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime;
+    const now = performance.now();
+    RING_POS.forEach((r, i) => {
+      const g = refs.current[i];
+      if (!g) return;
+      const since = (now - (ringEvents.at[i] ?? -1e9)) / 1000;
+      // caught: grow, spin fast and fade out, then return after a few seconds
+      const gone = since < 0.6 ? since / 0.6 : since < 4 ? 1 : since < 4.6 ? 1 - (since - 4) / 0.6 : 0;
+      g.visible = gone < 0.98;
+      const k = 1 + gone * 0.6;
+      g.scale.setScalar(k * (1 - gone * 0.9));
+      g.rotation.set(0, r.heading + Math.sin(t * 2 + i) * 0.25 + gone * 8, 0);
+      g.position.set(r.x, r.y + Math.sin(t * 2.4 + i * 1.3) * 0.08 + gone * 0.8, r.z);
+    });
+    mat.emissiveIntensity = 0.5 + Math.sin(t * 5) * 0.2;
+  });
+  return (
+    <>
+      {RING_POS.map((r, i) => (
+        <group key={i} ref={(e) => { refs.current[i] = e; }} position={[r.x, r.y, r.z]} name="golden-ring">
+          <mesh material={mat} castShadow>
+            <torusGeometry args={[1.05, 0.13, 12, 32]} />
+          </mesh>
+          {[0, 1, 2, 3, 4, 5].map((k2) => (
+            <mesh key={k2} material={mat} position={[Math.cos((k2 / 6) * Math.PI * 2) * 1.05, Math.sin((k2 / 6) * Math.PI * 2) * 1.05, 0]}>
+              <octahedronGeometry args={[0.16, 0]} />
+            </mesh>
+          ))}
+        </group>
+      ))}
     </>
   );
 }

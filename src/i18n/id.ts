@@ -222,6 +222,7 @@ export const id: Dict = {
     high_jumper: { title: 'Pelompat Jamur', description: 'Sampai di puncak jamur raksasa.' },
     puzzle_master: { title: 'Penyihir Bunga', description: 'Memecahkan teka-teki bunga warna-warni.' },
     secret_cave: { title: 'Penjelajah Gua Rahasia', description: 'Menemukan gua di balik air terjun dan membangunkan kristal bernyanyi.' },
+    ring_jumper: { title: 'Pelompat Cincin', description: 'Menangkap keenam cincin emas di atas lompatan sungai dalam satu lomba jeep.' },
     tree_night: { title: 'Bintang Malam', description: 'Menang juara 1 di Lomba Malam Pohon Raksasa.' },
     tree_top: { title: 'Pucuk Pohon', description: 'Memanjat Pohon Raksasa dan membunyikan loncengnya.' },
     tree_champ: { title: 'Jagoan Pucuk Pohon', description: 'Menang juara 1 di Lomba Panjat Pohon Raksasa.' },
@@ -730,11 +731,12 @@ export const id: Dict = {
     talk: 'Tantang Greg lomba jeep',
     intro: [
       { speaker: 'kusut', text: 'Hmph! Jeepmu kecil. Kart-Greg milikku paling cepat di seluruh hutan!' },
-      { speaker: 'kusut', text: 'Ayo lomba di Sirkuit Lumpur: dua putaran! Ada kubangan lumpur yang licin dan tanjakan tanah. Lewati semua gerbang bendera berurutan, yang menyala itu gerbang berikutnya!' },
+      { speaker: 'kusut', text: 'Ayo lomba di Sirkuit Lumpur yang baru, jauh lebih panjang: dua putaran! Lewati semua gerbang bendera berurutan, yang menyala itu gerbang berikutnya!' },
+      { speaker: 'kusut', text: 'Injak bantalan turbo yang bercahaya biar melesat! Ngebut di lompatan sungai dan tangkap cincin emas di udara. Ada juga terowongan batang kayu, jalan akar yang bergeronjal, kerucut untuk ditabrak, dan tikungan tajam. Hehe!' },
       { speaker: 'anett', text: 'Siap! Bersedia…' },
     ],
     introFriend: [
-      { speaker: 'kusut', text: 'Anet! Kart-Greg sudah kusemir mengilap. Lomba lagi? Dua putaran Sirkuit Lumpur, awas lumpurnya!' },
+      { speaker: 'kusut', text: 'Anet! Kart-Greg sudah kusemir mengilap. Lomba lagi? Dua putaran Sirkuit Lumpur! Pakai turbo sebelum sungai supaya bisa melompatinya!' },
       { speaker: 'anett', text: 'Ayo! Bersedia…' },
     ],
     win: [
@@ -748,6 +750,11 @@ export const id: Dict = {
     missed: 'Lewati gerbang yang menyala',
     quit: 'Lomba berhenti',
     lastLap: 'Putaran terakhir!',
+    ring: 'Cincin emas!',
+    ringCount: '{n}/{t} cincin',
+    allRings: 'Semua cincin emas tertangkap!',
+    allRingsText: 'Pelompat hebat! +3 biji ek',
+    newTrack: 'Sirkuitnya sekarang lebih panjang! Rekor lama dihapus.',
   },
   deliver: {
     board: 'Lihat papan kiriman',
