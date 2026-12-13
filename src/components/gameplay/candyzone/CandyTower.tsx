@@ -1,7 +1,7 @@
 /**
  * The Candy Tower (Menara Permen): a six-floor layer-cake tower on the lilac plaza north of the Candy
  * Play Zone, built on the shared climbing engine. Cookie steps, bouncy jelly, crumbly wafers, sliding
- * donuts, spinning candy canes and rolling gumballs; ring the golden bell on top. The hero you are not
+ * donuts, spinning candy canes, rolling gumballs and licorice ropes to swing on; ring the golden bell on top. The hero you are not
  * playing climbs as a rival. A cotton-candy cloud floats you back down.
  */
 import { useMemo } from 'react';
@@ -22,6 +22,7 @@ const FLOORS = [
   { pad: '#ff9fcf', core: '#ffb8d9' },
   { pad: '#ff6b6b', core: '#ff9a9a' },
   { pad: '#8fc8ff', core: '#b5dbff' },
+  { pad: '#c86bff', core: '#e0c2ff' },
 ];
 const BALL_COLORS = ['#ff5a6e', '#ffcf3a', '#9b6bff', '#2fbf8f'];
 
@@ -94,6 +95,7 @@ function Stick({ p }: { p: PadInfo }) {
 }
 
 function CandyPad({ p }: { p: PadInfo }) {
+  if (p.kind === 'swing') return null;
   if (p.kind === 'bounce')
     return (
       <>
@@ -160,6 +162,7 @@ const climb = createClimb({
     { kinds: ['slide', 'slide', 'slide', 'slide'], pad: FLOORS[3].pad },
     { kinds: ['sweep', 'sweep', 'sweep', 'sweep'], pad: FLOORS[4].pad },
     { kinds: ['roll', 'roll', 'roll', 'roll'], pad: FLOORS[5].pad },
+    { kinds: ['step', 'swing', 'step', 'swing'], pad: FLOORS[6].pad },
   ],
   core: CORE,
   ring: R,
@@ -169,8 +172,9 @@ const climb = createClimb({
   texts: () => tr().candyZone,
   saveKey: 'towerBest',
   badges: { top: 'tower_top', clean: 'tower_clean', mints: 'tower_mints' },
-  stars: [1100, 1500],
-  timeBonus: 600,
+  stars: [1250, 1700],
+  timeBonus: 700,
+  rope: { color: '#d0306a', arm: '#ffffff' },
   bounce: 12.5,
   balcony: { top: '#fff6ea', flagPole: '#5a2a4a' },
   bell: { x: -1.4, z: 0.9, post: '#ffffff' },

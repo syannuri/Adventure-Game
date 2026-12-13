@@ -117,7 +117,7 @@ export const RIO = { x: -82.2, z: 4.6 };
 export const GIANT = { x: -96, z: 27, r: 12 };
 export const inGiant = (x: number, z: number, pad = 0) => Math.hypot(x - GIANT.x, z - GIANT.z) < GIANT.r + pad;
 /** where Kak Dara the deer hosts the climb, beside the start */
-export const DARA = { x: GIANT.x - 3.6, z: GIANT.z - 9.2 };
+export const DARA = { x: GIANT.x - 5.0, z: GIANT.z - 8.1 };
 /** the welcome sign where the trail enters the park */
 export const WILD_SIGN = { x: -71.2, z: -7.8 };
 
