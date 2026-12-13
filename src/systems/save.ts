@@ -3,6 +3,14 @@
  * Everything is wrapped in try/catch: private windows or blocked storage must never break the game.
  */
 /** one line on the race record board */
+/** a best climb on a climbing tower (place: among the animal climbers, where they race) */
+export interface ClimbBest {
+  score: number;
+  stars: number;
+  time: number;
+  place?: number;
+}
+
 export interface RaceRecord {
   /** unique key (race + player), so a finish is only written once */
   k: string;
@@ -70,7 +78,9 @@ export interface SaveData {
   dodgeWon?: boolean;
   dodgeBest?: number;
   /** the Candy Tower: best climb per hero (score, stars, seconds) */
-  towerBest?: Partial<Record<'anet' | 'kusut', { score: number; stars: number; time: number }>>;
+  towerBest?: Partial<Record<'anet' | 'kusut', ClimbBest>>;
+  /** the Giant Tree climb in the forest: best climb per hero */
+  treeBest?: Partial<Record<'anet' | 'kusut', ClimbBest>>;
   /** the record board at the jeep race start: fastest finishes (yours and friends') */
   raceRecords?: RaceRecord[];
   /** let all the wish lanterns fly at the night festival (acorns once) */

@@ -27,7 +27,44 @@ export const SPEAKERS: Record<DialogueLine['speaker'], { name: string; color: st
   tita: { name: 'Tita the Hedgehog', color: '#c06a2a' },
   rio: { name: 'Coach Rio', color: '#d9661f' },
   mochi: { name: 'MC Mochi', color: '#e0458f' },
+  dara: { name: 'Dara the Deer', color: '#3f8f3a' },
 };
+
+/** Kak Dara: a friendly young deer with little antlers, a daisy crown and a leaf-green scarf. */
+export function DaraPortrait() {
+  return (
+    <svg viewBox="0 0 100 100">
+      <rect width="100" height="100" fill="#e4f6d8" />
+      <path d="M14 100 C16 82 30 76 50 76 C70 76 84 82 86 100Z" fill="#4fae6a" />
+      <path d="M38 78 Q50 88 62 78 L60 84 Q50 92 40 84Z" fill="#2f7a3a" />
+      <path d="M36 26 L30 10 M33 18 L24 14 M64 26 L70 10 M67 18 L76 14" stroke="#8a5a33" strokeWidth="3.4" strokeLinecap="round" fill="none" />
+      <ellipse cx="24" cy="40" rx="11" ry="6" fill="#c98a52" transform="rotate(-25 24 40)" />
+      <ellipse cx="76" cy="40" rx="11" ry="6" fill="#c98a52" transform="rotate(25 76 40)" />
+      <ellipse cx="24" cy="40" rx="6" ry="3" fill="#f2c4a0" transform="rotate(-25 24 40)" />
+      <ellipse cx="76" cy="40" rx="6" ry="3" fill="#f2c4a0" transform="rotate(25 76 40)" />
+      <ellipse cx="50" cy="52" rx="23" ry="25" fill="#c98a52" />
+      <ellipse cx="50" cy="64" rx="13" ry="10" fill="#f6dcc0" />
+      <circle cx="40" cy="38" r="2.2" fill="#fff4e0" />
+      <circle cx="58" cy="34" r="1.8" fill="#fff4e0" />
+      <circle cx="41" cy="50" r="3.8" fill="#2a1c18" />
+      <circle cx="59" cy="50" r="3.8" fill="#2a1c18" />
+      <circle cx="42.3" cy="48.7" r="1.3" fill="#fff" />
+      <circle cx="60.3" cy="48.7" r="1.3" fill="#fff" />
+      <ellipse cx="50" cy="60" rx="3.6" ry="2.6" fill="#3a241a" />
+      <path d="M44 66 Q50 71 56 66" stroke="#3a241a" strokeWidth="2" fill="none" strokeLinecap="round" />
+      <ellipse cx="33" cy="60" rx="4.2" ry="2.4" fill="#ff9f8f" opacity="0.7" />
+      <ellipse cx="67" cy="60" rx="4.2" ry="2.4" fill="#ff9f8f" opacity="0.7" />
+      {[30, 40, 50, 60, 70].map((x, i) => (
+        <g key={x} transform={`translate(${x} ${30 - Math.abs(i - 2) * 1.5})`}>
+          {[0, 72, 144, 216, 288].map((a) => (
+            <ellipse key={a} cx="0" cy="-3" rx="1.8" ry="3" fill="#ffffff" transform={`rotate(${a})`} />
+          ))}
+          <circle r="1.8" fill="#ffd23f" />
+        </g>
+      ))}
+    </svg>
+  );
+}
 
 /** MC Mochi: a soft marshmallow-white bunny with a pink-and-white striped top hat and a lollipop microphone. */
 export function MochiPortrait() {
@@ -416,5 +453,7 @@ export function Portrait({ speaker }: { speaker: DialogueLine['speaker'] }) {
       return <RioPortrait />;
     case 'mochi':
       return <MochiPortrait />;
+    case 'dara':
+      return <DaraPortrait />;
   }
 }
