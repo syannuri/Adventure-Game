@@ -18,6 +18,7 @@ import { cameraState, player } from './systems/playerState';
 import { input } from './systems/input';
 import { groundHeightAt } from './systems/physics';
 import { audio } from './components/audio/audioEngine';
+import { interactables } from './components/gameplay/interaction/interactions';
 import { RemotePlayers } from './components/gameplay/multiplayer/RemotePlayers';
 import { FriendsHud } from './components/ui/FriendsHud';
 import { preloadAnettHD } from './components/characters/Anett/AnettHD';
@@ -66,7 +67,7 @@ export default function GameView({ review = false }: { review?: boolean }) {
   // debug / automated-test hook
   useEffect(() => {
     const w = window as unknown as { __anett: Record<string, unknown> };
-    w.__anett = { ...(w.__anett ?? {}), useGame, player, input, groundHeightAt, cameraState, audio };
+    w.__anett = { ...(w.__anett ?? {}), useGame, player, input, groundHeightAt, cameraState, audio, interactables };
   }, []);
 
   return (

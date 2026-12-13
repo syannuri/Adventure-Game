@@ -82,6 +82,8 @@ export interface SaveData {
   /** the Giant Tree climb in the forest: best climb per hero */
   treeBest?: Partial<Record<'anet' | 'kusut', ClimbBest>>;
   /** the Giant Tree night race (in the night forest): best climb per hero */
+  /** the secret grotto behind the waterfall: its crystals are awake and the treasure is found */
+  caveDone?: boolean;
   treeNightBest?: Partial<Record<'anet' | 'kusut', ClimbBest>>;
   /** the record board at the jeep race start: fastest finishes (yours and friends') */
   raceRecords?: RaceRecord[];

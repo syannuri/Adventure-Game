@@ -229,6 +229,14 @@ splash: five different puddles give the *Puddle Jumper* badge.
 quack quack!". Walking up to the right animal answers each one: the duck, the butterfly, the squirrel. Solving all
 three gives +5 acorns and the *Clever Explorer* badge. The HUD shows the riddle number while one is open.
 
+**The secret cave behind the waterfall:** a dark arch with a soft blue glow hides behind the forest waterfall.
+Walking through the falling water (with a splash) fades into the *Glimmer Grotto*, a crystal cave lit by
+glowing mushrooms. Opal the axolotl naps in the cave pool and asks for help: five sleeping crystals stand
+around the walls. Touching each one wakes it with its own musical note. When all five glow, they play a
+melody together, the big geode in the middle cracks open, a starry sky appears on the ceiling, and a light
+beam shines on a treasure chest (+12 acorns, *Secret Cave Explorer* badge). Afterwards the crystals stay lit
+and still play their notes. Walk back through the shimmering curtain to return to the forest.
+
 ### After finishing World 1
 
 **Night forest:** the Enchanted Forest card on the world map gets a *🌙 Night forest*
@@ -314,6 +322,14 @@ countdown. Candy pads spiral round the cake from balcony to balcony, and every f
   a climb with no bumps and no falls. ★ for reaching the top, ★★ from 1250 points, ★★★ from 1700.
   The best climb is saved for each hero, and a champion board at the foot of the cake shows Anet's and Greg's records.
 - Badges: *Tower Top*, *Smooth Climber* (no bumps, no falls) and *Mint Hunter* (all 21 mints).
+
+**A busy village:** the candy folk are out and about. Villagers stroll the paths and wave or say hello to the
+hero (by name) when you walk past, with a speech bubble. Around the village:
+two friends turn a skipping rope (jump in and keep jumping to count your streak), two ride a seesaw,
+a carousel turns with riders and a music-box tune (step on it to ride along), a little band plays drum, horn
+and sings on a stage, two friends dance, a family has a picnic with cake, a fisher sits by the chocolate river
+(a chocolate fish jumps now and then), a kid flies a kite, two friends play catch, and a balloon cart sells
+balloons.
 
 ## World 3 – Crystal Cave
 

@@ -28,6 +28,7 @@ export const SPEAKERS: Record<DialogueLine['speaker'], { name: string; color: st
   rio: { name: 'Coach Rio', color: '#d9661f' },
   mochi: { name: 'MC Mochi', color: '#e0458f' },
   dara: { name: 'Dara the Deer', color: '#3f8f3a' },
+  opal: { name: 'Opal the Axolotl', color: '#d0458f' },
 };
 
 /** Kak Dara: a friendly young deer with little antlers, a daisy crown and a leaf-green scarf. */
@@ -62,6 +63,37 @@ export function DaraPortrait() {
           <circle r="1.8" fill="#ffd23f" />
         </g>
       ))}
+    </svg>
+  );
+}
+
+/** Kak Opal: a pink axolotl with feathery gills and a glowing crystal on her head, keeper of the secret grotto. */
+export function OpalPortrait() {
+  return (
+    <svg viewBox="0 0 100 100">
+      <rect width="100" height="100" fill="#2a2458" />
+      {[12, 30, 76, 88, 20, 64].map((x, i) => (
+        <circle key={i} cx={x} cy={[18, 10, 14, 30, 70, 8][i]} r={[1.6, 1.2, 1.8, 1.2, 1.4, 1][i]} fill="#9ff3ff" opacity="0.8" />
+      ))}
+      <path d="M14 100 C16 82 30 76 50 76 C70 76 84 82 86 100Z" fill="#ff9fc8" />
+      <path d="M30 84 Q50 92 70 84" stroke="#ff7ab0" strokeWidth="3" fill="none" />
+      {[-1, 1].map((s) => (
+        <g key={s} fill="#ff6fae">
+          <ellipse cx={50 + s * 33} cy="38" rx="9" ry="4" transform={`rotate(${s * -30} ${50 + s * 33} 38)`} />
+          <ellipse cx={50 + s * 36} cy="50" rx="9" ry="4" />
+          <ellipse cx={50 + s * 33} cy="62" rx="9" ry="4" transform={`rotate(${s * 30} ${50 + s * 33} 62)`} />
+        </g>
+      ))}
+      <ellipse cx="50" cy="52" rx="28" ry="24" fill="#ffc4dd" />
+      <ellipse cx="50" cy="62" rx="16" ry="9" fill="#ffe0ec" />
+      <path d="M44 24 L50 12 L56 24 L50 30Z" fill="#7ff0ff" stroke="#c9fbff" strokeWidth="1.2" />
+      <circle cx="38" cy="50" r="4.4" fill="#2a1c28" />
+      <circle cx="62" cy="50" r="4.4" fill="#2a1c28" />
+      <circle cx="39.5" cy="48.4" r="1.5" fill="#fff" />
+      <circle cx="63.5" cy="48.4" r="1.5" fill="#fff" />
+      <path d="M42 62 Q50 68 58 62" stroke="#a23a6a" strokeWidth="2.2" fill="none" strokeLinecap="round" />
+      <ellipse cx="30" cy="60" rx="4.4" ry="2.4" fill="#ff7ab0" opacity="0.7" />
+      <ellipse cx="70" cy="60" rx="4.4" ry="2.4" fill="#ff7ab0" opacity="0.7" />
     </svg>
   );
 }
@@ -455,5 +487,7 @@ export function Portrait({ speaker }: { speaker: DialogueLine['speaker'] }) {
       return <MochiPortrait />;
     case 'dara':
       return <DaraPortrait />;
+    case 'opal':
+      return <OpalPortrait />;
   }
 }

@@ -161,6 +161,18 @@ export function FollowCamera({ introCenter = new THREE.Vector3(0, 1, -2) }: { in
     s.dist = want < s.dist ? s.dist + (want - s.dist) * damp(18, dt) : s.dist + (want - s.dist) * damp(2.5, dt);
     dist = s.dist;
     desired.set(s.target.x + ox * dist, s.target.y + oy * dist + 0.35, s.target.z + oz * dist);
+    // inside a room (the secret grotto): stay within its walls and under its ceiling
+    const room = cameraState.room;
+    if (room) {
+      const rx = desired.x - room.x;
+      const rz = desired.z - room.z;
+      const rd = Math.hypot(rx, rz);
+      if (rd > room.r) {
+        desired.x = room.x + (rx / rd) * room.r;
+        desired.z = room.z + (rz / rd) * room.r;
+      }
+      desired.y = clamp(desired.y, room.floor + 0.6, room.ceil);
+    }
     const gh = world.height(desired.x, desired.z) + 0.45;
     if (desired.y < gh) desired.y = gh;
     lookPoint.copy(s.target);

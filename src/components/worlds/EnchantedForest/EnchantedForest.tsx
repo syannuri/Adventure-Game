@@ -24,6 +24,7 @@ import { JeepRace } from '../../gameplay/sidequests/JeepRace';
 import { PartyRope } from '../../gameplay/sidequests/PartyRope';
 import { Wildwood } from './Wildwood';
 import { GiantTree } from '../../gameplay/sidequests/GiantTree';
+import { SecretGrotto } from '../../gameplay/sidequests/SecretGrotto';
 import { Fishing } from '../../gameplay/sidequests/Fishing';
 import { BugCatch } from '../../gameplay/sidequests/BugCatch';
 import { RootRun } from '../../gameplay/sidequests/RootRun';
@@ -124,6 +125,7 @@ export function EnchantedForest() {
       <PartyRope />
       <Wildwood />
       <GiantTree />
+      <SecretGrotto />
       <Fishing />
       <BugCatch />
       <RootRun />

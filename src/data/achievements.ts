@@ -13,6 +13,7 @@ export const ACHIEVEMENTS: Record<string, Achievement> = {
   dancer: { id: 'dancer', title: 'Forest Dancer', description: 'Danced with the woodland friends.', icon: '♪' },
   puzzle_master: { id: 'puzzle_master', title: 'Flower Wizard', description: 'Solved the colour flower puzzle.', icon: '✿' },
   high_jumper: { id: 'high_jumper', title: 'Mushroom Hopper', description: 'Reached the top of the giant mushrooms.', icon: '▲' },
+  secret_cave: { id: 'secret_cave', title: 'Secret Cave Explorer', description: 'Found the grotto behind the waterfall and woke its singing crystals.', icon: '💎' },
   tree_night: { id: 'tree_night', title: 'Night Star', description: 'Won the Giant Tree Night Race in first place.', icon: '🌙' },
   tree_top: { id: 'tree_top', title: 'Treetop', description: 'Climbed the Giant Tree and rang the bell.', icon: '🌳' },
   tree_champ: { id: 'tree_champ', title: 'Treetop Champion', description: 'Won the Giant Tree climbing race in first place.', icon: '🥇' },

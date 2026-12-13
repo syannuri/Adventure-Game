@@ -34,4 +34,6 @@ export const cameraState = {
   distance: 5.4,
   /** when set, the camera swings round to look in at this point from behind Anet (the Candy Tower) */
   orbit: null as null | { x: number; z: number },
+  /** when set, the camera stays inside this round room (the secret grotto) */
+  room: null as null | { x: number; z: number; r: number; floor: number; ceil: number },
 };
