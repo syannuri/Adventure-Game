@@ -39,11 +39,11 @@ export interface RivalDef {
   skill: number;
 }
 export const RIVALS: RivalDef[] = [
-  { species: 'bunny', silk: '#4aa8ff', icon: '🐰', top: 10.3, skill: 0.5, look: { coat: '#b5653a', light: '#f3d6b8', mane: '#6a3418', hoof: '#3a2a20', cloth: '#4aa8ff', saddle: '#5a3a28', num: 1, blaze: true } },
+  { species: 'bunny', silk: '#4aa8ff', icon: '🐰', top: 10.3, skill: 0.5, look: { coat: '#b5653a', light: '#f3d6b8', mane: '#6a3418', hoof: '#3a2a20', cloth: '#4aa8ff', saddle: '#5a3a28', num: 1, blaze: true, socks: true } },
   { species: 'fox', silk: '#ffd23f', icon: '🦊', top: 10.9, skill: 0.7, look: { coat: '#2e2a33', light: '#5a5460', mane: '#121016', hoof: '#1a1a1a', cloth: '#ffd23f', saddle: '#3a2a20', num: 2 } },
   { species: 'bear', silk: '#2fbf8f', icon: '🐻', top: 10.6, skill: 0.55, look: { coat: '#7a4a2a', light: '#d9b48a', mane: '#2a1a12', hoof: '#2a2020', cloth: '#2fbf8f', saddle: '#4a3020', num: 3, blaze: true } },
   { species: 'cat', silk: '#9b6bff', icon: '🐱', top: 11.1, skill: 0.75, look: { coat: '#c9ccd6', light: '#f4f4f8', mane: '#8a8e9c', hoof: '#4a4a52', cloth: '#9b6bff', saddle: '#3a2a20', num: 5, dapple: '#a3a7b5' } },
-  { species: 'frog', silk: '#ff9f43', icon: '🐸', top: 10.5, skill: 0.6, look: { coat: '#e0b25a', light: '#fff2d0', mane: '#fff6e6', hoof: '#5a4030', cloth: '#ff9f43', saddle: '#5a3a28', num: 6, blaze: true } },
+  { species: 'frog', silk: '#ff9f43', icon: '🐸', top: 10.5, skill: 0.6, look: { coat: '#e0b25a', light: '#fff2d0', mane: '#fff6e6', hoof: '#5a4030', cloth: '#ff9f43', saddle: '#5a3a28', num: 6, blaze: true, socks: true } },
 ];
 /** rivals' stalls (Anet has stall 3) */
 export const RIVAL_STALL = [0, 1, 2, 4, 5];

@@ -466,7 +466,7 @@ function Kilau() {
     root.current.position.set(kilau.x, kilau.y, kilau.z);
     root.current.rotation.y = kilau.heading;
     kilau.phase += dt * (1.6 + Math.abs(kilau.speed) * 0.78);
-    if (rig.current) poseHorse(rig.current, kilau.phase, Math.abs(kilau.speed), kilau.air, t, kilau.riding ? 0 : Math.max(0, Math.sin(t * 0.35)) * 0.8);
+    if (rig.current) poseHorse(rig.current, kilau.phase, Math.abs(kilau.speed), kilau.air, t, kilau.riding ? 0 : Math.max(0, Math.sin(t * 0.35)) * 0.8, kilau.riding);
     glow.current.intensity = 0.6 + (kilau.boost > 0 ? 2.2 : 0) + Math.sin(t * 3) * 0.15;
     const st = Math.floor(kilau.phase / Math.PI);
     if (st !== step.current) {
