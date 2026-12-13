@@ -147,10 +147,21 @@ after a 3-2-1 countdown. Pads spiral round the trunk from balcony to balcony, an
   Greg (and their night records, too).
 - The Candy Tower and the Giant Tree share the same climbing engine (`src/components/gameplay/climb/ClimbTower.tsx`).
 
-**Mud Circuit (jeep race):** a wide earth loop in its own clearing south of the jeep road, through a tyre arch.
-Greg races Anet over two laps through the flag gates, past three muddy puddles (the jeep slows, slips and sprays
-mud), a little jump ramp, a big earth hill and a second jump. Hay bales line the bends and animals cheer on the
-infield. The record board and the friends' race flag stand at the start.
+**Mud Circuit (jeep race):** a long earth loop (about 250 m, nearly twice the old one) in its own clearing south
+of the jeep road, through a tyre arch. Greg races Anet over two laps through six flag gates. On the way round:
+- **Turbo pads:** glowing blue chevrons on the road shoot the jeep forward for a moment, with sparks.
+- **Mud puddles** (three) slow the jeep, make it slip and spray mud; **earth jumps** and a **big earth hill**.
+- **Creek jump:** a ramp ends at a creek across the road. Hit it fast (the turbo pad just before helps) to fly
+  over; too slow and the jeep splashes down and wades across. Three **golden rings** float over the jump:
+  catch all six in one race (both laps) for the *Ring Jumper* badge (+3 acorns).
+- **Hollow log:** the road runs through a giant hollow log lit by glowing mushrooms and fireflies.
+- **Bumpy roots:** a stretch of tree roots across the road that bounces the jeep.
+- **Cone slalom:** orange cones across the road get knocked flying (they pop back up a little later).
+- **Hairpin:** a tight U-turn marked with red chevron boards.
+
+Warning signs stand before each challenge. Greg brakes for sharp bends, uses the turbo pads too and flies over the
+creek in his kart. Hay bales line the bends and animals cheer on the infield. The record board and the friends'
+race flag stand at the start; the longer track started a fresh record board.
 
 The forest itself is about a third bigger than before, so the places to play sit further apart, with more room
 between the trees.

@@ -206,11 +206,13 @@ export const GARAGE = { ...P(-3, 20.5), rot: Math.PI / 2 };
 // --------------------------------------------------------------------- the mud circuit (jeep race)
 
 /**
- * Mud Circuit (Sirkuit Lumpur): a wide dirt loop in its own clearing south of the jeep road, reached
- * by a short lane. Two laps, through flag gates; on the way round there are muddy puddles that slow
- * the cars and spray brown water, a little jump ramp and a big earth hill to climb.
+ * Mud Circuit (Sirkuit Lumpur): a long dirt loop in its own clearing south of the jeep road, reached
+ * by a short lane. Two laps, through flag gates. On the way round: turbo pads that shoot the car
+ * forward, muddy puddles that slow it and spray brown water, earth jumps and a big hill, a jump over
+ * a creek (with golden rings in the air), a hollow log to drive through, a bumpy stretch of roots,
+ * a slalom of cones to knock over and a tight hairpin.
  */
-export const PARK = { x: 52, z: 69, rx: 33, rz: 24 };
+export const PARK = { x: 54, z: 80, rx: 42, rz: 37 };
 /** the lane from the jeep road down to the circuit's start straight */
 export const PARK_LANE: [number, number][] = [
   [52.5, 27.6],
@@ -219,18 +221,26 @@ export const PARK_LANE: [number, number][] = [
 ];
 const TRACK_CTRL: [number, number][] = [
   [40, 53.5],
-  [55, 52.5],
-  [67, 54.5],
-  [76, 61],
-  [77.5, 71.5],
-  [71, 80.5],
-  [61, 83],
-  [53, 77.5],
-  [45, 81],
-  [35, 85],
-  [27, 78.5],
-  [26.5, 67],
-  [30.5, 58],
+  [56, 52.5],
+  [70, 54],
+  [81, 60],
+  [86, 71],
+  [86, 84],
+  [81, 96],
+  [71, 104],
+  [57, 107],
+  [43, 107],
+  [31, 104],
+  [23, 96],
+  [22, 86],
+  [30, 80],
+  [42, 84],
+  [53, 80],
+  [61, 73],
+  [56, 66],
+  [42, 68],
+  [29, 67],
+  [24, 60],
 ];
 /** half the width of the circuit road (the forest road is 2.1) */
 export const TRACK_HALF = 3.7;
@@ -323,16 +333,42 @@ export function trackQuery(x: number, z: number, pad = 8) {
 
 /** muddy puddles across the road (s = middle, len = length along the road) */
 export const MUD = [
-  { s: TRACK_LEN * 0.27, len: 9 },
-  { s: TRACK_LEN * 0.6, len: 8 },
-  { s: TRACK_LEN * 0.86, len: 7 },
+  { s: 36, len: 8 },
+  { s: 77, len: 8 },
+  { s: 196, len: 7 },
 ];
-/** earth ramps: a little jump and a big hill (s = top, up / down = slope lengths, h = height) */
+/** earth ramps: little jumps, the big hill and the creek jump (s = top, up / down = slope lengths, h = height) */
 export const RAMPS = [
-  { s: TRACK_LEN * 0.14, up: 4.8, down: 2.4, h: 1.1 },
-  { s: TRACK_LEN * 0.44, up: 11, down: 10, h: 2.4 },
-  { s: TRACK_LEN * 0.74, up: 4.2, down: 2.2, h: 0.95 },
+  { s: 24, up: 4.8, down: 2.4, h: 1.1 },
+  { s: 60, up: 11, down: 10, h: 2.4 },
+  { s: 98, up: 6.5, down: 0.7, h: 1.6 },
+  { s: 208, up: 4.2, down: 2.2, h: 0.95 },
 ];
+/** the creek across the bottom straight: the jump ramp ends at its near bank (s0..s1 = water) */
+export const CREEK = { s0: 98.8, s1: 105.4, depth: 1.0 };
+/** golden rings floating over the creek jump (s along the road, y above the ramp top) */
+export const RINGS = [
+  { s: 100, y: 1.1 },
+  { s: 102.4, y: 1.0 },
+  { s: 104.6, y: 0.6 },
+];
+/** turbo pads on the road */
+export const BOOSTS = [10, 86, 230];
+/** the hollow log the road runs through */
+export const LOG_TUNNEL = { s0: 114, s1: 127, r: 4.9 };
+/** a bumpy stretch of tree roots across the road */
+export const BUMPS = { s0: 149, s1: 160, gap: 2.2, h: 0.2 };
+/** the slalom of cones (offset across the road) */
+export const CONES = [
+  { s: 164, d: 1.0 },
+  { s: 166.5, d: -1.0 },
+  { s: 169, d: 1.1 },
+  { s: 171.5, d: -1.0 },
+  { s: 174, d: 1.0 },
+  { s: 176.5, d: -1.1 },
+];
+/** the tight hairpin (chevron boards on the outside) */
+export const HAIRPIN = { s0: 178, s1: 192 };
 const sDelta = (a: number, b: number) => {
   let d = wrapS(a - b);
   if (d > TRACK_LEN / 2) d -= TRACK_LEN;
@@ -365,7 +401,39 @@ function rampHeight(q: { d: number; s: number }) {
     const prof = r.h > 2 ? Math.sin((k * Math.PI) / 2) ** 1.3 : k;
     h = Math.max(h, prof * r.h * (1 - smoothstep(TRACK_HALF + 0.4, TRACK_HALF + 3.2, q.d)));
   }
-  return h;
+  // roots across the road: a row of little humps
+  if (q.s > BUMPS.s0 && q.s < BUMPS.s1 && q.d < TRACK_HALF + 0.6) {
+    const u = (q.s - BUMPS.s0) / BUMPS.gap;
+    const f = u - Math.floor(u);
+    h += BUMPS.h * Math.max(0, 1 - Math.abs(f - 0.5) * 4) ** 0.7 * (1 - smoothstep(TRACK_HALF - 0.4, TRACK_HALF + 0.6, q.d));
+  }
+  return h - creekDepth(q);
+}
+/** how far the creek's bed sits below the ground (0 outside it) */
+export function creekDepth(q: { d: number; s: number }) {
+  const bank = 0.9;
+  if (q.s < CREEK.s0 - bank || q.s > CREEK.s1 + bank || q.d > TRACK_HALF + 6) return 0;
+  const along = smoothstep(CREEK.s0 - bank, CREEK.s0 + 0.2, q.s) * (1 - smoothstep(CREEK.s1 - 0.2, CREEK.s1 + bank, q.s));
+  return along * CREEK.depth * (1 - smoothstep(TRACK_HALF + 3, TRACK_HALF + 5.8, q.d));
+}
+/** the water level in the creek */
+export function creekLevel(x: number, z: number) {
+  return terrainHeight(x, z) + creekDepthAt(x, z) - CREEK.depth + 0.35;
+}
+function creekDepthAt(x: number, z: number) {
+  const q = trackQuery(x, z, 2);
+  return q ? creekDepth(q) : 0;
+}
+/** standing in the creek's water (the jeep splashes and slows) */
+export function inCreek(x: number, z: number) {
+  const q = trackQuery(x, z, 2);
+  return !!q && q.s > CREEK.s0 + 0.3 && q.s < CREEK.s1 - 0.3 && q.d < TRACK_HALF + 3.5;
+}
+/** on a turbo pad */
+export function boostAt(x: number, z: number) {
+  const q = trackQuery(x, z, 2);
+  if (!q || q.d > TRACK_HALF - 0.5) return false;
+  return BOOSTS.some((b) => Math.abs(q.s - b) < 1.4);
 }
 /** 0 outside the circuit's clearing .. 1 inside it */
 export function parkMask(x: number, z: number) {

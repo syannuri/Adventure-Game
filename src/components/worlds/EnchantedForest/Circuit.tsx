@@ -7,7 +7,8 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { MUD, mudAt, PARK, PARK_LANE, RAMPS, ROAD_HALF, terrainHeight, TRACK_HALF, TRACK_LEN, trackAt, trackQuery } from './layout';
+import { BUMPS, CONES, CREEK, HAIRPIN, LOG_TUNNEL, MUD, mudAt, PARK, PARK_LANE, RAMPS, ROAD_HALF, terrainHeight, TRACK_HALF, TRACK_LEN, trackAt, trackQuery } from './layout';
+import { CircuitChallenges } from './CircuitChallenges';
 import { getWorldPhysics, type CircleCollider } from '../../../systems/physics';
 import { player } from '../../../systems/playerState';
 import { CLOTHES, Crowd, SPECIES, type Villager } from './Festival';
@@ -165,6 +166,8 @@ function useBales() {
       // turning left -> the outside is on the right
       const turn = (b.dx - a.dx) * p.nx + (b.dz - a.dz) * p.nz;
       if (Math.abs(turn) < 0.16) continue;
+      // the log, the creek and the hairpin's chevron boards need the roadside free
+      if ((s > LOG_TUNNEL.s0 - 2 && s < LOG_TUNNEL.s1 + 2) || (s > CREEK.s0 - 4 && s < CREEK.s1 + 3) || (s > HAIRPIN.s0 - 1 && s < HAIRPIN.s1 + 1)) continue;
       const side = turn > 0 ? -1 : 1;
       const x = p.x + p.nx * (TRACK_HALF + 1.5) * side;
       const z = p.z + p.nz * (TRACK_HALF + 1.5) * side;
@@ -302,12 +305,18 @@ function Signs() {
     () => ({
       ramp: textTexture(['⛰️'], '#ffd23f', '#3a2a10', 128, 128),
       mud: textTexture(['💦'], '#ffd23f', '#3a2a10', 128, 128),
+      creek: textTexture(['🌊'], '#ffd23f', '#3a2a10', 128, 128),
+      log: textTexture(['🪵'], '#ffd23f', '#3a2a10', 128, 128),
+      bumps: textTexture(['〰'], '#ffd23f', '#3a2a10', 128, 128),
+      cones: textTexture(['🔶'], '#ffd23f', '#3a2a10', 128, 128),
+      hairpin: textTexture(['↩'], '#ffd23f', '#3a2a10', 128, 128),
     }),
     [],
   );
+  type Kind = 'ramp' | 'mud' | 'creek' | 'log' | 'bumps' | 'cones' | 'hairpin';
   const signs = useMemo(() => {
-    const list: { x: number; z: number; rot: number; kind: 'ramp' | 'mud' }[] = [];
-    const put = (s: number, kind: 'ramp' | 'mud') => {
+    const list: { x: number; z: number; rot: number; kind: Kind }[] = [];
+    const put = (s: number, kind: Kind) => {
       const p = trackAt(s);
       for (const side of [-1, 1]) {
         const x = p.x + p.nx * (TRACK_HALF + 1.3) * side;
@@ -318,8 +327,12 @@ function Signs() {
         break;
       }
     };
-    RAMPS.forEach((r) => put(r.s - r.up - 6, 'ramp'));
+    RAMPS.forEach((r) => put(r.s - r.up - 6, r.s < CREEK.s0 && r.s > CREEK.s0 - 2 ? 'creek' : 'ramp'));
     MUD.forEach((m) => put(m.s - m.len / 2 - 6, 'mud'));
+    put(LOG_TUNNEL.s0 - 5, 'log');
+    put(BUMPS.s0 - 5, 'bumps');
+    put(CONES[0].s - 5, 'cones');
+    put(HAIRPIN.s0 - 5, 'hairpin');
     return list;
   }, []);
   return (
@@ -382,6 +395,7 @@ export function Circuit() {
         <Puddles />
         <Bales />
         <Signs />
+        <CircuitChallenges />
       </group>
       <Crowd list={fans} far={{ x: PARK.x, z: PARK.z, r: 75 }} />
     </>

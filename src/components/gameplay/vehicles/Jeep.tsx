@@ -16,7 +16,7 @@ import { cameraState, player } from '../../../systems/playerState';
 import { input } from '../../../systems/input';
 import { getWorldPhysics, resolveCollisions } from '../../../systems/physics';
 import { registerInteractable, rideAction } from '../interaction/interactions';
-import { ROAD, JEEP_HOME, VALLEY, streamQuery, STREAM_HALF, mudAt } from '../../worlds/EnchantedForest/layout';
+import { ROAD, JEEP_HOME, VALLEY, streamQuery, STREAM_HALF, mudAt, boostAt, inCreek, creekLevel } from '../../worlds/EnchantedForest/layout';
 import { angleDelta, clamp, damp } from '../../../utils/math';
 import { audio } from '../../audio/audioEngine';
 import { spawnBurst, spawnDust } from '../../effects/Bursts';
@@ -30,9 +30,11 @@ import { partById } from '../../../data/jeepParts';
 import type { SfxName } from '../../audio/audioEngine';
 
 /** shared with the crowd: when the horn was last honked / when the festival cheered (performance.now ms) */
-export const jeepEvents = { honk: -1e9, cheer: -1e9 };
+export const jeepEvents = { honk: -1e9, cheer: -1e9, boost: -1e9, splash: -1e9 };
+/** Grumble's kart while it races (the cones on the circuit get knocked by it too) */
+export const kartState = { x: 1e4, z: 1e4, speed: 0 };
 /** the jeep's live position (the crowd turns to look at it) */
-export const jeepState = { x: JEEP_HOME.x, z: JEEP_HOME.z, heading: JEEP_HOME.facing, speed: 0 };
+export const jeepState = { x: JEEP_HOME.x, y: 0, z: JEEP_HOME.z, heading: JEEP_HOME.facing, speed: 0, air: false };
 /**
  * Lets other gameplay (the race) move the jeep: place it, put Anet in it, hold it still during a
  * countdown, and hear when Anet gets out.
@@ -56,6 +58,8 @@ const HIP = 0.5;
 const MAX_FWD = 8.5;
 const MAX_TURBO = 11.5;
 const MAX_REV = 3.2;
+/** top speed on a turbo pad's push */
+const MAX_BOOST = 14.5;
 
 // ------------------------------------------------------------------ balloon rally
 
@@ -687,7 +691,7 @@ export function Jeep() {
   const spins = useRef<(THREE.Group | null)[]>([]);
   const steerL = useRef<THREE.Group>(null!);
   const steerR = useRef<THREE.Group>(null!);
-  const st = useRef({ x: JEEP_HOME.x, z: JEEP_HOME.z, y: 0, heading: JEEP_HOME.facing, speed: 0, steer: 0, pitch: 0, roll: 0, spin: 0, bonk: 0, dust: 0, splash: 0, bounce: 0, camDist: 0, introShown: false, vy: 0, air: false, airT: 0, mud: 0, vg: 0 });
+  const st = useRef({ x: JEEP_HOME.x, z: JEEP_HOME.z, y: 0, heading: JEEP_HOME.facing, speed: 0, steer: 0, pitch: 0, roll: 0, spin: 0, bonk: 0, dust: 0, splash: 0, bounce: 0, camDist: 0, introShown: false, vy: 0, air: false, airT: 0, mud: 0, vg: 0, boost: 0, wet: false });
   const seatW = useMemo(() => new THREE.Vector3(), []);
   /** the delivery job whose cargo rides in the back (-1 = empty) */
   const cargoJob = useGame((s) => (s.level.jeep.cargo ? s.level.jeep.job : -1));
@@ -840,10 +844,32 @@ export function Jeep() {
     const mudHere = s.air ? 0 : mudAt(s.x, s.z);
     s.mud += (mudHere - s.mud) * damp(8, dt);
     target *= 1 - 0.55 * s.mud;
+    // turbo pads: a push forward for a moment, with a whoosh and sparks
+    if (!g.paused && driving && !s.air && !jeepControl.hold && boostAt(s.x, s.z)) {
+      if (s.boost <= 0.2) {
+        audio.sfx('whoosh', { volume: 1, pitch: 1.2 });
+        audio.sfx('magic', { pitch: 1.6, volume: 0.45 });
+        jeepEvents.boost = performance.now();
+      }
+      s.boost = 1.5;
+    }
+    if (!g.paused) s.boost = Math.max(0, s.boost - dt);
+    const boosting = s.boost > 0 && driving && !locked && !jeepControl.hold;
+    if (boosting) target = Math.max(target, MAX_BOOST * (0.75 + 0.25 * Math.min(1, s.boost)));
+    // the creek: wading through slows the jeep (a big splash going in)
+    const wet = !s.air && inCreek(s.x, s.z);
+    if (wet && !s.wet && driving) {
+      const lv = creekLevel(s.x, s.z);
+      audio.sfx('splash', { volume: 1.1, pitch: 0.75 });
+      jeepEvents.splash = performance.now();
+      for (let k = 0; k < 3; k++) spawnBurst(s.x + (Math.random() - 0.5) * 2, lv + 0.2, s.z + (Math.random() - 0.5) * 2, k % 2 ? '#cdefff' : '#8fd3ff', 22, { speed: 3 + Math.abs(s.speed) * 0.25, up: 4, life: 0.8 });
+    }
+    s.wet = wet;
+    if (wet) target *= 0.5;
     if (!g.paused) {
       s.steer += (steerTarget - s.steer) * damp(6, dt);
       if (s.mud > 0.2 && Math.abs(s.speed) > 1) s.heading += Math.sin(clock.elapsedTime * 7.3) * 0.35 * s.mud * dt;
-      const accel = Math.abs(target) > Math.abs(s.speed) && Math.sign(target || 1) === Math.sign(s.speed || target || 1) ? 5.5 : 9;
+      const accel = boosting && s.speed < target ? 16 : Math.abs(target) > Math.abs(s.speed) && Math.sign(target || 1) === Math.sign(s.speed || target || 1) ? 5.5 : 9;
       const dv = target - s.speed;
       s.speed += clamp(dv, -accel * dt, accel * dt);
       s.heading += s.steer * 2.0 * clamp(s.speed / 2.5, -1, 1) * dt;
@@ -932,6 +958,23 @@ export function Jeep() {
           spawnDust(s.x - fx * 1.4, s.y + 0.1, s.z - fz * 1.4, 3, Math.min(1.4, sp / 6));
         }
       }
+      // turbo: sparks streaming out behind
+      if (boosting && sp > 4) {
+        s.splash += dt;
+        if (s.splash > 0.05) {
+          s.splash = 0;
+          spawnBurst(s.x - fx * 1.5, s.y + 0.5, s.z - fz * 1.5, Math.random() < 0.5 ? '#7fe3ff' : '#ffd23f', 6, { speed: 1.6, up: 1.2, life: 0.45 });
+        }
+      }
+      // wading the creek: spray from the wheels
+      if (s.wet && sp > 1) {
+        s.splash += dt;
+        if (s.splash > 0.1) {
+          s.splash = 0;
+          spawnBurst(s.x + (Math.random() - 0.5) * 1.8, s.y + 0.3, s.z + (Math.random() - 0.5) * 1.8, '#cdefff', 10, { speed: 2.4, up: 3.4, life: 0.6 });
+          if (Math.random() < 0.3) audio.sfx('splash', { volume: 0.5 });
+        }
+      }
       // brown mud flying up behind the wheels
       if (s.mud > 0.3 && sp > 1) {
         s.splash += dt;
@@ -971,6 +1014,8 @@ export function Jeep() {
     wheel.current.rotation.z = -s.steer * 1.4;
     flag.current.rotation.y = Math.sin(t * 6) * 0.3 - clamp(s.speed, 0, 10) * 0.05;
     jeepState.x = s.x;
+    jeepState.y = s.y;
+    jeepState.air = s.air;
     jeepState.z = s.z;
     jeepState.heading = s.heading;
     jeepState.speed = s.speed;
