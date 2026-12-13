@@ -4,6 +4,7 @@ import { Portrait, SPEAKERS } from './Portraits';
 import { useT } from '../../i18n/useT';
 import { audio } from '../audio/audioEngine';
 import { input } from '../../systems/input';
+import { playerLook, useNet } from '../../systems/net/session';
 
 const PITCH: Record<string, number> = { anett: 1.25, lumi: 1.6, pip: 1.05, olli: 0.7, koko: 0.9, kiki: 1.45, duck: 1.15, dragon: 1.35, kusut: 0.85, bruno: 0.62 };
 
@@ -12,7 +13,12 @@ export function DialogueBox() {
   const dialogue = useGame((s) => s.dialogue);
   const advance = useGame((s) => s.advanceDialogue);
   const t = useT();
-  const line = dialogue ? dialogue.lines[dialogue.index] : null;
+  const raw = dialogue ? dialogue.lines[dialogue.index] : null;
+  // playing as the leafy monster: the player's own lines show the monster, and everyone calls it by its name
+  const online = useNet((s) => s.status === 'online');
+  const asMonster = useGame((s) => playerLook(s.save.mpChar, online) === 'monster');
+  const monsterName = t.together.looks.monster;
+  const line = raw && asMonster ? { ...raw, text: raw.text.replace(/\bAnett?\b/g, monsterName) } : raw;
   const [shown, setShown] = useState(0);
   const lineKey = dialogue ? `${dialogue.index}-${line?.text}` : '';
   const shownRef = useRef(0);
@@ -58,7 +64,8 @@ export function DialogueBox() {
   }, [dialogue, next]);
 
   if (!dialogue || !line) return null;
-  const sp = { ...SPEAKERS[line.speaker], name: t.dialogue.speakers[line.speaker] };
+  const me = asMonster && line.speaker === 'anett';
+  const sp = { ...SPEAKERS[line.speaker], name: me ? monsterName : t.dialogue.speakers[line.speaker] };
   return (
     <div
       className="dialogue"
@@ -70,7 +77,7 @@ export function DialogueBox() {
       }}
     >
       <div className="portrait">
-        <Portrait speaker={line.speaker} />
+        {me ? <img src={`${import.meta.env.BASE_URL}portraits/monster.webp`} alt="" draggable={false} style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%' }} /> : <Portrait speaker={line.speaker} />}
       </div>
       <div className="bubble">
         <div className="name" style={{ color: sp.color }}>

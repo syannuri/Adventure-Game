@@ -3,6 +3,7 @@ export const en = {
   title: 'Anet: The Magical Adventure',
   logo: { subtitle: 'The Magical Adventure' },
   menu: {
+    playAs: 'Play as',
     play: 'Play',
     worlds: 'Worlds',
     meet: 'Meet Anet',

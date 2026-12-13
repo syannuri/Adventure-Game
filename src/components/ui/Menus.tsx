@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNet } from '../../systems/net/session';
+import { playerLook, setMyLook, useNet, type Look } from '../../systems/net/session';
 import { useGame } from '../../systems/store';
 import { WORLDS } from '../../data/worlds';
 import { ACHIEVEMENTS } from '../../data/achievements';
@@ -118,6 +118,36 @@ function TogetherPill({ onClick }: { onClick: () => void }) {
   );
 }
 
+/** "Play as": Anet or the leafy monster (the same choice friends see in online play) */
+function HeroPick() {
+  const t = useT();
+  const online = useNet((s) => s.status === 'online');
+  const look = useGame((s) => playerLook(s.save.mpChar, online));
+  return (
+    <div className="home-hero" role="radiogroup" aria-label={t.menu.playAs}>
+      <span className="home-hero-label">{t.menu.playAs}</span>
+      {(['anet', 'monster'] as Look[]).map((l) => (
+        <button
+          key={l}
+          role="radio"
+          aria-checked={look === l}
+          className={'home-hero-btn' + (look === l ? ' on' : '')}
+          onClick={(e) => {
+            if (look === l) return;
+            click();
+            audio.sfx('pop', { pitch: l === 'monster' ? 0.85 : 1.2, volume: 0.7 });
+            sparkleBurst(e.clientX, e.clientY, ['#fff3a0', '#ffb3d1', '#9df07a']);
+            setMyLook(l);
+          }}
+        >
+          <img src={`${import.meta.env.BASE_URL}portraits/${l}.webp`} alt="" draggable={false} />
+          <b>{t.together.looks[l]}</b>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function MainMenu() {
   const save = useGame((s) => s.save);
   const setScreen = useGame((s) => s.setScreen);
@@ -204,6 +234,8 @@ export function MainMenu() {
               <span className="meta">{t.worlds[target.id]?.mission ?? target.mission}</span>
             </div>
           </div>
+
+          <HeroPick />
 
           <button
             className="home-play"

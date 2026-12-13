@@ -5,6 +5,7 @@ export const id: Dict = {
   title: 'Anet: Petualangan Ajaib',
   logo: { subtitle: 'Petualangan Ajaib' },
   menu: {
+    playAs: 'Main sebagai',
     play: 'Main',
     worlds: 'Peta Dunia',
     meet: 'Kenalan dengan Anet',

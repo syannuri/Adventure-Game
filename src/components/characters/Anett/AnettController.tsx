@@ -22,9 +22,9 @@ import { Wand } from '../../gameplay/collectibles/Wand';
 import { spawnDust } from '../../effects/Bursts';
 import { contactShadowTexture } from '../../effects/textures';
 import { MonsterBody, type BodyMotion } from '../Monster/Monster';
-import { localEmote, useNet } from '../../../systems/net/session';
+import { localEmote, playerLook, useNet } from '../../../systems/net/session';
 
-/** the player's own body as the leafy monster (online play), fed from the controller's state */
+/** the player's own body as the leafy monster, fed from the controller's state (act/phase/crouch/land are set each frame) */
 const ownMotion: BodyMotion = { sp: 0, air: false, vy: 0, pose: null, emote: localEmote };
 const readOwnMotion = () => {
   ownMotion.sp = player.speed;
@@ -53,10 +53,9 @@ export function AnettController({ spawn, onAfterMove }: AnettControllerProps) {
   const rig = useRef<AnettRig>(null);
   const animator = useMemo(() => new AnettAnimator(), []);
   const hasWand = useGame((s) => s.level.hasWand);
-  // in an online room the player can show up as the leafy monster instead of Anet
+  // the player can play as the leafy monster instead of Anet (chosen on the main menu; online rooms default to it)
   const online = useNet((s) => s.status === 'online');
-  const wantsMonster = useGame((s) => (s.save.mpChar ?? 'monster') === 'monster');
-  const asMonster = online && wantsMonster;
+  const asMonster = useGame((s) => playerLook(s.save.mpChar, online) === 'monster');
   const st = useRef({
     vy: 0,
     grounded: true,
@@ -145,6 +144,10 @@ export function AnettController({ spawn, onAfterMove }: AnettControllerProps) {
       if (r.pose) ra = r.pose;
       if (r.phase !== undefined) animator.phase = r.phase;
       animator.update(rig.current, dt, { speed: 0, airborne: false, vy: 0, land: 0, action: ra, overlay: 0, idleTime: 0 });
+      ownMotion.act = ra;
+      ownMotion.phase = animator.phase;
+      ownMotion.crouch = 0;
+      ownMotion.land = 0;
       player.velocity.set(0, 0, 0);
       player.grounded = true;
       player.speed = 0;
@@ -322,6 +325,10 @@ export function AnettController({ spawn, onAfterMove }: AnettControllerProps) {
       crouch: s.crouchT > 0 ? Math.min(1, (s.crouchLen - s.crouchT) / (s.crouchLen * 0.45) + 0.35) : 0,
       airSpeed: s.grounded ? 0 : hs,
     });
+    ownMotion.act = action ?? (s.overlayTime > 0 ? 'collect' : null);
+    ownMotion.phase = animator.phase;
+    ownMotion.crouch = s.crouchT > 0 ? Math.min(1, (s.crouchLen - s.crouchT) / (s.crouchLen * 0.45) + 0.35) : 0;
+    ownMotion.land = s.land;
 
     // footsteps on each foot plant
     if (s.grounded && hs > 0.6) {
