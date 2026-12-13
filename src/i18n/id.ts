@@ -42,8 +42,12 @@ export const id: Dict = {
     beautiful: 'Indah',
     fast: 'Cepat',
     language: '🌏 Bahasa',
+    camSpeed: '🎥 Putar kamera',
+    camSpeeds: { slow: 'Lambat', normal: 'Sedang', fast: 'Cepat' },
+    camMode: '🎥 Kamera',
+    camModes: { auto: 'Ikut otomatis', fixed: 'Tetap' },
     controls:
-      'Keyboard: WASD / panah untuk berjalan · Shift (tahan) atau R untuk berlari · Spasi untuk melompat · E untuk bicara · F melambai · G menari · Esc jeda · geser mouse untuk melihat sekitar',
+      'Keyboard: WASD / panah untuk berjalan · Shift (tahan) atau R untuk berlari · Spasi untuk melompat · E untuk bicara · F melambai · G menari · C kamera ke belakang · Esc jeda · geser mouse untuk melihat sekitar',
     done: 'Selesai',
     reset: 'Mulai dari awal',
     resetConfirm: 'Tekan lagi untuk menghapus bintang & lencana'

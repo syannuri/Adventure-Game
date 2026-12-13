@@ -406,6 +406,26 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
             </button>
           </div>
         </div>
+        <div className="setting">
+          <label>{t.settings.camSpeed}</label>
+          <div className="toggle">
+            {(['slow', 'normal', 'fast'] as const).map((v) => (
+              <button key={v} className={(settings.camSpeed ?? 'normal') === v ? 'on' : ''} onClick={() => update({ camSpeed: v })}>
+                {t.settings.camSpeeds[v]}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="setting">
+          <label>{t.settings.camMode}</label>
+          <div className="toggle">
+            {(['auto', 'fixed'] as const).map((v) => (
+              <button key={v} className={(settings.camMode ?? 'auto') === v ? 'on' : ''} onClick={() => update({ camMode: v })}>
+                {t.settings.camModes[v]}
+              </button>
+            ))}
+          </div>
+        </div>
         <p className="settings-controls" style={{ fontSize: 16 }}>{t.settings.controls}</p>
         <div className="menu-row" style={{ marginTop: 14 }}>
           <button className="btn" onClick={() => (click(), onClose())}>

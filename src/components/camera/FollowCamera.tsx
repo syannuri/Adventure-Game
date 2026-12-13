@@ -82,10 +82,13 @@ export function FollowCamera({ introCenter = new THREE.Vector3(0, 1, -2) }: { in
     const world = getWorldPhysics();
     s.frames++;
 
-    // ---- orbit input
+    // ---- orbit input (Settings: camera turn speed slow / medium / fast, and auto-follow or fixed)
+    const camSet = g.save.settings;
+    const turn = camSet.camSpeed === 'slow' ? 0.55 : camSet.camSpeed === 'fast' ? 1.5 : 1;
+    const autoCam = camSet.camMode !== 'fixed';
     if (!g.paused) {
-      cameraState.yaw -= input.lookDelta.x * 0.0055;
-      cameraState.pitch = clamp(cameraState.pitch + input.lookDelta.y * 0.0035, -0.05, 1.05);
+      cameraState.yaw -= input.lookDelta.x * 0.0055 * turn;
+      cameraState.pitch = clamp(cameraState.pitch + input.lookDelta.y * 0.0035 * turn, -0.05, 1.05);
       cameraState.distance = clamp(cameraState.distance + input.zoomDelta, 3.6, 11);
     }
     input.lookDelta.x = 0;
@@ -95,11 +98,13 @@ export function FollowCamera({ introCenter = new THREE.Vector3(0, 1, -2) }: { in
     // gentle auto-follow at a 3/4 angle (slightly to the side) so Anet's face shows more often
     const sinceLook = performance.now() - input.lastLookTime;
     s.idle = player.speed < 0.15 && player.grounded ? s.idle + dt : 0;
-    if (cameraState.orbit && !g.dialogue) {
+    if (!autoCam) {
+      // fixed camera: it never turns by itself
+    } else if (cameraState.orbit && !g.dialogue) {
       // climbing round a tower: stay outside it, looking in past Anet
       const ox = player.position.x - cameraState.orbit.x;
       const oz = player.position.z - cameraState.orbit.z;
-      if (Math.hypot(ox, oz) > 0.5 && sinceLook > 1200) cameraState.yaw += angleDelta(cameraState.yaw, Math.atan2(ox, oz)) * damp(2, dt);
+      if (Math.hypot(ox, oz) > 0.5 && sinceLook > 1200) cameraState.yaw += angleDelta(cameraState.yaw, Math.atan2(ox, oz)) * damp(2 * turn, dt);
     } else if (sinceLook > 1800 && player.speed > 1 && !g.dialogue && player.grounded) {
       // Ease in behind her only while she runs mostly *forward*. Moving is camera-relative, so
       // turning the camera while she walks sideways or backwards would change what "left" means
@@ -109,7 +114,7 @@ export function FollowCamera({ introCenter = new THREE.Vector3(0, 1, -2) }: { in
         const side = angleDelta(player.facing + Math.PI, cameraState.yaw) >= 0 ? 1 : -1;
         const threeQuarter = player.facing + Math.PI + 0.3 * side;
         const d = angleDelta(cameraState.yaw, threeQuarter);
-        if (Math.abs(d) < 0.9) cameraState.yaw += d * damp(0.45 * Math.min(1, player.speed / 4), dt);
+        if (Math.abs(d) < 0.9) cameraState.yaw += d * damp(0.45 * turn * Math.min(1, player.speed / 4), dt);
       }
     }
 

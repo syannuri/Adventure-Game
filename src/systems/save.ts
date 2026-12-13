@@ -112,6 +112,10 @@ export interface Settings {
   quality: 'high' | 'low';
   /** UI / dialogue language (Bahasa Indonesia by default) */
   language: 'id' | 'en';
+  /** how fast the camera turns (drag and auto-follow) */
+  camSpeed?: 'slow' | 'normal' | 'fast';
+  /** 'auto' eases round behind the hero; 'fixed' only moves when you drag it */
+  camMode?: 'auto' | 'fixed';
 }
 
 const KEY = 'anett-magical-adventure-save-v1';
@@ -123,7 +127,7 @@ export const defaultSave = (): SaveData => ({
   achievements: [],
   bestCoins: {},
   seenIntro: false,
-  settings: { musicVolume: 0.6, sfxVolume: 0.8, quality: detectQuality(), language: 'id' },
+  settings: { musicVolume: 0.6, sfxVolume: 0.8, quality: detectQuality(), language: 'id', camSpeed: 'normal', camMode: 'auto' },
   acorns: 0,
   owned: [],
   equipped: {},
