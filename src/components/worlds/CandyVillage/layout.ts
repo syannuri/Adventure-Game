@@ -229,6 +229,25 @@ export const CANDIES: Spot[] = [
   ...along('mint-e', [[-5, -11], [-6.2, -20]], 3),
 ];
 
+// --------------------------------------------------------------------- village life
+
+/**
+ * Activity spots round the village where the candy townsfolk play (see CandyTownsfolk): a skipping
+ * rope, a seesaw, a lollipop carousel Anet can ride, a little band on a stage, a picnic, a fisher
+ * on the river bank, a kite flyer, two friends playing catch and a balloon cart.
+ */
+export const FUN = {
+  rope: { x: -22, z: -2, r: 3.6 },
+  seesaw: { x: -19, z: 15, r: 2.8 },
+  carousel: { x: 32, z: 2, r: 3.8 },
+  band: { x: -5.5, z: 11.5, r: 3 },
+  picnic: { x: -17, z: -21, r: 2.6 },
+  fishing: { x: -34, z: -10.3, r: 2 },
+  kite: { x: 14, z: 26, r: 4 },
+  ball: { x: -30, z: 10, r: 3 },
+  balloons: { x: 5, z: 22.5, r: 2.2 },
+};
+
 // --------------------------------------------------------------------- decoration
 
 const KEEP_CLEAR: { x: number; z: number; r: number }[] = [
@@ -241,6 +260,7 @@ const KEEP_CLEAR: { x: number; z: number; r: number }[] = [
   ...INGREDIENTS.map((s) => ({ x: s.x, z: s.z, r: 3 })),
   ...GIFTS.map((s) => ({ x: s.x, z: s.z, r: 2.2 })),
   ...PLATFORM_DEFS.map((p) => ({ x: p.x, z: p.z, r: p.r + 1.4 })),
+  ...Object.values(FUN).map((f) => ({ x: f.x, z: f.z, r: f.r + 1.2 })),
 ];
 
 const clearAt = (x: number, z: number, extra = 0) =>
