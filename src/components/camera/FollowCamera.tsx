@@ -95,7 +95,12 @@ export function FollowCamera({ introCenter = new THREE.Vector3(0, 1, -2) }: { in
     // gentle auto-follow at a 3/4 angle (slightly to the side) so Anet's face shows more often
     const sinceLook = performance.now() - input.lastLookTime;
     s.idle = player.speed < 0.15 && player.grounded ? s.idle + dt : 0;
-    if (sinceLook > 1800 && player.speed > 1 && !g.dialogue) {
+    if (cameraState.orbit && !g.dialogue) {
+      // climbing round a tower: stay outside it, looking in past Anet
+      const ox = player.position.x - cameraState.orbit.x;
+      const oz = player.position.z - cameraState.orbit.z;
+      if (Math.hypot(ox, oz) > 0.5 && sinceLook > 1200) cameraState.yaw += angleDelta(cameraState.yaw, Math.atan2(ox, oz)) * damp(3, dt);
+    } else if (sinceLook > 1800 && player.speed > 1 && !g.dialogue) {
       const side = angleDelta(player.facing + Math.PI, cameraState.yaw) >= 0 ? 1 : -1;
       const threeQuarter = player.facing + Math.PI + 0.42 * side;
       const d = angleDelta(cameraState.yaw, threeQuarter);

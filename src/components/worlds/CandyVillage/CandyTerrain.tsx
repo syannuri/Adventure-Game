@@ -2,7 +2,7 @@
 import { useMemo } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { distToPath, distToRiver, DODGE, FIELD, JELLY, QUIZ, ZONE, RIVER, RIVER_LEVEL, RIVER_W, terrainHeight } from './layout';
+import { distToPath, distToRiver, DODGE, FIELD, JELLY, QUIZ, TOWER, ZONE, RIVER, RIVER_LEVEL, RIVER_W, terrainHeight } from './layout';
 import { mulberry32, smoothstep } from '../../../utils/math';
 
 export function CandyTerrain() {
@@ -35,7 +35,14 @@ export function CandyTerrain() {
       c.offsetHSL(0, 0, (rnd() - 0.5) * 0.02);
       const r = Math.hypot(x, z);
       const dZ = Math.hypot(x - ZONE.x, z - ZONE.z);
-      c.lerp(hill, Math.min(smoothstep(33, 52, r), smoothstep(ZONE.r, ZONE.r + 14, dZ)) * 0.75);
+      const dT = Math.hypot(x - TOWER.x, z - TOWER.z);
+      c.lerp(hill, Math.min(smoothstep(33, 52, r), smoothstep(ZONE.r, ZONE.r + 14, dZ), smoothstep(TOWER.r, TOWER.r + 12, dT)) * 0.75);
+      // the tower plaza: a lilac lawn with a cream ring of icing round the tower's foot
+      if (dT < TOWER.r + 3) {
+        c.lerp(lilac, (1 - smoothstep(TOWER.r - 5, TOWER.r + 2, dT)) * 0.35);
+        c.lerp(path, (1 - smoothstep(8.6, 9.4, dT)) * 0.7);
+        c.lerp(pathEdge, (1 - smoothstep(9.4, 10.2, dT)) * smoothstep(8.6, 9.2, dT) * 0.8);
+      }
       // the play zone: a lilac lawn, a pink sugar ring round the syrup pool and a striped arena floor
       if (dZ < ZONE.r + 3) {
         c.lerp(lilac, (1 - smoothstep(ZONE.r - 6, ZONE.r + 2, dZ)) * 0.35);

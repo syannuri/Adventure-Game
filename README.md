@@ -262,6 +262,27 @@ game alongside Anet. The games are original, in the spirit of the party game zon
   40 seconds to win.
 - Each first win gives a badge (*Jelly Jumper*, *Candy Quiz Whiz*, *Gumball Dodger*) and 6 acorns.
 
+**Candy Tower (Menara Permen): a 3D climbing challenge.** North of the Candy Play Zone stands a six-floor
+layer cake about 30 m tall. Touch the yellow button at its foot, and MC Mochi starts the climb after a 3-2-1
+countdown. Candy pads spiral round the cake from balcony to balcony, and every floor has its own trick:
+
+1. *Cookie Steps*: a warm-up.
+2. *Bouncy Jelly*: green jelly throws you high.
+3. *Crumbly Wafers*: they crumble a moment after you land, then come back.
+4. *Sliding Donuts*: they slide to and fro and carry you along.
+5. *Spinning Canes*: jump over the candy canes sweeping each pad.
+6. *Rolling Gumballs*: jump over the gumballs rolling across.
+
+- The flag on each balcony turns green and saves your place. A fall only takes you back to the last balcony,
+  and a bump just pushes you a little.
+- The camera swings round to look in at the tower while you climb.
+- The hero you are not playing (Greg or Anet) climbs too, as a rival.
+- Ring the golden bell on the summit to finish. A cotton-candy cloud floats you back down.
+- Score: 100 per floor, 25 per striped mint (18 in all), a time bonus of 600 − 4 × seconds, and 200 for
+  a climb with no bumps and no falls. ★ for reaching the top, ★★ from 1100 points, ★★★ from 1500.
+  The best climb is saved for each hero.
+- Badges: *Tower Top*, *Smooth Climber* (no bumps, no falls) and *Mint Hunter* (all 18 mints).
+
 ## World 3 – Crystal Cave
 
 **Mission:** help Drako the baby dragon light up his cave again.

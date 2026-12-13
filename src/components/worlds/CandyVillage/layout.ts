@@ -101,6 +101,9 @@ export const DODGE = { x: -62, z: 34, r: 6.5 };
 export const MOCHI = { x: -42.2, z: 39.4 };
 export const JELLY_BTN = { x: -44, z: 23.5 };
 export const DODGE_BTN = { x: -54.4, z: 36.6 };
+/** the Candy Tower stands on its own round plaza beyond the quiz stage */
+export const TOWER = { x: -50, z: 63, r: 12 };
+export const inTowerPlaza = (x: number, z: number, pad = 0) => Math.hypot(x - TOWER.x, z - TOWER.z) < TOWER.r + pad;
 
 function distToSegment(px: number, pz: number, ax: number, az: number, bx: number, bz: number) {
   const dx = bx - ax;
@@ -133,7 +136,9 @@ export function terrainHeight(x: number, z: number) {
   h *= lerp(0.15, 1, smoothstep(5, 14, Math.hypot(x - (BAKERY.x - 3), z - BAKERY.z)));
   // soft gumdrop hills around the edge, opened up for the Candy Play Zone and its path
   const dZ = Math.hypot(x - ZONE.x, z - ZONE.z);
-  h += smoothstep(32, 56, r) * 8 * Math.min(smoothstep(ZONE.r - 1, ZONE.r + 16, dZ), r > 26 ? smoothstep(3.2, 13, distToZonePath(x, z)) : 1);
+  const dT = Math.hypot(x - TOWER.x, z - TOWER.z);
+  h += smoothstep(32, 56, r) * 8 * Math.min(smoothstep(ZONE.r - 1, ZONE.r + 16, dZ), smoothstep(TOWER.r - 1, TOWER.r + 14, dT), r > 26 ? smoothstep(3.2, 13, distToZonePath(x, z)) : 1);
+  if (dT < TOWER.r + 6) h *= lerp(0.1, 1, smoothstep(TOWER.r - 2, TOWER.r + 5, dT));
   // the play zone is flat, with a round syrup pool under the jelly tiles
   if (dZ < ZONE.r + 8) {
     h *= lerp(0.1, 1, smoothstep(ZONE.r - 3, ZONE.r + 6, dZ));
@@ -288,7 +293,7 @@ function zoneRing(seed: number, count: number, rMin: number, rMax: number, minDi
     const x = ZONE.x + Math.cos(a) * rr;
     const z = ZONE.z + Math.sin(a) * rr;
     const s = sMin + rnd() * (sMax - sMin);
-    if (Math.hypot(x, z) < 40 || distToZonePath(x, z) < 3 + s * 0.5) continue;
+    if (Math.hypot(x, z) < 40 || distToZonePath(x, z) < 3 + s * 0.5 || Math.hypot(x - TOWER.x, z - TOWER.z) < TOWER.r + 1 + s) continue;
     if (out.some((o) => Math.hypot(o.x - x, o.z - z) < minDist * (o.s + s) * 0.5)) continue;
     out.push({ x, z, s, c: rnd(), rot: rnd() * Math.PI * 2, v: Math.floor(rnd() * 4) });
   }
@@ -377,11 +382,15 @@ export function clampCandyBounds(pos: { x: number; z: number }) {
   const dz = Math.hypot(pos.x - ZONE.x, pos.z - ZONE.z);
   const zr = ZONE.r - 1;
   if (dz <= zr) return;
+  const dT = Math.hypot(pos.x - TOWER.x, pos.z - TOWER.z);
+  const tr = TOWER.r - 1;
+  if (dT <= tr) return;
   const n = nearestOnZonePath(pos.x, pos.z);
   if (n.d <= PATH_ROOM) return;
   const opts = [
     { x: (pos.x * VILLAGE_R) / r, z: (pos.z * VILLAGE_R) / r },
     { x: ZONE.x + ((pos.x - ZONE.x) * zr) / dz, z: ZONE.z + ((pos.z - ZONE.z) * zr) / dz },
+    { x: TOWER.x + ((pos.x - TOWER.x) * tr) / dT, z: TOWER.z + ((pos.z - TOWER.z) * tr) / dT },
     { x: n.x + ((pos.x - n.x) * PATH_ROOM) / n.d, z: n.z + ((pos.z - n.z) * PATH_ROOM) / n.d },
   ];
   let best = opts[0];

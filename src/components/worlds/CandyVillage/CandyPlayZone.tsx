@@ -12,6 +12,7 @@ import { GroundSprinkles } from './CandyProps';
 import { Host, Sign } from '../EnchantedForest/Wildwood';
 import { JellyDrop } from '../../gameplay/candyzone/JellyDrop';
 import { CandyQuiz } from '../../gameplay/candyzone/CandyQuiz';
+import { CandyTower } from '../../gameplay/candyzone/CandyTower';
 import { GumballDodge } from '../../gameplay/candyzone/GumballDodge';
 import { mochiPose, toast } from '../../gameplay/candyzone/zoneCommon';
 import { player } from '../../../systems/playerState';
@@ -189,6 +190,7 @@ export function CandyPlayZone({ sprinkles }: { sprinkles: number }) {
       <Sign x={MOCHI.x + 2.2} z={MOCHI.z - 0.6} rot={faceZone(MOCHI.x + 2.2, MOCHI.z - 0.6)} lines={[t.quizSign]} w={2.0} h={0.72} post={1.1} {...SIGN} bg="#9b6bff" frame="#6a3fc8" />
       <Host pose={mochiPose} species="bunny" cloth="#ff6fae" x={MOCHI.x} z={MOCHI.z} face={-Math.PI / 2 - 0.4} extra={MochiExtra} ground={terrainHeight} />
       <JellyDrop />
+      <CandyTower />
       <CandyQuiz />
       <GumballDodge />
     </group>
