@@ -21,8 +21,9 @@ import { ACHIEVEMENTS } from '../../../data/achievements';
 import { Wand } from '../../gameplay/collectibles/Wand';
 import { spawnDust } from '../../effects/Bursts';
 import { contactShadowTexture } from '../../effects/textures';
-import { MonsterBody, type BodyMotion } from '../Monster/Monster';
-import { localEmote, playerLook, useNet } from '../../../systems/net/session';
+import { type BodyMotion } from '../Monster/Monster';
+import { HERO_DIMS, HeroBody } from '../HeroBody';
+import { localEmote, playerLook, useNet, type Look } from '../../../systems/net/session';
 
 /** the player's own body as the leafy monster, fed from the controller's state (act/phase/crouch/land are set each frame) */
 const ownMotion: BodyMotion = { sp: 0, air: false, vy: 0, pose: null, emote: localEmote };
@@ -33,6 +34,14 @@ const readOwnMotion = () => {
   ownMotion.pose = player.ride ? (player.ride.pose ?? 'sit') : null;
   return ownMotion;
 };
+
+/** who the player is right now (for the footstep and jump sounds) */
+export const heroLook = { current: 'anet' as Look };
+/** each hero sounds like itself: Anet's light steps, the monster's padded paws, Kusut's squishy bounces */
+const HERO_SFX = {
+  monster: { step: 'stepMonster', jump: 'jumpMonster', land: 'landMonster' },
+  kusut: { step: 'stepKusut', jump: 'jumpKusut', land: 'landKusut' },
+} as const;
 
 const WALK_SPEED = 3.3;
 const RUN_SPEED = 6.4;
@@ -55,7 +64,9 @@ export function AnettController({ spawn, onAfterMove }: AnettControllerProps) {
   const hasWand = useGame((s) => s.level.hasWand);
   // the player can play as the leafy monster instead of Anet (chosen on the main menu; online rooms default to it)
   const online = useNet((s) => s.status === 'online');
-  const asMonster = useGame((s) => playerLook(s.save.mpChar, online) === 'monster');
+  const look = useGame((s) => playerLook(s.save.mpChar, online));
+  const asMonster = look !== 'anet';
+  heroLook.current = look;
   const st = useRef({
     vy: 0,
     grounded: true,
@@ -218,7 +229,7 @@ export function AnettController({ spawn, onAfterMove }: AnettControllerProps) {
       s.jumpBuffer = 0;
       s.crouchT = 0;
       s.action = null;
-      audio.sfx('jump', { pitch: 0.95 + Math.random() * 0.1 });
+      audio.sfx(heroLook.current === 'anet' ? 'jump' : HERO_SFX[heroLook.current].jump, { pitch: 0.95 + Math.random() * 0.1 });
     };
     if (s.crouchT > 0) {
       // the knees are bending: push off when the crouch is done (or right away if she steps off an edge)
@@ -253,7 +264,7 @@ export function AnettController({ spawn, onAfterMove }: AnettControllerProps) {
     if (pos.y <= ground) {
       if (!s.grounded && s.airTime > 0.18) {
         s.land = Math.min(1, 0.35 + -s.vy * 0.06);
-        audio.sfx('land', { volume: Math.min(1.2, 0.35 + -s.vy / 12), pitch: surfaceAt(pos.x, pos.z, pos.y + 0.01) === 'wood' ? 1.4 : 1 });
+        audio.sfx(heroLook.current === 'anet' ? 'land' : HERO_SFX[heroLook.current].land, { volume: Math.min(1.2, 0.35 + -s.vy / 12), pitch: surfaceAt(pos.x, pos.z, pos.y + 0.01) === 'wood' ? 1.4 : 1 });
         if (surfaceAt(pos.x, pos.z, pos.y + 0.01) === 'wood') audio.sfx('stepWood', { volume: 0.9 });
         spawnDust(pos.x, pos.y, pos.z, 10, Math.min(1.6, -s.vy / 8));
       }
@@ -338,10 +349,11 @@ export function AnettController({ spawn, onAfterMove }: AnettControllerProps) {
         const surf = surfaceAt(pos.x, pos.z, pos.y);
         const running = hs > 4.5;
         // alternate feet sound slightly different; running is quicker, louder and crunchier
-        audio.sfx(surf === 'wood' ? 'stepWood' : surf === 'dirt' ? 'stepDirt' : 'stepGrass', {
-          volume: running ? 1.15 : 0.8,
-          pitch: (b % 2 ? 1.04 : 0.96) * (running ? 1.08 : 1) * (0.97 + Math.random() * 0.06),
-        });
+        const hero = heroLook.current;
+        const pitch = (b % 2 ? 1.04 : 0.96) * (running ? 1.08 : 1) * (0.97 + Math.random() * 0.06);
+        // the ground still answers (grass / gravel / wood), softer under the monster's and Kusut's own step
+        audio.sfx(surf === 'wood' ? 'stepWood' : surf === 'dirt' ? 'stepDirt' : 'stepGrass', { volume: (running ? 1.15 : 0.8) * (hero === 'anet' ? 1 : 0.45), pitch });
+        if (hero !== 'anet') audio.sfx(HERO_SFX[hero].step, { volume: running ? 1.1 : 0.85, pitch });
         if (hs > 4.5) spawnDust(pos.x, pos.y, pos.z, 3, 0.7); // little puffs when running
       }
     }
@@ -376,8 +388,8 @@ export function AnettController({ spawn, onAfterMove }: AnettControllerProps) {
           }
         />
       </group>
-      {asMonster && <MonsterBody motion={readOwnMotion} />}
-      <Crown show={() => champion.crown} height={asMonster ? 1.26 : 1.47} seated={() => !!player.ride} seatDrop={asMonster ? -0.3 : 0.1} />
+      {look !== 'anet' && <HeroBody look={look} motion={readOwnMotion} />}
+      <Crown show={() => champion.crown} height={HERO_DIMS[look].crown} seated={() => !!player.ride} seatDrop={HERO_DIMS[look].seatDrop} />
       {/* small soft contact shadow under the feet (the sun casts the real shadow) */}
       <mesh ref={blob} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]} renderOrder={-1}>
         <planeGeometry args={[0.62, 0.5]} />

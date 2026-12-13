@@ -14,10 +14,11 @@ export function DialogueBox() {
   const advance = useGame((s) => s.advanceDialogue);
   const t = useT();
   const raw = dialogue ? dialogue.lines[dialogue.index] : null;
-  // playing as the leafy monster: the player's own lines show the monster, and everyone calls it by its name
+  // playing as the leafy monster or Si Kusut: the player's own lines show that hero, and everyone calls it by its name
   const online = useNet((s) => s.status === 'online');
-  const asMonster = useGame((s) => playerLook(s.save.mpChar, online) === 'monster');
-  const monsterName = t.together.looks.monster;
+  const look = useGame((s) => playerLook(s.save.mpChar, online));
+  const asMonster = look !== 'anet';
+  const monsterName = t.together.looks[look];
   const line = raw && asMonster ? { ...raw, text: raw.text.replace(/\bAnett?\b/g, monsterName) } : raw;
   const [shown, setShown] = useState(0);
   const lineKey = dialogue ? `${dialogue.index}-${line?.text}` : '';
@@ -77,7 +78,7 @@ export function DialogueBox() {
       }}
     >
       <div className="portrait">
-        {me ? <img src={`${import.meta.env.BASE_URL}portraits/monster.webp`} alt="" draggable={false} style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%' }} /> : <Portrait speaker={line.speaker} />}
+        {me ? <img src={`${import.meta.env.BASE_URL}portraits/${look}.webp`} alt="" draggable={false} style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%' }} /> : <Portrait speaker={line.speaker} />}
       </div>
       <div className="bubble">
         <div className="name" style={{ color: sp.color }}>

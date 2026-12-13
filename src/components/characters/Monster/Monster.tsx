@@ -7,11 +7,23 @@
  * driving on rides. Everything eases toward its target pose, so changes of state blend smoothly.
  */
 import { Suspense, useMemo, useRef } from 'react';
-import { useFrame } from '@react-three/fiber';
+import { createPortal, useFrame } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { clamp, damp, smoothstep } from '../../../utils/math';
 import { rigMonster, type MonsterRig } from './monsterRig';
+import { BagCharm, HeadAccessories, type HeadItem, type Place } from '../Anett/Accessories';
+import { EquippedContext } from '../Anett/equipped';
+
+/** where Kiki's shop items sit on the monster: head items in the head bone, the star charm on the waving wrist */
+const PLACES: Record<HeadItem, Place> = {
+  'clip-star': { p: [0.17, 0.13, 0.06], r: [0, 0.5, -0.5], s: 0.75 },
+  'bow-pink': { p: [-0.18, 0.13, 0.05], r: [0.1, -0.4, 0.5], s: 1.5 },
+  'crown-flower': { p: [0, 0.19, 0.0], r: [-0.12, 0, 0], s: 1.55 },
+  'hat-acorn': { p: [0.0, 0.2, -0.01], r: [-0.12, 0, 0.15], s: 1.25 },
+  'glasses-heart': { p: [-0.016, 0.04, 0.205], s: 1.4 },
+  charm: { p: [0.035, 0.085, 0.0], s: 1.2 },
+};
 
 export const MONSTER_URL = `${import.meta.env.BASE_URL}models/friend-monster.glb`;
 
@@ -67,10 +79,17 @@ function MonsterMesh({ rigRef }: { rigRef: React.MutableRefObject<MonsterRig | n
     return rigMonster(src);
   }, [gltf]);
   rigRef.current = rig;
-  return <primitive object={rig.object} />;
+  return (
+    <>
+      <primitive object={rig.object} />
+      {createPortal(<HeadAccessories places={PLACES} />, rig.bones.head)}
+      {createPortal(<BagCharm at={PLACES.charm} />, rig.bones.foreR)}
+    </>
+  );
 }
 
-export function MonsterBody({ motion }: { motion: () => BodyMotion }) {
+/** eq: a friend's outfit (online play); the player's own body reads the save */
+export function MonsterBody({ motion, eq }: { motion: () => BodyMotion; eq?: Record<string, string> }) {
   const body = useRef<THREE.Group>(null!);
   const rig = useRef<MonsterRig | null>(null);
   const st = useRef({ t: 0, ph: 0, air: false, land: 0, airT: 0, cur: zero(), tgt: zero(), idle: 0 });
@@ -314,7 +333,9 @@ export function MonsterBody({ motion }: { motion: () => BodyMotion }) {
   return (
     <group ref={body}>
       <Suspense fallback={null}>
-        <MonsterMesh rigRef={rig} />
+        <EquippedContext.Provider value={eq ?? null}>
+          <MonsterMesh rigRef={rig} />
+        </EquippedContext.Provider>
       </Suspense>
     </group>
   );

@@ -4,21 +4,21 @@
  */
 import { useState } from 'react';
 import { useGame } from '../../systems/store';
-import { ANIMALS, animalInfo, friendName, hostRoom, joinRoom, leaveRoom, myAnimal, setMyAnimal, setMyLook, useNet, type Animal, type Look } from '../../systems/net/session';
+import { LOOKS, playerLook, ANIMALS, animalInfo, friendName, hostRoom, joinRoom, leaveRoom, myAnimal, setMyAnimal, setMyLook, useNet, type Animal, type Look } from '../../systems/net/session';
 import { useT } from '../../i18n/useT';
 import { followFriend, worldLabel } from './FriendsHud';
 
-const PORTRAIT = (look: Look) => `${import.meta.env.BASE_URL}portraits/${look === 'anet' ? 'anet' : 'monster'}.webp`;
+const PORTRAIT = (look: Look) => `${import.meta.env.BASE_URL}portraits/${LOOKS.includes(look) ? look : 'monster'}.webp`;
 
-/** Anet or the leafy monster: how friends (and the player, while in a room) see you */
+/** Anet, the leafy monster or Si Kusut: how friends (and the player, while in a room) see you */
 function LookPicker() {
   const tt = useT().together;
-  const look = useGame((s) => (s.save.mpChar as Look) ?? 'monster');
+  const look = useGame((s) => playerLook(s.save.mpChar, true));
   return (
     <>
       <div className="tg-pick-label">{tt.lookPick}</div>
       <div className="tg-looks">
-        {(['anet', 'monster'] as Look[]).map((l) => (
+        {LOOKS.map((l) => (
           <button key={l} className={'tg-look' + (look === l ? ' on' : '')} onClick={() => setMyLook(l)}>
             <img src={PORTRAIT(l)} alt="" draggable={false} />
             <b>{tt.looks[l]}</b>
@@ -36,7 +36,7 @@ export function TogetherPanel({ onClose }: { onClose: () => void }) {
   const [mode, setMode] = useState<'start' | 'join'>('start');
   const [digits, setDigits] = useState('');
   const animal = useGame((s) => (s.save.mpAnimal as Animal) ?? 'kelinci');
-  const myLookNow = useGame((s) => (s.save.mpChar as Look) ?? 'monster');
+  const myLookNow = useGame((s) => playerLook(s.save.mpChar, true));
   const inWorld = useGame((s) => s.screen === 'playing');
   const list = Object.values(net.friends);
   const host = net.friends.h;

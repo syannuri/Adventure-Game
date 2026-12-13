@@ -607,7 +607,7 @@ export const en = {
     raceLater: 'Later',
     racePlace: (n: number) => (n === 1 ? '1st place!' : n === 2 ? '2nd place!' : n === 3 ? '3rd place!' : `${n}th place!`),
     lookPick: 'Show up as',
-    looks: { anet: 'Anet', monster: 'Leaf Monster' } as Record<string, string>,
+    looks: { anet: 'Anet', monster: 'Leaf Monster', kusut: 'Grumble' } as Record<string, string>,
     title: 'Play Together',
     intro: 'Play with friends in the same world! First, pick your animal.',
     pick: 'Your animal',

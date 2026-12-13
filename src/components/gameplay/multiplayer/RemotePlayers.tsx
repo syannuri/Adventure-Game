@@ -10,7 +10,8 @@ import { AnettModel, type AnettRig } from '../../characters/Anett/AnettModel';
 import { AnettAnimator } from '../../characters/Anett/AnettAnimator';
 import type { AnimState } from '../../characters/Anett/AnettAnimations';
 import { EquippedContext } from '../../characters/Anett/equipped';
-import { MONSTER_URL, MonsterBody, type BodyMotion } from '../../characters/Monster/Monster';
+import { MONSTER_URL, type BodyMotion } from '../../characters/Monster/Monster';
+import { HERO_DIMS, HeroBody } from '../../characters/HeroBody';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { animalInfo, emoteInfo, friendName, localEmote, remotes, useNet, worldKey, type Friend, type Sample } from '../../../systems/net/session';
@@ -191,7 +192,8 @@ function FriendAnet({ friend }: { friend: Friend }) {
   const info = animalInfo(friend.animal);
   const name = friendName(friend);
   const tag = useMemo(() => nameTagTexture(info.emoji, name, info.color), [info, name]);
-  const monster = friend.char !== 'anet';
+  const look = friend.char ?? 'monster';
+  const dims = HERO_DIMS[look] ?? HERO_DIMS.monster;
   const st = useRef({ x: 0, y: 0, z: 0, f: 0, sp: 0, wheel: 0, init: false, emoteAt: 0, pick: { a: null as unknown as Sample, b: null as unknown as Sample, k: 1 } });
   /** handed to the body every frame */
   const mo = useRef<BodyMotion>({ sp: 0, air: false, vy: 0, pose: null, emote: null });
@@ -266,7 +268,7 @@ function FriendAnet({ friend }: { friend: Friend }) {
     m.emote = emo;
     blob.current.visible = !b.air && !b.pose;
     // make room for the champion's crown under the name tag
-    const tagY = (monster ? 1.66 : 2.02) + (b.cr && b.pose && monster ? 0.32 : 0);
+    const tagY = dims.tag + (b.cr && b.pose && look !== 'anet' ? 0.32 : 0);
     tagRef.current.position.y += (tagY - tagRef.current.position.y) * damp(8, dt);
   });
 
@@ -274,16 +276,16 @@ function FriendAnet({ friend }: { friend: Friend }) {
     <group ref={group} visible={false}>
       <FriendJeep paint={friend.paint} jd={friend.jd} jeepRef={jeep} spins={wheelSpins} />
       <group ref={body} name={'friend-' + friend.id}>
-        {monster ? <MonsterBody motion={motion} /> : <AnetBody motion={motion} eq={friend.eq} />}
+        {look !== 'anet' ? <HeroBody look={look} motion={motion} eq={friend.eq} /> : <AnetBody motion={motion} eq={friend.eq} />}
         <mesh ref={blob} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]} renderOrder={-1}>
-          <planeGeometry args={monster ? [0.85, 0.6] : [0.62, 0.5]} />
+          <planeGeometry args={dims.blob} />
           <meshBasicMaterial map={blobTex} color="#2a1a30" transparent opacity={0.3} depthWrite={false} />
         </mesh>
-        <sprite ref={tagRef} position={[0, monster ? 1.66 : 2.02, 0]} scale={[1.3, 0.39, 1]} renderOrder={19}>
+        <sprite ref={tagRef} position={[0, dims.tag, 0]} scale={[1.3, 0.39, 1]} renderOrder={19}>
           <spriteMaterial map={tag} transparent depthTest={false} depthWrite={false} />
         </sprite>
-        <EmoteBubble source={() => remotes.get(friend.id)?.emote ?? null} height={monster ? 2.1 : 2.62} />
-        <Crown show={() => !!lastOf(friend.id)?.cr} height={monster ? 1.26 : 1.47} seated={() => !!lastOf(friend.id)?.pose} seatDrop={monster ? -0.3 : 0.1} />
+        <EmoteBubble source={() => remotes.get(friend.id)?.emote ?? null} height={dims.bubble} />
+        <Crown show={() => !!lastOf(friend.id)?.cr} height={dims.crown} seated={() => !!lastOf(friend.id)?.pose} seatDrop={dims.seatDrop} />
       </group>
     </group>
   );
