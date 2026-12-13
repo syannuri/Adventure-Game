@@ -63,6 +63,12 @@ export interface SaveData {
   bugBest?: number;
   bugWon?: boolean;
   runBest?: number;
+  /** the Candy Play Zone: Jelly Drop won and best time, best quiz score, Gumball Dodge won and best time */
+  jellyWon?: boolean;
+  jellyBest?: number;
+  quizBest?: number;
+  dodgeWon?: boolean;
+  dodgeBest?: number;
   /** the record board at the jeep race start: fastest finishes (yours and friends') */
   raceRecords?: RaceRecord[];
   /** let all the wish lanterns fly at the night festival (acorns once) */

@@ -2,13 +2,14 @@
 import { useMemo } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { distToPath, distToRiver, FIELD, RIVER, RIVER_LEVEL, RIVER_W, terrainHeight } from './layout';
+import { distToPath, distToRiver, DODGE, FIELD, JELLY, QUIZ, ZONE, RIVER, RIVER_LEVEL, RIVER_W, terrainHeight } from './layout';
 import { mulberry32, smoothstep } from '../../../utils/math';
 
 export function CandyTerrain() {
   const geo = useMemo(() => {
-    const size = 150;
-    const seg = 190;
+    // the village (±75) plus the Candy Play Zone in the south-west
+    const size = 200;
+    const seg = 250;
     const g = new THREE.PlaneGeometry(size, size, seg, seg);
     g.rotateX(-Math.PI / 2);
     const pos = g.attributes.position as THREE.BufferAttribute;
@@ -33,7 +34,19 @@ export function CandyTerrain() {
       c.copy(mint).lerp(pink, smoothstep(0.35, 0.65, n)).lerp(lilac, smoothstep(0.7, 0.95, n2) * 0.6);
       c.offsetHSL(0, 0, (rnd() - 0.5) * 0.02);
       const r = Math.hypot(x, z);
-      c.lerp(hill, smoothstep(33, 52, r) * 0.75);
+      const dZ = Math.hypot(x - ZONE.x, z - ZONE.z);
+      c.lerp(hill, Math.min(smoothstep(33, 52, r), smoothstep(ZONE.r, ZONE.r + 14, dZ)) * 0.75);
+      // the play zone: a lilac lawn, a pink sugar ring round the syrup pool and a striped arena floor
+      if (dZ < ZONE.r + 3) {
+        c.lerp(lilac, (1 - smoothstep(ZONE.r - 6, ZONE.r + 2, dZ)) * 0.35);
+        const dj = Math.hypot(x - JELLY.x, z - JELLY.z);
+        c.lerp(pathEdge, (1 - smoothstep(JELLY.r + 0.4, JELLY.r + 1.6, dj)) * smoothstep(JELLY.r - 0.8, JELLY.r + 0.2, dj) * 0.8);
+        const dd = Math.hypot(x - DODGE.x, z - DODGE.z);
+        const stripe = Math.floor((Math.atan2(z - DODGE.z, x - DODGE.x) / Math.PI) * 8 + 8) % 2;
+        c.lerp(stripe ? path : pink, (1 - smoothstep(DODGE.r - 0.3, DODGE.r + 0.2, dd)) * 0.75);
+        const inStage = Math.abs(x - QUIZ.x) < QUIZ.w / 2 + 1 && Math.abs(z - QUIZ.z) < QUIZ.d / 2 + 1;
+        if (inStage) c.lerp(path, 0.5);
+      }
       c.lerp(field, (1 - smoothstep(FIELD.r - 1.5, FIELD.r + 1.5, Math.hypot(x - FIELD.x, z - FIELD.z))) * 0.7);
       const dp = distToPath(x, z);
       c.lerp(pathEdge, (1 - smoothstep(1.5, 2.3, dp)) * 0.5);

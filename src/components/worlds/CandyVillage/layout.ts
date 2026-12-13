@@ -76,6 +76,32 @@ export const PATHS: [number, number][][] = [
   ],
 ];
 
+/**
+ * Zona Main Permen (Candy Play Zone): a party-games plaza beyond the gumdrop hills in the south-west,
+ * reached by a cream path from the village gate. MC Mochi hosts three challenges there: the Jelly Drop
+ * (wobbly jelly tiles over a syrup pool that fall after you step on them), the True-or-False Candy Quiz
+ * on a stage with a ✔ half and a ✘ half, and Gumball Dodge (giant gumballs rolling across an arena).
+ */
+export const ZONE = { x: -50, z: 32, r: 21 };
+export const ZONE_PATH: [number, number][] = [
+  [0.2, 21],
+  [-10, 23.5],
+  [-20, 26.5],
+  [-30, 29.5],
+  [-37, 31],
+];
+PATHS.push(ZONE_PATH);
+/** the syrup pool and its jelly tiles */
+export const JELLY = { x: -51, z: 19.5, r: 6.4 };
+/** the quiz stage: a rectangle w (along x) by d (along z); the ✔ half is the west half */
+export const QUIZ = { x: -45, z: 44.5, w: 11, d: 6.5 };
+/** the gumball arena */
+export const DODGE = { x: -62, z: 34, r: 6.5 };
+/** MC Mochi stands in front of the quiz stage; the start buttons of the other two games stand beside them */
+export const MOCHI = { x: -42.2, z: 39.4 };
+export const JELLY_BTN = { x: -44, z: 23.5 };
+export const DODGE_BTN = { x: -54.4, z: 36.6 };
+
 function distToSegment(px: number, pz: number, ax: number, az: number, bx: number, bz: number) {
   const dx = bx - ax;
   const dz = bz - az;
@@ -94,13 +120,26 @@ export function distToPath(x: number, z: number) {
 }
 export const distToRiver = (x: number, z: number) => distToLine(x, z, RIVER);
 
+export const distToZonePath = (x: number, z: number) => distToLine(x, z, ZONE_PATH);
+export const inZone = (x: number, z: number, pad = 0) => Math.hypot(x - ZONE.x, z - ZONE.z) < ZONE.r + pad;
+/** the jelly pool floor (falling in lands here) and the height of the jelly tiles' tops */
+export const POOL_FLOOR = -1.7;
+export const SYRUP_LEVEL = -1.25;
+
 export function terrainHeight(x: number, z: number) {
   const r = Math.hypot(x, z);
   let h = Math.sin(x * 0.09 + 0.6) * 0.45 + Math.cos(z * 0.08) * 0.4 + Math.sin((x - z) * 0.13) * 0.18;
   // flat village square around the bakery and the sorting machine
   h *= lerp(0.15, 1, smoothstep(5, 14, Math.hypot(x - (BAKERY.x - 3), z - BAKERY.z)));
-  // soft gumdrop hills around the edge
-  h += smoothstep(32, 56, r) * 8;
+  // soft gumdrop hills around the edge, opened up for the Candy Play Zone and its path
+  const dZ = Math.hypot(x - ZONE.x, z - ZONE.z);
+  h += smoothstep(32, 56, r) * 8 * Math.min(smoothstep(ZONE.r - 1, ZONE.r + 16, dZ), r > 26 ? smoothstep(3.2, 13, distToZonePath(x, z)) : 1);
+  // the play zone is flat, with a round syrup pool under the jelly tiles
+  if (dZ < ZONE.r + 8) {
+    h *= lerp(0.1, 1, smoothstep(ZONE.r - 3, ZONE.r + 6, dZ));
+    const dj = Math.hypot(x - JELLY.x, z - JELLY.z);
+    h = lerp(h, POOL_FLOOR, 1 - smoothstep(JELLY.r - 0.6, JELLY.r + 0.5, dj));
+  }
   // Sugar Cake Hill north of the river
   h += (1 - smoothstep(2, 9, Math.hypot(x + 6.5, z + 27))) * 1.6;
   // shallow chocolate river bed
@@ -200,6 +239,8 @@ const KEEP_CLEAR: { x: number; z: number; r: number }[] = [
 ];
 
 const clearAt = (x: number, z: number, extra = 0) =>
+  !inZone(x, z, 1.5 + extra) &&
+  distToZonePath(x, z) > 2.6 + extra &&
   KEEP_CLEAR.every((k) => Math.hypot(x - k.x, z - k.z) > k.r + extra) && distToPath(x, z) > 2.4 + extra && distToRiver(x, z) > RIVER_W + 0.8 + extra;
 
 export interface Prop {
@@ -236,8 +277,25 @@ const inField = (x: number, z: number) => Math.hypot(x - FIELD.x, z - FIELD.z) <
 /** Candy cane garden (north-east, across the river). */
 export const CANE_GARDEN = { x: 20, z: -25, r: 7 };
 
-export const LOLLIPOPS = [...placeMany(101, 46, 9, 36, 0.4, 3.2, 0.9, 1.6, (x, z) => !inField(x, z)), ...placeMany(102, 70, 37, 52, 0, 3, 1.4, 2.4)];
-export const GUMDROPS = placeMany(103, 90, 5, 40, 0.1, 1.5, 0.5, 1.1, (x, z) => !inField(x, z));
+/** decoration in a ring round the play zone (it sits outside the village circle) */
+function zoneRing(seed: number, count: number, rMin: number, rMax: number, minDist: number, sMin: number, sMax: number): Prop[] {
+  const rnd = mulberry32(seed);
+  const out: Prop[] = [];
+  let guard = 0;
+  while (out.length < count && guard++ < count * 40) {
+    const a = rnd() * Math.PI * 2;
+    const rr = rMin + rnd() * (rMax - rMin);
+    const x = ZONE.x + Math.cos(a) * rr;
+    const z = ZONE.z + Math.sin(a) * rr;
+    const s = sMin + rnd() * (sMax - sMin);
+    if (Math.hypot(x, z) < 40 || distToZonePath(x, z) < 3 + s * 0.5) continue;
+    if (out.some((o) => Math.hypot(o.x - x, o.z - z) < minDist * (o.s + s) * 0.5)) continue;
+    out.push({ x, z, s, c: rnd(), rot: rnd() * Math.PI * 2, v: Math.floor(rnd() * 4) });
+  }
+  return out;
+}
+export const LOLLIPOPS = [...placeMany(101, 46, 9, 36, 0.4, 3.2, 0.9, 1.6, (x, z) => !inField(x, z)), ...placeMany(102, 70, 37, 52, 0, 3, 1.4, 2.4), ...zoneRing(107, 70, ZONE.r + 0.5, ZONE.r + 16, 3, 1.4, 2.4)];
+export const GUMDROPS = [...placeMany(103, 90, 5, 40, 0.1, 1.5, 0.5, 1.1, (x, z) => !inField(x, z)), ...zoneRing(108, 40, ZONE.r - 0.5, ZONE.r + 6, 1.6, 0.6, 1.2)];
 export const CANES = [
   ...placeMany(104, 26, 6, 38, 0.3, 2, 0.8, 1.3, (x, z) => !inField(x, z) && Math.hypot(x - CANE_GARDEN.x, z - CANE_GARDEN.z) > CANE_GARDEN.r),
   // the garden itself: a ring of tall candy canes
@@ -264,6 +322,22 @@ export const STRAWBERRIES: Prop[] = (() => {
   return out;
 })();
 export const SPRINKLES = placeMany(106, 1400, 0, 44, -2.2, 0, 0.6, 1.4);
+/** sprinkles on the play zone's lawn (kept off the pool and the stage) */
+export const ZONE_SPRINKLES: Prop[] = (() => {
+  const rnd = mulberry32(109);
+  const out: Prop[] = [];
+  for (let i = 0; i < 900 && out.length < 500; i++) {
+    const a = rnd() * Math.PI * 2;
+    const rr = Math.sqrt(rnd()) * ZONE.r;
+    const x = ZONE.x + Math.cos(a) * rr;
+    const z = ZONE.z + Math.sin(a) * rr;
+    if (Math.hypot(x - JELLY.x, z - JELLY.z) < JELLY.r + 1) continue;
+    if (Math.abs(x - QUIZ.x) < QUIZ.w / 2 + 0.6 && Math.abs(z - QUIZ.z) < QUIZ.d / 2 + 0.6) continue;
+    if (Math.hypot(x - DODGE.x, z - DODGE.z) < DODGE.r + 0.6) continue;
+    out.push({ x, z, s: 0.6 + rnd() * 0.8, c: rnd(), rot: rnd() * Math.PI * 2, v: 0 });
+  }
+  return out;
+})();
 export const ICE_CREAMS = [
   { x: -30, z: -30, s: 3.2 },
   { x: 33, z: 22, s: 2.8 },
@@ -277,6 +351,51 @@ export const HOUSES = [
   { x: -10.5, z: 14, s: 0.95, rot: 2.6, c: 2 },
   { x: 11.5, z: 15, s: 1, rot: -2.4, c: 3 },
 ];
+
+/** nearest point on the zone path */
+function nearestOnZonePath(x: number, z: number) {
+  let best = { x: ZONE_PATH[0][0], z: ZONE_PATH[0][1], d: Infinity };
+  for (let i = 0; i < ZONE_PATH.length - 1; i++) {
+    const [ax, az] = ZONE_PATH[i];
+    const [bx, bz] = ZONE_PATH[i + 1];
+    const dx = bx - ax;
+    const dz = bz - az;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+    const px = ax + dx * t;
+    const pz = az + dz * t;
+    const d = Math.hypot(x - px, z - pz);
+    if (d < best.d) best = { x: px, z: pz, d };
+  }
+  return best;
+}
+const VILLAGE_R = 40;
+const PATH_ROOM = 2.8;
+/** play area = the village circle + the path + the play zone; pulls a point back inside */
+export function clampCandyBounds(pos: { x: number; z: number }) {
+  const r = Math.hypot(pos.x, pos.z);
+  if (r <= VILLAGE_R) return;
+  const dz = Math.hypot(pos.x - ZONE.x, pos.z - ZONE.z);
+  const zr = ZONE.r - 1;
+  if (dz <= zr) return;
+  const n = nearestOnZonePath(pos.x, pos.z);
+  if (n.d <= PATH_ROOM) return;
+  const opts = [
+    { x: (pos.x * VILLAGE_R) / r, z: (pos.z * VILLAGE_R) / r },
+    { x: ZONE.x + ((pos.x - ZONE.x) * zr) / dz, z: ZONE.z + ((pos.z - ZONE.z) * zr) / dz },
+    { x: n.x + ((pos.x - n.x) * PATH_ROOM) / n.d, z: n.z + ((pos.z - n.z) * PATH_ROOM) / n.d },
+  ];
+  let best = opts[0];
+  let bd = Infinity;
+  for (const o of opts) {
+    const d = Math.hypot(o.x - pos.x, o.z - pos.z);
+    if (d < bd) {
+      bd = d;
+      best = o;
+    }
+  }
+  pos.x = best.x;
+  pos.z = best.z;
+}
 
 export function buildCandyPhysics(): WorldPhysics {
   const colliders: CircleCollider[] = [
@@ -294,12 +413,16 @@ export function buildCandyPhysics(): WorldPhysics {
     { x: SORT.x, z: SORT.z - 3, r: 1.4 },
     ...SORT_CANDIES.map((c) => ({ x: c.x, z: c.z, r: 0.26 })),
     ...GIFTS.map((g) => ({ x: g.x, z: g.z, r: 0.5 })),
+    { x: MOCHI.x, z: MOCHI.z, r: 0.45 },
+    { x: JELLY_BTN.x, z: JELLY_BTN.z, r: 0.5 },
+    { x: DODGE_BTN.x, z: DODGE_BTN.z, r: 0.5 },
   ];
   return {
     height: terrainHeight,
     colliders,
     platforms: [...PLATFORMS, ...BRIDGE_PLATFORMS],
     boundaryRadius: 40,
+    clampBounds: clampCandyBounds,
     surfaceAt: (x, z) => (distToRiver(x, z) < RIVER_W ? 'dirt' : distToPath(x, z) < 1.6 ? 'dirt' : 'grass'),
   };
 }

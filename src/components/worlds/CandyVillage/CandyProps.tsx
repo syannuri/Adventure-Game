@@ -171,9 +171,9 @@ export function Strawberries() {
 
 const SPRINKLE_COLORS = ['#ff5fa2', '#ffd23f', '#4cc9f0', '#7ee081', '#ffffff', '#a77bff'].map((c) => new THREE.Color(c));
 
-export function GroundSprinkles({ count }: { count: number }) {
+export function GroundSprinkles({ count, from = SPRINKLES }: { count: number; from?: Prop[] }) {
   const ref = useRef<THREE.InstancedMesh>(null);
-  const items = useMemo(() => SPRINKLES.slice(0, count), [count]);
+  const items = useMemo(() => from.slice(0, count), [count, from]);
   const geo = useMemo(() => new THREE.CapsuleGeometry(0.025, 0.09, 2, 6).rotateZ(Math.PI / 2), []);
   const ys = useMemo(() => items.map((s) => terrainHeight(s.x, s.z) + 0.02), [items]);
   const y = useMemo(() => (i: number) => ys[i], [ys]);

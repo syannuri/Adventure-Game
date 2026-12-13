@@ -26,7 +26,39 @@ export const SPEAKERS: Record<DialogueLine['speaker'], { name: string; color: st
   koro: { name: 'Grandpa Koro', color: '#3f8f3a' },
   tita: { name: 'Tita the Hedgehog', color: '#c06a2a' },
   rio: { name: 'Coach Rio', color: '#d9661f' },
+  mochi: { name: 'MC Mochi', color: '#e0458f' },
 };
+
+/** MC Mochi: a soft marshmallow-white bunny with a pink-and-white striped top hat and a lollipop microphone. */
+export function MochiPortrait() {
+  return (
+    <svg viewBox="0 0 100 100">
+      <rect width="100" height="100" fill="#ffe3f2" />
+      <path d="M14 100 C16 82 30 76 50 76 C70 76 84 82 86 100Z" fill="#ff6fae" />
+      <path d="M44 76 L50 86 L56 76Z" fill="#ffffff" />
+      <ellipse cx="36" cy="24" rx="7" ry="18" fill="#fff8f2" transform="rotate(-12 36 24)" />
+      <ellipse cx="64" cy="24" rx="7" ry="18" fill="#fff8f2" transform="rotate(12 64 24)" />
+      <ellipse cx="36" cy="24" rx="3.5" ry="12" fill="#ffc4e1" transform="rotate(-12 36 24)" />
+      <ellipse cx="64" cy="24" rx="3.5" ry="12" fill="#ffc4e1" transform="rotate(12 64 24)" />
+      <circle cx="50" cy="54" r="25" fill="#fff8f2" />
+      <circle cx="41" cy="51" r="3.6" fill="#2a1c18" />
+      <circle cx="59" cy="51" r="3.6" fill="#2a1c18" />
+      <circle cx="42.2" cy="49.8" r="1.2" fill="#fff" />
+      <circle cx="60.2" cy="49.8" r="1.2" fill="#fff" />
+      <ellipse cx="50" cy="60" rx="3.4" ry="2.4" fill="#ff8fb3" />
+      <path d="M43 65 Q50 72 57 65" stroke="#2a1c18" strokeWidth="2" fill="none" strokeLinecap="round" />
+      <ellipse cx="33" cy="61" rx="4.5" ry="2.6" fill="#ff9fc4" opacity="0.8" />
+      <ellipse cx="67" cy="61" rx="4.5" ry="2.6" fill="#ff9fc4" opacity="0.8" />
+      <rect x="36" y="27" width="28" height="4" rx="2" fill="#e0458f" />
+      <rect x="40" y="10" width="20" height="18" rx="2" fill="#ffffff" />
+      <rect x="44" y="10" width="4" height="18" fill="#ff6fae" />
+      <rect x="52" y="10" width="4" height="18" fill="#ff6fae" />
+      <line x1="80" y1="96" x2="80" y2="70" stroke="#ffffff" strokeWidth="3" />
+      <circle cx="80" cy="64" r="8" fill="#ffcf3a" />
+      <path d="M74 64 Q80 58 86 64 Q80 70 74 64" fill="#ff6fae" />
+    </svg>
+  );
+}
 
 /** Grandpa Koro: an old green frog fisherman with a straw hat and round glasses. */
 export function KoroPortrait() {
@@ -382,5 +414,7 @@ export function Portrait({ speaker }: { speaker: DialogueLine['speaker'] }) {
       return <TitaPortrait />;
     case 'rio':
       return <RioPortrait />;
+    case 'mochi':
+      return <MochiPortrait />;
   }
 }

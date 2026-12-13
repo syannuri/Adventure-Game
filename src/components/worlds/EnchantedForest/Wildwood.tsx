@@ -15,6 +15,7 @@ import { useGame } from '../../../systems/store';
 import { angleDelta, damp } from '../../../utils/math';
 import { tr } from '../../../i18n';
 import { toast } from '../../gameplay/sidequests/wildCommon';
+import { signTexture } from '../../effects/signTexture';
 
 // ------------------------------------------------------------------ hosts
 
@@ -25,21 +26,21 @@ export const hostPose: Record<'koro' | 'tita' | 'rio', { cheer: boolean; face?: 
   rio: { cheer: false },
 };
 
-function Host({ id, species, cloth, x, z, face, extra }: { id: keyof typeof hostPose; species: Species; cloth: string; x: number; z: number; face: number; extra?: React.ReactNode }) {
+export function Host({ pose, species, cloth, x, z, face, extra, ground = terrainHeight }: { pose: { cheer: boolean; face?: number }; species: Species; cloth: string; x: number; z: number; face: number; extra?: React.ReactNode; ground?: (x: number, z: number) => number }) {
   const parts = useRef<Parts | null>(null);
   const root = useRef<THREE.Group>(null!);
   const v = useMemo(() => ({ species, x: 0, z: 0, face: 0, act: 'watch' as const, scale: 1.45, cloth, phase: 0.2 }), [species, cloth]);
   const st = useRef({ face });
-  const y = terrainHeight(x, z);
+  const y = ground(x, z);
   useFrame(({ clock }, dt) => {
     const p = parts.current;
     if (!p) return;
     const t = clock.elapsedTime;
     const near = Math.hypot(player.position.x - x, player.position.z - z) < 7;
-    const want = hostPose[id].face ?? (near ? Math.atan2(player.position.x - x, player.position.z - z) : face);
+    const want = pose.face ?? (near ? Math.atan2(player.position.x - x, player.position.z - z) : face);
     st.current.face += angleDelta(st.current.face, want) * damp(4, dt);
     root.current.rotation.y = st.current.face;
-    const cheer = hostPose[id].cheer;
+    const cheer = pose.cheer;
     const hop = cheer ? Math.abs(Math.sin(t * 9)) * 0.22 : Math.abs(Math.sin(t * 2 + x)) * 0.04;
     p.root.position.set(0, hop, 0);
     p.armL.rotation.set(0, 0, cheer ? 2.6 + Math.sin(t * 12) * 0.3 : 0.35 + Math.sin(t * 1.7) * 0.08);
@@ -118,46 +119,15 @@ const RioExtra = (
 
 // ------------------------------------------------------------------ signs
 
-function signTexture(lines: string[], bg = '#7a4a2a', fg = '#fff4d6') {
-  const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 256;
-  const g = c.getContext('2d')!;
-  g.fillStyle = bg;
-  g.fillRect(0, 0, 512, 256);
-  g.strokeStyle = 'rgba(0,0,0,0.25)';
-  g.lineWidth = 6;
-  for (let y = 40; y < 256; y += 64) {
-    g.beginPath();
-    g.moveTo(0, y);
-    g.lineTo(512, y);
-    g.stroke();
-  }
-  g.fillStyle = fg;
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  lines.forEach((l, i) => {
-    // shrink the text until it fits the board
-    let size = i === 0 ? 76 : 44;
-    do g.font = `bold ${size}px sans-serif`;
-    while (g.measureText(l).width > 470 && --size > 12);
-    g.fillText(l, 256, lines.length === 1 ? 128 : 88 + i * 92);
-  });
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
-  return t;
-}
-
-function Sign({ x, z, rot, lines, w = 2.2, h = 1.1, post = 1.4 }: { x: number; z: number; rot: number; lines: string[]; w?: number; h?: number; post?: number }) {
+export function Sign({ x, z, rot, lines, w = 2.2, h = 1.1, post = 1.4, bg, fg, wood = '#6b4428', frame = '#5a3820', ground = terrainHeight }: { x: number; z: number; rot: number; lines: string[]; w?: number; h?: number; post?: number; bg?: string; fg?: string; wood?: string; frame?: string; ground?: (x: number, z: number) => number }) {
   const lang = useGame((s) => s.save.settings.language);
-  const tex = useMemo(() => signTexture(lines), [lines.join('|'), lang]); // eslint-disable-line react-hooks/exhaustive-deps
+  const tex = useMemo(() => signTexture(lines, bg, fg), [lines.join('|'), lang, bg, fg]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <group position={[x, terrainHeight(x, z), z]} rotation-y={rot}>
+    <group position={[x, ground(x, z), z]} rotation-y={rot}>
       {[-w * 0.38, w * 0.38].map((px) => (
         <mesh key={px} position={[px, post / 2, 0]} castShadow>
           <cylinderGeometry args={[0.07, 0.09, post, 8]} />
-          <meshStandardMaterial color="#6b4428" />
+          <meshStandardMaterial color={wood} />
         </mesh>
       ))}
       <mesh position={[0, post + h / 2 - 0.15, 0.06]} castShadow>
@@ -166,7 +136,7 @@ function Sign({ x, z, rot, lines, w = 2.2, h = 1.1, post = 1.4 }: { x: number; z
       </mesh>
       <mesh position={[0, post + h / 2 - 0.15, -0.0]}>
         <boxGeometry args={[w + 0.1, h + 0.1, 0.06]} />
-        <meshStandardMaterial color="#5a3820" />
+        <meshStandardMaterial color={frame} />
       </mesh>
     </group>
   );
@@ -382,9 +352,9 @@ export function Wildwood() {
       <Sign x={PIER.x0 + 1.4} z={PIER.z - 2.6} rot={Math.PI / 2} lines={[t.fishSign]} w={1.8} h={0.7} post={1.1} />
       <Sign x={TITA.x + 1.4} z={TITA.z - 1.6} rot={Math.PI / 2} lines={[t.bugSign]} w={1.8} h={0.7} post={1.1} />
       <Sign x={RIO.x + 1.6} z={RIO.z - 1.4} rot={Math.PI / 2} lines={[t.runSign]} w={1.8} h={0.7} post={1.1} />
-      <Host id="koro" species="frog" cloth="#4aa8ff" x={KORO.x} z={KORO.z} face={Math.PI / 2} extra={KoroExtra} />
-      <Host id="tita" species="hedgehog" cloth="#ffd23f" x={TITA.x} z={TITA.z} face={Math.PI / 2 + 0.4} extra={TitaExtra} />
-      <Host id="rio" species="fox" cloth="#2fbf8f" x={RIO.x} z={RIO.z} face={Math.PI / 2 + 0.5} extra={RioExtra} />
+      <Host pose={hostPose.koro} species="frog" cloth="#4aa8ff" x={KORO.x} z={KORO.z} face={Math.PI / 2} extra={KoroExtra} />
+      <Host pose={hostPose.tita} species="hedgehog" cloth="#ffd23f" x={TITA.x} z={TITA.z} face={Math.PI / 2 + 0.4} extra={TitaExtra} />
+      <Host pose={hostPose.rio} species="fox" cloth="#2fbf8f" x={RIO.x} z={RIO.z} face={Math.PI / 2 + 0.5} extra={RioExtra} />
     </group>
   );
 }

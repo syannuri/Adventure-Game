@@ -247,6 +247,21 @@ Optional extras: 20 peppermints, 3 gift boxes, and new achievements (Candy Hero,
 Peppermint Collector). **Play** on the main menu continues with the first world that isn't finished yet.
 Progress (completed worlds, Magic Stars, achievements, best scores, settings) is saved in browser storage.
 
+**Candy Play Zone (Zona Main Permen): three party challenges with MC Mochi.** A sprinkle path leaves the village
+to the west, under a rainbow arch on candy-cane pillars, onto a lilac party lawn with balloons. MC Mochi, a
+marshmallow bunny with a striped top hat and a lollipop microphone, hosts. A bunny, a kitty and a mouse play every
+game alongside Anet. The games are original, in the spirit of the party game zones in multiplayer life games:
+- *Jelly Drop:* touch the pink button. 37 wobbly jelly tiles float over a strawberry-syrup pool. A tile wobbles
+  as soon as someone stands on it and drops a moment later, and more tiles crumble as time goes on. Keep hopping
+  to fresh tiles: stay up for 45 seconds, or be the last one standing. Falling in is just a "plop!" onto the rim.
+- *True-or-False Candy Quiz:* talk to Mochi. A sentence appears on the big board ("Bees make honey.",
+  "Carrots grow on tall trees."). Run to the green ✔ half of the stage if it is true, or the red ✘ half if it is
+  false, before the 7-second timer ends. Eight questions from twenty; 6 right wins. The best score is saved.
+- *Gumball Dodge:* touch the blue button by the candy-cane arena. Giant gumballs roll in from the fence, faster
+  and more often. Run aside or jump over them. A bump is a little hop back and costs one of three hearts. Last
+  40 seconds to win.
+- Each first win gives a badge (*Jelly Jumper*, *Candy Quiz Whiz*, *Gumball Dodger*) and 6 acorns.
+
 ## World 3 – Crystal Cave
 
 **Mission:** help Drako the baby dragon light up his cave again.
