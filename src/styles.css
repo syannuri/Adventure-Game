@@ -1319,6 +1319,11 @@ body.hud-busy .help-btn { display: none; }
   .hud-top.busy .counters { flex-direction: column; }
   .hud-top.busy .minimap { width: 64px; height: 64px; }
   .toasts { top: 120px; }
+  .toasts .toast:not(:last-child) { display: none; }
+  .toast { padding: 4px 12px 4px 5px; gap: 8px; }
+  .toast .badge { width: 28px; height: 28px; font-size: 16px; }
+  .toast b { font-size: 11px; }
+  .prompt.mini { bottom: calc(max(22px, env(safe-area-inset-bottom)) + 168px); }
   .toasts.busy { top: calc(max(8px, env(safe-area-inset-top)) + 58px); }
   .toast span { font-size: 14px; }
 }
