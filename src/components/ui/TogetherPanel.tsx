@@ -8,9 +8,9 @@ import { LOOKS, playerLook, ANIMALS, animalInfo, friendName, hostRoom, joinRoom,
 import { useT } from '../../i18n/useT';
 import { followFriend, worldLabel } from './FriendsHud';
 
-const PORTRAIT = (look: Look) => `${import.meta.env.BASE_URL}portraits/${LOOKS.includes(look) ? look : 'monster'}.webp`;
+const PORTRAIT = (look: Look) => `${import.meta.env.BASE_URL}portraits/${LOOKS.includes(look) ? look : 'kusut'}.webp`;
 
-/** Anet, the leafy monster or Si Kusut: how friends (and the player, while in a room) see you */
+/** Anet or Greg: how friends (and the player, while in a room) see you */
 function LookPicker() {
   const tt = useT().together;
   const look = useGame((s) => playerLook(s.save.mpChar, true));
@@ -103,7 +103,7 @@ export function TogetherPanel({ onClose }: { onClose: () => void }) {
           {list.map((f) => (
             <div key={f.id} className="tg-friend" style={{ borderColor: animalInfo(f.animal).color }}>
               <span className="tg-emoji">
-                <img className="tg-mini" src={PORTRAIT(f.char ?? 'monster')} alt="" />
+                <img className="tg-mini" src={PORTRAIT(f.char ?? 'kusut')} alt="" />
                 {animalInfo(f.animal).emoji}
               </span>
               <b>{friendName(f)}</b>

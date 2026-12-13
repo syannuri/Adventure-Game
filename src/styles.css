@@ -768,7 +768,7 @@ html.ios-full .ui-layer, html.ios-full .menu-backdrop, html.ios-full .game-canva
 @keyframes playShine { 0%, 60% { left: -60%; } 100% { left: 130%; } }
 @keyframes playRing { from { transform: scale(1); opacity: 0.9; } to { transform: scale(1.18, 1.35); opacity: 0; } }
 
-/* "Play as": Anet or the leafy monster */
+/* "Play as": Anet or Greg */
 .home-hero { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; animation: popIn 0.5s cubic-bezier(0.2, 1.5, 0.4, 1) 0.16s both; }
 .home-hero-label { font-weight: 800; font-size: 14px; color: #3b1a78; text-shadow: 0 1px 0 rgba(255, 255, 255, 0.7); }
 .home-hero-btn { display: inline-flex; align-items: center; gap: 7px; height: 50px; padding: 0 14px 0 4px; border-radius: 999px; border: 3px solid rgba(255, 255, 255, 0.9); background: linear-gradient(140deg, rgba(255, 255, 255, 0.86), rgba(255, 255, 255, 0.6)); font-family: inherit; cursor: pointer; box-shadow: 0 6px 16px rgba(59, 26, 120, 0.14); transition: transform 0.15s, border-color 0.15s; }
@@ -1145,7 +1145,7 @@ html.ios-full .ui-layer, html.ios-full .menu-backdrop, html.ios-full .game-canva
 @media (orientation: portrait) and (max-width: 699px) {
   .friends-hud { top: calc(max(12px, env(safe-area-inset-top)) + 150px); }
 }
-.tg-looks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+.tg-looks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
 .tg-looks .tg-look { flex-direction: column; justify-content: center; gap: 4px; padding: 6px 4px; text-align: center; }
 .tg-looks .tg-look b { font-size: 15px; text-align: center; }
 .tg-look { display: flex; align-items: center; gap: 10px; padding: 6px 12px 6px 6px; border-radius: 20px; border: 3px solid rgba(43, 35, 80, 0.12); background: #fff; cursor: pointer; font-family: inherit; transition: transform 0.15s; }

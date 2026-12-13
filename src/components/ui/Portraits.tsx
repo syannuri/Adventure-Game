@@ -21,11 +21,11 @@ export const SPEAKERS: Record<DialogueLine['speaker'], { name: string; color: st
   kiki: { name: 'Kiki the Squirrel', color: '#d9772b' },
   duck: { name: 'Mama Duck', color: '#3a9ec7' },
   dragon: { name: 'Drako the Baby Dragon', color: '#7b5cff' },
-  kusut: { name: 'Grumble', color: '#7a3fb8' },
+  kusut: { name: 'Greg', color: '#7a3fb8' },
   bruno: { name: 'Mr Bruno Bear', color: '#b0452e' },
 };
 
-/** Si Kusut: a round, fuzzy purple monster with little yellow horns and big eyes (cheeky, not scary). */
+/** Greg: a round, fuzzy purple monster with little yellow horns and big eyes (cheeky, not scary). */
 export function KusutPortrait({ happy = false }: { happy?: boolean }) {
   return (
     <svg viewBox="0 0 100 100">

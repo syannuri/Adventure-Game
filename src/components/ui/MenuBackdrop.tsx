@@ -206,7 +206,6 @@ const Scene = memo(function Scene() {
  */
 const COVERS = {
   anet: { small: './cover/anet-720.webp', large: './cover/anet-1300.webp' },
-  monster: { small: './cover/monster-720.webp', large: './cover/monster-1300.webp' },
   kusut: { small: './cover/kusut-720.webp', large: './cover/kusut-1300.webp' },
 };
 

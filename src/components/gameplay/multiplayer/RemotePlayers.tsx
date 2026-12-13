@@ -1,20 +1,19 @@
 /**
  * Friends in online play: each friend shows up as Anet (in her own outfit) or as the cute leafy
- * monster, whichever they picked, with an animal name badge over the head. Her movement is smoothed from the samples the network delivers, a little
+ * Greg, whichever they picked, with an animal name badge over the head. Her movement is smoothed from the samples the network delivers, a little
  * in the past so there are always two samples to blend between.
  */
 import { Crown } from '../../characters/Crown/Crown';
 import { useEffect, useMemo, useRef } from 'react';
-import { useGLTF } from '@react-three/drei';
 import { AnettModel, type AnettRig } from '../../characters/Anett/AnettModel';
 import { AnettAnimator } from '../../characters/Anett/AnettAnimator';
 import type { AnimState } from '../../characters/Anett/AnettAnimations';
 import { EquippedContext } from '../../characters/Anett/equipped';
-import { MONSTER_URL, type BodyMotion } from '../../characters/Monster/Monster';
+import type { BodyMotion } from '../../characters/bodyMotion';
 import { HERO_DIMS, HeroBody } from '../../characters/HeroBody';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { animalInfo, emoteInfo, friendName, localEmote, remotes, useNet, worldKey, type Friend, type Sample } from '../../../systems/net/session';
+import { animalInfo, emoteInfo, friendName, localEmote, remotes, useNet, worldKey, type Friend, type Look, type Sample } from '../../../systems/net/session';
 import { player } from '../../../systems/playerState';
 import { useT } from '../../../i18n/useT';
 import { angleDelta, clamp, damp, lerp } from '../../../utils/math';
@@ -192,8 +191,8 @@ function FriendAnet({ friend }: { friend: Friend }) {
   const info = animalInfo(friend.animal);
   const name = friendName(friend);
   const tag = useMemo(() => nameTagTexture(info.emoji, name, info.color), [info, name]);
-  const look = friend.char ?? 'monster';
-  const dims = HERO_DIMS[look] ?? HERO_DIMS.monster;
+  const look: Look = friend.char === 'anet' ? 'anet' : 'kusut';
+  const dims = HERO_DIMS[look];
   const st = useRef({ x: 0, y: 0, z: 0, f: 0, sp: 0, wheel: 0, init: false, emoteAt: 0, pick: { a: null as unknown as Sample, b: null as unknown as Sample, k: 1 } });
   /** handed to the body every frame */
   const mo = useRef<BodyMotion>({ sp: 0, air: false, vy: 0, pose: null, emote: null });
@@ -310,9 +309,6 @@ function OwnBubble() {
 export function RemotePlayers() {
   const online = useNet((s) => s.status === 'online');
   const friends = useNet((s) => s.friends);
-  useEffect(() => {
-    if (online) useGLTF.preload(MONSTER_URL);
-  }, [online]);
   if (!online) return null;
   return (
     <>

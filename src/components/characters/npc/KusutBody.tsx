@@ -12,9 +12,9 @@ import { clamp, damp, smoothstep } from '../../../utils/math';
 import { blush, dark, fur, furDark, horn, pupil, useKusutTufts, white } from './Kusut';
 import { BagCharm, HeadAccessories, type HeadItem, type Place } from '../Anett/Accessories';
 import { EquippedContext } from '../Anett/equipped';
-import type { BodyMotion } from '../Monster/Monster';
+import type { BodyMotion } from '../bodyMotion';
 
-/** the hero's size: about the leafy monster's height */
+/** the hero's size: a little shorter than Anet */
 export const KUSUT_HERO_SCALE = 0.85;
 const BODY_Y = 0.62;
 

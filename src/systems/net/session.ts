@@ -46,9 +46,9 @@ export const EMOTES: { id: EmoteKey; icon: string; anim: AnettEmote | null }[] =
 ];
 export const emoteInfo = (e: string) => EMOTES.find((x) => x.id === e) ?? EMOTES[0];
 
-/** how a player shows up: as Anet, the leafy monster or Si Kusut */
-export type Look = 'anet' | 'monster' | 'kusut';
-export const LOOKS: Look[] = ['anet', 'monster', 'kusut'];
+/** how a player shows up: as Anet or Greg (internally 'kusut'); an old saved 'monster' falls back to the default */
+export type Look = 'anet' | 'kusut';
+export const LOOKS: Look[] = ['anet', 'kusut'];
 
 export interface Friend {
   id: string;
@@ -145,9 +145,9 @@ export function setMyAnimal(a: Animal) {
   patchSave({ mpAnimal: a });
   broadcastProfile();
 }
-/** who the player is: the choice from the menu, or (never chosen) Anet alone and the leafy monster in a room */
+/** who the player is: the choice from the menu, or (never chosen) Anet alone and Greg in a room */
 export function playerLook(saved: string | undefined, online: boolean): Look {
-  return LOOKS.includes(saved as Look) ? (saved as Look) : online ? 'monster' : 'anet';
+  return LOOKS.includes(saved as Look) ? (saved as Look) : online ? 'kusut' : 'anet';
 }
 export function myLook(): Look {
   return playerLook(useGame.getState().save.mpChar, true);

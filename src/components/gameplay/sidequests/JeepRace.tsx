@@ -318,7 +318,7 @@ function GrumbleJeep({ kartRef, kusutRef, spins }: { kartRef: React.RefObject<TH
     m.hub.color.set('#ffd23f');
     m.bar.color.set('#3a2a52');
     m.stitch.color.set('#ffd23f');
-    m.plate.map = plateTexture('KUSUT');
+    m.plate.map = plateTexture('GREG');
     return {
       horn: new THREE.MeshStandardMaterial({ color: '#fff3d6', roughness: 0.5 }),
       pupil: new THREE.MeshStandardMaterial({ color: '#1d1626', roughness: 0.3 }),

@@ -1,5 +1,5 @@
 /**
- * Si Kusut (Grumble): a round, fuzzy purple monster with stubby yellow horns and big eyes. Cheeky
+ * Greg (internally "kusut"): a round, fuzzy purple monster with stubby yellow horns and big eyes. Cheeky
  * and grumpy at first (frown, slanted brows), happy once he becomes Anet's friend. Never scary: soft
  * shapes, pastel colours, little blush on the cheeks. He bounces as he moves.
  */
