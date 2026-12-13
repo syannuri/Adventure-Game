@@ -40,8 +40,12 @@ export const en = {
     beautiful: 'Beautiful',
     fast: 'Fast',
     language: '🌏 Language',
+    camSpeed: '🎥 Camera turn',
+    camSpeeds: { slow: 'Slow', normal: 'Medium', fast: 'Fast' },
+    camMode: '🎥 Camera',
+    camModes: { auto: 'Follows', fixed: 'Fixed' },
     controls:
-      'Keyboard: WASD / arrows to move · Shift (hold) or R to run · Space to jump · E to talk · F wave · G dance · Esc pause · drag the mouse to look around',
+      'Keyboard: WASD / arrows to move · Shift (hold) or R to run · Space to jump · E to talk · F wave · G dance · C camera behind · Esc pause · drag the mouse to look around',
     done: 'Done',
     reset: 'Reset progress',
     resetConfirm: 'Tap again to clear stars and badges',

@@ -57,6 +57,7 @@ export interface AnettControllerProps {
 export function AnettController({ spawn, onAfterMove }: AnettControllerProps) {
   const group = useRef<THREE.Group>(null!);
   const blob = useRef<THREE.Mesh>(null!);
+  const landing = useRef<THREE.Group>(null!);
   const blobTex = useMemo(() => contactShadowTexture(), []);
   const rig = useRef<AnettRig>(null);
   const animator = useMemo(() => new AnettAnimator(), []);
@@ -165,6 +166,7 @@ export function AnettController({ spawn, onAfterMove }: AnettControllerProps) {
       group.current.rotation.y = player.facing;
       blob.current.position.y = 0.02;
       blob.current.scale.setScalar(0.8);
+      landing.current.visible = false;
       onAfterMove?.(dt);
       return;
     }
@@ -370,30 +372,67 @@ export function AnettController({ spawn, onAfterMove }: AnettControllerProps) {
     blob.current.scale.setScalar(Math.max(0.45, 1 - air * 0.35));
     (blob.current.material as THREE.MeshBasicMaterial).opacity = 0.32 * Math.max(0.15, 1 - air * 0.6);
 
+    // landing marker: a soft ring where she will come down (follows her jump arc), so hopping from
+    // pad to pad is easier to aim
+    const lm = landing.current;
+    lm.visible = false;
+    if (!s.grounded && !player.ride && air > 0.45) {
+      let lx = pos.x;
+      let lz = pos.z;
+      let ly = gy;
+      for (let k = 0; k < 2; k++) {
+        const drop = Math.max(0, pos.y - ly);
+        const tl = (s.vy + Math.sqrt(Math.max(0, s.vy * s.vy + 2 * GRAVITY * drop))) / GRAVITY;
+        lx = pos.x + s.hv.x * tl;
+        lz = pos.z + s.hv.y * tl;
+        ly = groundHeightAt(lx, lz, pos.y + 0.05);
+      }
+      if (ly < pos.y - 0.2) {
+        lm.visible = true;
+        lm.position.set(lx, ly + 0.04, lz);
+        const k = Math.min(1, (air - 0.45) * 2.5);
+        lm.scale.setScalar(0.75 + 0.15 * Math.sin(performance.now() * 0.012));
+        lm.children.forEach((c) => (((c as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = 0.75 * k));
+      }
+    }
+
     onAfterMove?.(dt);
   });
 
   return (
-    <group ref={group}>
-      <group visible={!asMonster}>
-        <AnettModel
-          ref={rig}
-          rightHandItem={
-            hasWand ? (
-              <group rotation={[Math.PI * 0.55, 0, 0]} position={[0, -0.02, 0.02]} scale={0.6}>
-                <Wand />
-              </group>
-            ) : null
-          }
-        />
+    <>
+      {/* landing marker, in world space (outside her rotating group) */}
+      <group ref={landing} visible={false}>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} renderOrder={2}>
+          <ringGeometry args={[0.32, 0.42, 28]} />
+          <meshBasicMaterial color="#fff6c8" transparent opacity={0} depthWrite={false} />
+        </mesh>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.005, 0]} renderOrder={2}>
+          <circleGeometry args={[0.09, 16]} />
+          <meshBasicMaterial color="#ffd23f" transparent opacity={0} depthWrite={false} />
+        </mesh>
       </group>
-      {look !== 'anet' && <HeroBody look={look} motion={readOwnMotion} />}
-      <Crown show={() => champion.crown} height={HERO_DIMS[look].crown} seated={() => !!player.ride} seatDrop={HERO_DIMS[look].seatDrop} />
-      {/* small soft contact shadow under the feet (the sun casts the real shadow) */}
-      <mesh ref={blob} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]} renderOrder={-1}>
-        <planeGeometry args={[0.62, 0.5]} />
-        <meshBasicMaterial map={blobTex} color="#2a1a30" transparent opacity={0.32} depthWrite={false} />
-      </mesh>
-    </group>
+      <group ref={group}>
+        <group visible={!asMonster}>
+          <AnettModel
+            ref={rig}
+            rightHandItem={
+              hasWand ? (
+                <group rotation={[Math.PI * 0.55, 0, 0]} position={[0, -0.02, 0.02]} scale={0.6}>
+                  <Wand />
+                </group>
+              ) : null
+            }
+          />
+        </group>
+        {look !== 'anet' && <HeroBody look={look} motion={readOwnMotion} />}
+        <Crown show={() => champion.crown} height={HERO_DIMS[look].crown} seated={() => !!player.ride} seatDrop={HERO_DIMS[look].seatDrop} />
+        {/* small soft contact shadow under the feet (the sun casts the real shadow) */}
+        <mesh ref={blob} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]} renderOrder={-1}>
+          <planeGeometry args={[0.62, 0.5]} />
+          <meshBasicMaterial map={blobTex} color="#2a1a30" transparent opacity={0.32} depthWrite={false} />
+        </mesh>
+      </group>
+    </>
   );
 }

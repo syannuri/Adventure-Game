@@ -369,6 +369,10 @@ Keeper, Light Master, Gem Collector, Pillar Climber).
   - It pulls in quickly when a tree is in the way and eases back out slowly.
   - On a climbing tower it swings round the tower only once you are up on it.
   - C (or the 🎥 button) brings it back behind the hero.
+  - Settings: *Camera turn* (slow / medium / fast) sets how fast dragging and auto-follow turn it. *Camera*
+    (follows / fixed) picks between easing round behind the hero and a fixed camera that only moves when you drag it.
+- **Landing marker:** while the hero is in the air, a soft glowing ring shows where the jump will come down. It follows
+  the jump arc onto pads and balconies.
   - Cinematics: world intro fly-in, wand reveal shot and finale orbit.
 - **Enchanted Forest:** height-mapped terrain with painted paths, instanced giant trees with wind sway, glowing
   hero trees with lanterns, a waterfall cascading into a pond, lily pads, ducks, butterflies, a bird flock,
