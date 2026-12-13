@@ -101,6 +101,21 @@ The forest is full of side activities. All of them are optional, and most give g
   The animals trip now and then; when their hearts are gone they sit at the edge and cheer.
 - Jump 20 times for the *Rope Jumper* badge and 5 acorns (first time). The best score is saved.
 
+**Taman Rimba (Wildwood Park): three forest games in a new clearing:**
+- A trail leaves the owl's path and runs west through the hills, under a leafy arch, into a big sunny clearing.
+- *Fern Lake (Telaga Pakis), fishing with Grandpa Koro the frog:* walk to the end of the pier and cast. The float
+  bobs, gives a few tiny nibbles, then goes under with a big splash and a "!" — press quickly to pull the fish in.
+  Too soon and it swims off, too late and it gets away. Eight forest fish (Leaf Fish, Moss Carp, Acorn Crab, Mushroom
+  Fish, Rainbow Trout, Blossom Puffer, Moon Fish and the glowing Firefly Fish, which bites more at night) fill the fish
+  album with the biggest of each. A new kind gives acorns; the full album gives the *Master Angler* badge.
+- *Butterfly Meadow, bug catching with Tita the hedgehog:* butterflies, ladybirds, dragonflies and beetles flutter from
+  flower to flower. With Tita's net, catch 8 bugs in 75 seconds (walk up and press the button; running at them makes
+  them fly off). Every bug goes in the bug album and flies free again. Winning gives the *Bug Catcher* badge.
+- *The Root Run, an obstacle course with Coach Rio the fox:* stumps that get higher, a bouncy mushroom up to a tall
+  stump (a checkpoint), a log beam and stepping stones over a mud pit. Falling in is just a "splash!" back to the last
+  deck. The clock runs to the finish arch; the best time is saved with a medal (🥇 25 s, 🥈 40 s). The first finish
+  gives the *Root Runner* badge.
+
 **Mud Circuit (jeep race):** a wide earth loop in its own clearing south of the jeep road, through a tyre arch.
 Greg races Anet over two laps through the flag gates, past three muddy puddles (the jeep slows, slips and sprays
 mud), a little jump ramp, a big earth hill and a second jump. Hay bales line the bends and animals cheer on the

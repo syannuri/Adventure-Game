@@ -23,7 +23,93 @@ export const SPEAKERS: Record<DialogueLine['speaker'], { name: string; color: st
   dragon: { name: 'Drako the Baby Dragon', color: '#7b5cff' },
   kusut: { name: 'Greg', color: '#7a3fb8' },
   bruno: { name: 'Mr Bruno Bear', color: '#b0452e' },
+  koro: { name: 'Grandpa Koro', color: '#3f8f3a' },
+  tita: { name: 'Tita the Hedgehog', color: '#c06a2a' },
+  rio: { name: 'Coach Rio', color: '#d9661f' },
 };
+
+/** Grandpa Koro: an old green frog fisherman with a straw hat and round glasses. */
+export function KoroPortrait() {
+  return (
+    <svg viewBox="0 0 100 100">
+      <rect width="100" height="100" fill="#d8f0ff" />
+      <path d="M14 100 C16 82 30 76 50 76 C70 76 84 82 86 100Z" fill="#4aa8ff" />
+      <ellipse cx="50" cy="58" rx="30" ry="22" fill="#7fcf5a" />
+      <circle cx="35" cy="38" r="11" fill="#7fcf5a" />
+      <circle cx="65" cy="38" r="11" fill="#7fcf5a" />
+      <circle cx="35" cy="38" r="6.5" fill="#fff" />
+      <circle cx="65" cy="38" r="6.5" fill="#fff" />
+      <circle cx="36" cy="39" r="3.4" fill="#2a1c18" />
+      <circle cx="64" cy="39" r="3.4" fill="#2a1c18" />
+      <circle cx="35" cy="38" r="8.5" fill="none" stroke="#6b4428" strokeWidth="1.8" />
+      <circle cx="65" cy="38" r="8.5" fill="none" stroke="#6b4428" strokeWidth="1.8" />
+      <path d="M43.5 38 H56.5" stroke="#6b4428" strokeWidth="1.8" />
+      <ellipse cx="50" cy="64" rx="18" ry="9" fill="#e6f7b0" />
+      <path d="M38 60 Q50 70 62 60" stroke="#2a1c18" strokeWidth="2.2" fill="none" strokeLinecap="round" />
+      <ellipse cx="28" cy="58" rx="4" ry="2.4" fill="#ff9e8f" opacity="0.6" />
+      <ellipse cx="72" cy="58" rx="4" ry="2.4" fill="#ff9e8f" opacity="0.6" />
+      <ellipse cx="50" cy="24" rx="34" ry="5" fill="#e8c46a" />
+      <path d="M34 24 Q36 8 50 8 Q64 8 66 24Z" fill="#e8c46a" />
+      <rect x="35" y="18" width="30" height="4" fill="#d9442e" />
+    </svg>
+  );
+}
+
+/** Tita the hedgehog: brown spines, a pink sun hat and a butterfly net. */
+export function TitaPortrait() {
+  return (
+    <svg viewBox="0 0 100 100">
+      <rect width="100" height="100" fill="#fff3d6" />
+      {Array.from({ length: 11 }, (_, k) => {
+        const a = Math.PI + (k / 10) * Math.PI;
+        const x = 50 + Math.cos(a) * 34;
+        const y = 54 + Math.sin(a) * 30;
+        return <path key={k} d={`M${50 + Math.cos(a - 0.2) * 22} ${54 + Math.sin(a - 0.2) * 20} L${x} ${y} L${50 + Math.cos(a + 0.2) * 22} ${54 + Math.sin(a + 0.2) * 20}Z`} fill="#8a6a52" />;
+      })}
+      <path d="M16 100 C18 84 32 78 50 78 C68 78 82 84 84 100Z" fill="#ffd23f" />
+      <circle cx="50" cy="56" r="24" fill="#8a6a52" />
+      <ellipse cx="50" cy="62" rx="18" ry="16" fill="#f0d4b4" />
+      <ellipse cx="50" cy="66" rx="4" ry="3" fill="#2a1c18" />
+      <circle cx="42" cy="56" r="3.2" fill="#2a1c18" />
+      <circle cx="58" cy="56" r="3.2" fill="#2a1c18" />
+      <circle cx="43" cy="55" r="1.1" fill="#fff" />
+      <circle cx="59" cy="55" r="1.1" fill="#fff" />
+      <path d="M44 71 Q50 75 56 71" stroke="#2a1c18" strokeWidth="1.8" fill="none" strokeLinecap="round" />
+      <ellipse cx="36" cy="64" rx="3.6" ry="2.2" fill="#ff9e8f" opacity="0.7" />
+      <ellipse cx="64" cy="64" rx="3.6" ry="2.2" fill="#ff9e8f" opacity="0.7" />
+      <ellipse cx="50" cy="34" rx="28" ry="5" fill="#ff8fb3" />
+      <path d="M36 34 Q38 20 50 20 Q62 20 64 34Z" fill="#ff8fb3" />
+      <circle cx="62" cy="27" r="3.5" fill="#ffd23f" />
+      <line x1="82" y1="96" x2="88" y2="38" stroke="#c8a25a" strokeWidth="3" />
+      <circle cx="88" cy="30" r="9" fill="#c9f0ff" stroke="#fff" strokeWidth="2" opacity="0.85" />
+    </svg>
+  );
+}
+
+/** Coach Rio: an orange fox with a red sweatband and a yellow whistle. */
+export function RioPortrait() {
+  return (
+    <svg viewBox="0 0 100 100">
+      <rect width="100" height="100" fill="#e2f6e4" />
+      <path d="M14 100 C16 82 30 76 50 76 C70 76 84 82 86 100Z" fill="#2fbf8f" />
+      <path d="M26 20 L36 44 L20 42Z" fill="#ee8a3c" />
+      <path d="M74 20 L64 44 L80 42Z" fill="#ee8a3c" />
+      <path d="M28 26 L34 40 L25 39Z" fill="#fff2e0" />
+      <path d="M72 26 L66 40 L75 39Z" fill="#fff2e0" />
+      <circle cx="50" cy="52" r="25" fill="#ee8a3c" />
+      <path d="M30 56 Q50 90 70 56 Q60 62 50 62 Q40 62 30 56Z" fill="#fff2e0" />
+      <ellipse cx="50" cy="66" rx="4.2" ry="3.2" fill="#2a1c18" />
+      <circle cx="41" cy="50" r="3.4" fill="#2a1c18" />
+      <circle cx="59" cy="50" r="3.4" fill="#2a1c18" />
+      <circle cx="42" cy="49" r="1.1" fill="#fff" />
+      <circle cx="60" cy="49" r="1.1" fill="#fff" />
+      <path d="M44 72 Q50 77 56 72" stroke="#2a1c18" strokeWidth="1.8" fill="none" strokeLinecap="round" />
+      <rect x="25" y="34" width="50" height="7" rx="3.5" fill="#ff5a6e" />
+      <line x1="50" y1="77" x2="58" y2="88" stroke="#3b3b44" strokeWidth="1.5" />
+      <rect x="55" y="86" width="9" height="5" rx="2" fill="#ffd23f" />
+    </svg>
+  );
+}
 
 /** Greg: a round, fuzzy purple monster with little yellow horns and big eyes (cheeky, not scary). */
 export function KusutPortrait({ happy = false }: { happy?: boolean }) {
@@ -290,5 +376,11 @@ export function Portrait({ speaker }: { speaker: DialogueLine['speaker'] }) {
       return <KusutPortrait />;
     case 'bruno':
       return <BrunoPortrait />;
+    case 'koro':
+      return <KoroPortrait />;
+    case 'tita':
+      return <TitaPortrait />;
+    case 'rio':
+      return <RioPortrait />;
   }
 }

@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import * as THREE from 'three';
-import { distToPath, distToRoad, MAIN_R, MEADOW, mudAt, parkMask, PARTY, PLAZA, POND, ROAD_HALF, STREAM_HALF, streamQuery, terrainHeight, TRACK_HALF, trackQuery, VALLEY } from './layout';
+import { BUG_MEADOW, COURSE_HALF, distToCourse, distToPath, distToRoad, distToTrail, LAKE, MAIN_R, MEADOW, mudAt, parkMask, PARTY, PLAZA, POND, ROAD_HALF, STREAM_HALF, streamQuery, terrainHeight, TRACK_HALF, trackQuery, VALLEY, WILD } from './layout';
 import { mulberry32, smoothstep } from '../../../utils/math';
 
 /** Adds natural variation to the ground colour: soft grass patches, mossy spots and fine speckle. */
@@ -38,10 +38,10 @@ function groundDetailShader(shader: { vertexShader: string; fragmentShader: stri
 export function Terrain() {
   const geo = useMemo(() => {
     // the forest (-100..100) plus the road and Happy Valley to the east (up to x = 140) and the Mud
-    // Circuit to the south-east (up to z = 118)
-    const g = new THREE.PlaneGeometry(240, 218, 264, 240);
+    // Circuit to the south-east (up to z = 118), and Taman Rimba to the west (from x = -150)
+    const g = new THREE.PlaneGeometry(290, 218, 319, 240);
     g.rotateX(-Math.PI / 2);
-    g.translate(20, 0, 9);
+    g.translate(-5, 0, 9);
     const pos = g.attributes.position as THREE.BufferAttribute;
     const colors = new Float32Array(pos.count * 3);
     const grassA = new THREE.Color('#6fbf55');
@@ -72,7 +72,19 @@ export function Terrain() {
       const dv = Math.hypot(x - VALLEY.x, z - VALLEY.z);
       const dr = distToRoad(x, z);
       const pm = parkMask(x, z);
-      c.lerp(hill, Math.min(smoothstep(MAIN_R - 6, MAIN_R + 15, r), smoothstep(VALLEY.r, VALLEY.r + 18, dv), smoothstep(5, 16, dr)) * 0.7 * (1 - pm));
+      const dW = Math.hypot(x - WILD.x, z - WILD.z);
+      c.lerp(hill, Math.min(smoothstep(MAIN_R - 6, MAIN_R + 15, r), smoothstep(VALLEY.r, VALLEY.r + 18, dv), smoothstep(5, 16, dr), smoothstep(WILD.r, WILD.r + 16, dW), r > MAIN_R - 6 ? smoothstep(3, 12, distToTrail(x, z)) : 1) * 0.7 * (1 - pm));
+      // Taman Rimba: sunny grass, a flowery meadow, a sandy lake shore and the Root Run's mud pit
+      if (dW < WILD.r + 4) {
+        c.lerp(meadow, (1 - smoothstep(WILD.r - 8, WILD.r + 2, dW)) * 0.3);
+        const dB = Math.hypot(x - BUG_MEADOW.x, z - BUG_MEADOW.z);
+        c.lerp(meadow, (1 - smoothstep(BUG_MEADOW.r * 0.5, BUG_MEADOW.r + 1.5, dB)) * 0.55);
+        const dL = Math.hypot(x - LAKE.x, z - LAKE.z);
+        c.lerp(sand, (1 - smoothstep(LAKE.r - 0.5, LAKE.r + 1.6, dL)) * 0.8);
+        const dC = distToCourse(x, z);
+        c.lerp(dirtDark, (1 - smoothstep(COURSE_HALF, COURSE_HALF + 0.8, dC)) * 0.6);
+        c.lerp(mud, (1 - smoothstep(COURSE_HALF - 0.7, COURSE_HALF - 0.1, dC)) * (0.85 + n2 * 0.1));
+      }
       // Happy Valley: a sunny meadow and the trodden festival square
       c.lerp(meadow, (1 - smoothstep(VALLEY.r - 6, VALLEY.r + 2, dv)) * 0.35);
       c.lerp(pathEdge, (1 - smoothstep(PLAZA.r - 1.5, PLAZA.r + 1, dv)) * 0.3);

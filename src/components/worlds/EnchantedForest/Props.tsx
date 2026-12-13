@@ -49,7 +49,7 @@ export function Platforms() {
   );
 }
 
-function BigMushroom({ x, z, r, ground, top, seed }: { x: number; z: number; r: number; ground: number; top: number; seed: number }) {
+export function BigMushroom({ x, z, r, ground, top, seed }: { x: number; z: number; r: number; ground: number; top: number; seed: number }) {
   const spots = useMemo(() => {
     const rnd = mulberry32(seed + 300);
     return Array.from({ length: 9 }, () => {

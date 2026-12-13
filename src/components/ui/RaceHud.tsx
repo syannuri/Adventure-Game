@@ -15,6 +15,12 @@ export function RaceHud() {
         {hud.friends && hud.count > 3 && <small className="race-ready">{t.getReady}</small>}
       </div>
     );
+  if (hud.simple)
+    return (
+      <div className="race-box passthrough">
+        <div className="race-line">{hud.simple}</div>
+      </div>
+    );
   if (hud.rope) {
     const r = hud.rope;
     return (

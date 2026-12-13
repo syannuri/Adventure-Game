@@ -82,6 +82,37 @@ export const PUZZLE_FLOWERS = [-1, 0, 1].map((i) => ({ x: PUZZLE_TABLET.x - 0.85
  */
 export const PARTY = { x: -27, z: 33, r: 7.2 };
 
+/**
+ * Taman Rimba (Wildwood Park): a big new clearing beyond the western hills, reached by a forest trail
+ * from the owl's path. Three forest games live there: fishing at Fern Lake (Telaga Pakis), catching bugs
+ * in the Butterfly Meadow, and the Root Run obstacle course over a mud pit.
+ */
+export const WILD = { x: -98, z: -4, r: 24 };
+/** the trail from the owl's path out west to the park (also a footpath on the map) */
+export const TRAIL: [number, number][] = [
+  [-17.55, -9.45],
+  [-26, -8.5],
+  [-36, -6.5],
+  [-48, -5],
+  [-60, -4.5],
+  [-72, -4.5],
+  [-80, -4.2],
+];
+/** Fern Lake in the west of the park, with a wooden fishing pier from its east shore */
+export const LAKE = { x: -110, z: -14, r: 7 };
+/** the Butterfly Meadow in the north-east of the park */
+export const BUG_MEADOW = { x: -92, z: -18.5, r: 7.5 };
+/** the Root Run: a line of stumps, a bouncy mushroom and a log beam over a mud pit, east to west */
+export const COURSE_A = { x: -85.5, z: 8.4 };
+export const COURSE_B = { x: -108.2, z: 8.6 };
+export const COURSE_HALF = 3.0;
+/** the hosts: Grandpa Koro the frog (fishing), Tita the hedgehog (bugs), Rio the fox (Root Run) */
+export const KORO = { x: -100.2, z: -11.2 };
+export const TITA = { x: -84.6, z: -14.2 };
+export const RIO = { x: -82.2, z: 4.6 };
+/** the welcome sign where the trail enters the park */
+export const WILD_SIGN = { x: -71.2, z: -7.8 };
+
 /** Main path polyline (with branches) used for terrain colouring and keeping it free of props. */
 export const PATHS: [number, number][][] = [
   [
@@ -119,6 +150,9 @@ PATHS.push([
   [-19.5, 26.5],
   [PARTY.x + 4.6, PARTY.z - 4.6],
 ]);
+
+// the trail to Taman Rimba is a footpath too
+PATHS.push(TRAIL);
 
 function distToSegment(px: number, pz: number, ax: number, az: number, bx: number, bz: number) {
   const dx = bx - ax;
@@ -356,10 +390,37 @@ function nearestOnRoad(x: number, z: number) {
     }
   return best;
 }
+export function distToTrail(x: number, z: number) {
+  let d = Infinity;
+  for (let i = 0; i < TRAIL.length - 1; i++) d = Math.min(d, distToSegment(x, z, TRAIL[i][0], TRAIL[i][1], TRAIL[i + 1][0], TRAIL[i + 1][1]));
+  return d;
+}
+/** distance to the Root Run's centre line */
+export function distToCourse(x: number, z: number) {
+  return distToSegment(x, z, COURSE_A.x, COURSE_A.z, COURSE_B.x, COURSE_B.z);
+}
+/** nearest point on the trail */
+function nearestOnTrail(x: number, z: number) {
+  let best = { x: TRAIL[0][0], z: TRAIL[0][1], d: Infinity };
+  for (let i = 0; i < TRAIL.length - 1; i++) {
+    const [ax, az] = TRAIL[i];
+    const [bx, bz] = TRAIL[i + 1];
+    const dx = bx - ax;
+    const dz = bz - az;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+    const px = ax + dx * t;
+    const pz = az + dz * t;
+    const d = Math.hypot(x - px, z - pz);
+    if (d < best.d) best = { x: px, z: pz, d };
+  }
+  return best;
+}
+export const inWild = (x: number, z: number, pad = 0) => Math.hypot(x - WILD.x, z - WILD.z) < WILD.r + pad;
 export const inValley = (x: number, z: number, pad = 0) => Math.hypot(x - VALLEY.x, z - VALLEY.z) < VALLEY.r + pad;
 
 export const MAIN_R = S(40);
 const ROAD_ROOM = 3.6;
+const TRAIL_ROOM = 3.0;
 /** Play area = the forest circle + the road corridor + the valley. Pulls a point back inside it. */
 export function clampForestBounds(pos: { x: number; z: number }) {
   const r = Math.hypot(pos.x, pos.z);
@@ -373,8 +434,15 @@ export function clampForestBounds(pos: { x: number; z: number }) {
   const ez = (pos.z - PARK.z) / PARK.rz;
   const e = Math.hypot(ex, ez);
   if (e <= 1) return;
-  // nearest of the four shapes
+  const dw = Math.hypot(pos.x - WILD.x, pos.z - WILD.z);
+  const wr = WILD.r - 1;
+  if (dw <= wr) return;
+  const tn = nearestOnTrail(pos.x, pos.z);
+  if (tn.d <= TRAIL_ROOM) return;
+  // nearest of the six shapes
   const opts = [
+    { x: WILD.x + ((pos.x - WILD.x) * wr) / dw, z: WILD.z + ((pos.z - WILD.z) * wr) / dw },
+    { x: tn.x + ((pos.x - tn.x) * TRAIL_ROOM) / tn.d, z: tn.z + ((pos.z - tn.z) * TRAIL_ROOM) / tn.d },
     { x: (pos.x * MAIN_R) / r, z: (pos.z * MAIN_R) / r },
     { x: VALLEY.x + ((pos.x - VALLEY.x) * vr) / dv, z: VALLEY.z + ((pos.z - VALLEY.z) * vr) / dv },
     { x: n.x + ((pos.x - n.x) * ROAD_ROOM) / n.d, z: n.z + ((pos.z - n.z) * ROAD_ROOM) / n.d },
@@ -407,8 +475,17 @@ function baseHeight(x: number, z: number) {
   // rising hills around the edge of the playable area, opened up for the jeep road, the valley and the circuit
   const dv = Math.hypot(x - VALLEY.x, z - VALLEY.z);
   const pm = parkMask(x, z);
-  const hill = Math.min(smoothstep(S(33), S(58), r), smoothstep(VALLEY.r - 2, VALLEY.r + 22, dv), r > S(30) ? smoothstep(4.5, 17, distToRoad(x, z)) : 1) * (1 - pm);
+  const dW = Math.hypot(x - WILD.x, z - WILD.z);
+  const hill =
+    Math.min(smoothstep(S(33), S(58), r), smoothstep(VALLEY.r - 2, VALLEY.r + 22, dv), r > S(30) ? smoothstep(4.5, 17, distToRoad(x, z)) : 1, smoothstep(WILD.r - 2, WILD.r + 18, dW), r > S(30) ? smoothstep(3.2, 14, distToTrail(x, z)) : 1) * (1 - pm);
   h += hill * 9;
+  // Taman Rimba is a gentle, nearly flat clearing; Fern Lake sits in a hollow, the Root Run over a mud pit
+  if (dW < WILD.r + 6) {
+    h *= lerp(0.3, 1, smoothstep(WILD.r - 6, WILD.r + 4, dW));
+    const dl = Math.hypot(x - LAKE.x, z - LAKE.z);
+    h = lerp(h, -1.5, 1 - smoothstep(LAKE.r * 0.55, LAKE.r + 2.2, dl));
+    h -= 0.35 * (1 - smoothstep(COURSE_HALF - 0.6, COURSE_HALF + 0.5, distToCourse(x, z)));
+  }
   // the festival square is flat, the circuit's clearing nearly so
   h *= lerp(0.12, 1, smoothstep(PLAZA.r, PLAZA.r + 7, dv));
   h *= 1 - pm * 0.6;
@@ -590,6 +667,45 @@ export const SPRING_PLATFORMS: Platform[] = [
   { x: SPRING.x, z: SPRING.z, r: SPRING.r, top: terrainHeight(SPRING.x, SPRING.z) + SPRING.h, bounce: SPRING.bounce },
   { x: BRANCH.x, z: BRANCH.z, r: BRANCH.r, top: terrainHeight(BRANCH.x, BRANCH.z) + BRANCH.h },
 ];
+
+// --------------------------------------------------------------------- Taman Rimba games
+
+/** the fishing pier: a wooden walkway from the east shore of Fern Lake out over the water */
+export const PIER = (() => {
+  const x0 = LAKE.x + LAKE.r + 1.8;
+  const x1 = LAKE.x + 2.4;
+  const top = Math.max(terrainHeight(x0, LAKE.z), WATER_LEVEL) + 0.28;
+  return { x0, x1, z: LAKE.z, top, half: 0.75 };
+})();
+export const PIER_PLATFORMS: Platform[] = (() => {
+  const out: Platform[] = [];
+  for (let x = PIER.x0; x >= PIER.x1 - 0.01; x -= 0.55) out.push({ x, z: PIER.z, r: PIER.half, top: PIER.top });
+  return out;
+})();
+/** where the float lands when Anet casts from the end of the pier */
+export const CAST_SPOT = { x: PIER.x1 - 3.4, z: PIER.z };
+
+/**
+ * The Root Run, east to west: a start deck, three stumps that get higher, a bouncy mushroom up to a
+ * tall stump (the checkpoint), a long log beam, stepping stones and the finish deck. Falling into the
+ * mud sends Anet back to the last deck she stood on.
+ */
+export const COURSE_DEFS: { x: number; z: number; r: number; h: number; kind: 'deck' | 'stump' | 'mushroom' | 'log' | 'stone'; bounce?: number; check?: boolean }[] = [
+  { x: -84.2, z: 8.2, r: 1.6, h: 0.45, kind: 'deck', check: true },
+  { x: -86.8, z: 7.4, r: 0.8, h: 0.6, kind: 'stump' },
+  { x: -89.0, z: 8.8, r: 0.75, h: 0.8, kind: 'stump' },
+  { x: -91.2, z: 7.6, r: 0.72, h: 1.0, kind: 'stump' },
+  { x: -93.4, z: 8.5, r: 0.85, h: 0.5, kind: 'mushroom', bounce: 11.2 },
+  { x: -95.8, z: 9.2, r: 1.05, h: 2.2, kind: 'stump', check: true },
+  ...[0, 1, 2, 3, 4, 5].map((k) => ({ x: -97.4 - k * 0.78, z: 9.2 - k * 0.1, r: 0.5, h: 2.0 - k * 0.08, kind: 'log' as const })),
+  { x: -103.2, z: 8.0, r: 0.68, h: 0.75, kind: 'stone' },
+  { x: -105.3, z: 9.3, r: 0.62, h: 0.75, kind: 'stone' },
+  { x: -107.4, z: 8.1, r: 0.68, h: 0.75, kind: 'stone' },
+  { x: -109.9, z: 8.7, r: 1.6, h: 0.45, kind: 'deck' },
+];
+export const COURSE_PLATFORMS: Platform[] = COURSE_DEFS.map((p) => ({ x: p.x, z: p.z, r: p.r, top: terrainHeight(p.x, p.z) + p.h, bounce: p.bounce }));
+export const COURSE_START = 0;
+export const COURSE_FINISH = COURSE_DEFS.length - 1;
 
 /** Night forest: lantern posts beside the paths (unlit by day) and fireflies to catch. */
 function besidePath(pi: number, si: number, t: number, side: number, off = 1.9) {
@@ -786,7 +902,53 @@ function genValleyTrees(): TreeDef[] {
   return out;
 }
 export const VALLEY_TREES = genValleyTrees();
-export const TREES = [...TREES_ALL.filter((t) => clearOfStream(t.x, t.z, 0.8 + 0.45 * t.s) && clearOfRoad(t.x, t.z, 0.45 * t.s)), ...VALLEY_TREES];
+
+/** keep the park's play spots free of trees and big decoration */
+const clearInWild = (x: number, z: number, r: number) =>
+  Math.hypot(x - LAKE.x, z - LAKE.z) > LAKE.r + 2.2 + r &&
+  Math.hypot(x - BUG_MEADOW.x, z - BUG_MEADOW.z) > BUG_MEADOW.r * 0.55 + r &&
+  distToCourse(x, z) > COURSE_HALF + 2 + r &&
+  distToTrail(x, z) > 2.6 + r &&
+  Math.abs(z - PIER.z) + Math.max(0, x - PIER.x0 - 3) > 1.6 + r &&
+  [KORO, TITA, RIO, WILD_SIGN].every((k) => Math.hypot(x - k.x, z - k.z) > 2.4 + r) &&
+  Math.hypot(x - (WILD.x + 12), z - WILD.z) > 6 + r;
+/** the forest round Taman Rimba and along its trail */
+function genWildTrees(): TreeDef[] {
+  const rnd = mulberry32(131);
+  const out: TreeDef[] = [];
+  const add = (x: number, z: number, s: number, gap: number) => {
+    if (Math.hypot(x, z) < MAIN_R + 3) return;
+    if (!clearInWild(x, z, s * 0.6)) return;
+    if (out.some((t) => Math.hypot(t.x - x, t.z - z) < gap * (t.s + s) * 0.5)) return;
+    out.push({ x, z, s, hue: rnd(), variant: Math.floor(rnd() * 5), rot: rnd() * Math.PI * 2 });
+  };
+  // a wall of trees round the clearing
+  for (let i = 0; i < 360; i++) {
+    const a = rnd() * Math.PI * 2;
+    const rr = WILD.r + 0.5 + rnd() * 20;
+    add(WILD.x + Math.cos(a) * rr, WILD.z + Math.sin(a) * rr, 1.0 + rnd() * 1.0, 3.9);
+  }
+  // both sides of the trail
+  for (let i = 0; i < 200; i++) {
+    const k = Math.floor(rnd() * (TRAIL.length - 1));
+    const t = rnd();
+    const [ax, az] = TRAIL[k];
+    const [bx, bz] = TRAIL[k + 1];
+    const side = rnd() < 0.5 ? -1 : 1;
+    const off = 3.6 + rnd() * 14;
+    const l = Math.hypot(bx - ax, bz - az);
+    add(ax + (bx - ax) * t + (-(bz - az) / l) * off * side, az + (bz - az) * t + ((bx - ax) / l) * off * side, 0.9 + rnd() * 1.0, 3.8);
+  }
+  // a few shade trees inside the park
+  for (let i = 0; i < 60; i++) {
+    const a = rnd() * Math.PI * 2;
+    const rr = Math.sqrt(rnd()) * (WILD.r - 3);
+    add(WILD.x + Math.cos(a) * rr, WILD.z + Math.sin(a) * rr, 0.8 + rnd() * 0.5, 7.5);
+  }
+  return out;
+}
+export const WILD_TREES = genWildTrees();
+export const TREES = [...TREES_ALL.filter((t) => clearOfStream(t.x, t.z, 0.8 + 0.45 * t.s) && clearOfRoad(t.x, t.z, 0.45 * t.s)), ...VALLEY_TREES, ...WILD_TREES];
 
 /** Hand-placed giant "hero" trees with glowing lanterns. */
 export const HERO_TREES = [
@@ -870,13 +1032,48 @@ function parkScatter(seed: number, count: number, gap = 0) {
   }
   return out;
 }
+/** meadow decoration in Taman Rimba and along its trail (kept off the play spots) */
+function wildScatter(seed: number, count: number, gap = 0, meadow = false) {
+  const rnd = mulberry32(seed);
+  const out: { x: number; z: number; s: number; r: number; c: number }[] = [];
+  let guard = 0;
+  while (out.length < count && guard++ < count * 20) {
+    let x: number;
+    let z: number;
+    if (meadow) {
+      // packed into the Butterfly Meadow
+      const a = rnd() * Math.PI * 2;
+      const rr = Math.sqrt(rnd()) * (BUG_MEADOW.r + 1);
+      x = BUG_MEADOW.x + Math.cos(a) * rr;
+      z = BUG_MEADOW.z + Math.sin(a) * rr;
+    } else if (rnd() < 0.3) {
+      const k = 2 + Math.floor(rnd() * (TRAIL.length - 3));
+      const t = rnd();
+      x = TRAIL[k][0] + (TRAIL[k + 1][0] - TRAIL[k][0]) * t + (rnd() - 0.5) * 10;
+      z = TRAIL[k][1] + (TRAIL[k + 1][1] - TRAIL[k][1]) * t + (rnd() - 0.5) * 10;
+    } else {
+      const a = rnd() * Math.PI * 2;
+      const rr = Math.sqrt(rnd()) * (WILD.r + 3);
+      x = WILD.x + Math.cos(a) * rr;
+      z = WILD.z + Math.sin(a) * rr;
+    }
+    if (Math.hypot(x, z) < MAIN_R + 2) continue;
+    if (distToTrail(x, z) < 1.5 + gap) continue;
+    if (Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r + 0.8 + gap) continue;
+    if (distToCourse(x, z) < COURSE_HALF + 0.6 + gap) continue;
+    if (Math.abs(z - PIER.z) < 1.2 + gap && x < PIER.x0 + 1 && x > PIER.x1 - 1) continue;
+    if (WILD_TREES.some((t) => Math.hypot(t.x - x, t.z - z) < 0.9 * t.s)) continue;
+    out.push({ x, z, s: 0.6 + rnd() * 0.8, r: rnd() * Math.PI * 2, c: rnd() });
+  }
+  return out;
+}
 const FR = MAIN_R + 2;
-export const FLOWERS = [...notInGarden(scatter(11, 1250, 2, FR)), ...valleyScatter(13, 520), ...parkScatter(17, 260)];
-export const GRASS = [...notInGarden(scatter(23, 5800, 0, FR + 3, -0.4), -1.2), ...valleyScatter(29, 2400, -0.4), ...parkScatter(37, 900, -0.6)];
+export const FLOWERS = [...notInGarden(scatter(11, 1250, 2, FR)), ...valleyScatter(13, 520), ...parkScatter(17, 260), ...wildScatter(19, 380), ...wildScatter(21, 260, 0, true)];
+export const GRASS = [...notInGarden(scatter(23, 5800, 0, FR + 3, -0.4), -1.2), ...valleyScatter(29, 2400, -0.4), ...parkScatter(37, 900, -0.6), ...wildScatter(39, 2200, -0.4)];
 export const MUSHROOMS = notInGarden(scatter(31, 95, 4, S(36), 0.2));
-export const ROCKS = [...notInGarden(scatter(41, 34, 6, S(38), 0.6), 0.6), ...valleyScatter(43, 14, 1.5), ...parkScatter(47, 10, 2.5)];
+export const ROCKS = [...notInGarden(scatter(41, 34, 6, S(38), 0.6), 0.6), ...valleyScatter(43, 14, 1.5), ...parkScatter(47, 10, 2.5), ...wildScatter(49, 12, 2.5)];
 /** Ground detail: bushes, pebbles, ferns and fallen leaves. */
-export const BUSHES = [...notInGarden(scatter(53, 160, 5, S(38), 0.5), 0.6), ...valleyScatter(57, 60, 1.2), ...parkScatter(59, 30, 2)];
+export const BUSHES = [...notInGarden(scatter(53, 160, 5, S(38), 0.5), 0.6), ...valleyScatter(57, 60, 1.2), ...parkScatter(59, 30, 2), ...wildScatter(63, 40, 2)];
 export const PEBBLES = notInGarden(scatter(61, 440, 1, FR, -0.7));
 export const FERNS = notInGarden(scatter(67, 220, 4, FR, 0.3));
 export const LEAVES = notInGarden(scatter(71, 900, 1, FR, -1.2), -1);
@@ -919,6 +1116,9 @@ export function buildForestPhysics(): WorldPhysics {
     ...GARDEN_BEDS.map((b) => ({ x: b.x, z: b.z, r: 0.5 })),
     { x: GARDEN_STUMP.x, z: GARDEN_STUMP.z, r: 0.4 },
     { x: TREEHOUSE.x, z: TREEHOUSE.z, r: 1.05 }, // the tree-house oak
+    { x: LAKE.x, z: LAKE.z, r: LAKE.r - 1.1, water: true }, // Fern Lake
+    ...[KORO, TITA, RIO].map((k) => ({ x: k.x, z: k.z, r: 0.45 })),
+    { x: WILD_SIGN.x, z: WILD_SIGN.z, r: 0.35 },
   ];
-  return { height: terrainHeight, colliders, platforms: [...PLATFORMS, ...LILY_PLATFORMS, ...SPRING_PLATFORMS], boundaryRadius: MAIN_R, clampBounds: clampForestBounds, surfaceAt: (x, z) => (distToPath(x, z) < 1.6 || distToRoad(x, z) < ROAD_HALF || (trackQuery(x, z, 1)?.d ?? 99) < TRACK_HALF ? 'dirt' : 'grass') };
+  return { height: terrainHeight, colliders, platforms: [...PLATFORMS, ...LILY_PLATFORMS, ...SPRING_PLATFORMS, ...PIER_PLATFORMS, ...COURSE_PLATFORMS], boundaryRadius: MAIN_R, clampBounds: clampForestBounds, surfaceAt: (x, z) => (distToPath(x, z) < 1.6 || distToCourse(x, z) < COURSE_HALF || distToRoad(x, z) < ROAD_HALF || (trackQuery(x, z, 1)?.d ?? 99) < TRACK_HALF ? 'dirt' : 'grass') };
 }
