@@ -768,6 +768,15 @@ html.ios-full .ui-layer, html.ios-full .menu-backdrop, html.ios-full .game-canva
 @keyframes playShine { 0%, 60% { left: -60%; } 100% { left: 130%; } }
 @keyframes playRing { from { transform: scale(1); opacity: 0.9; } to { transform: scale(1.18, 1.35); opacity: 0; } }
 
+/* "Play as": Anet or the leafy monster */
+.home-hero { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; animation: popIn 0.5s cubic-bezier(0.2, 1.5, 0.4, 1) 0.16s both; }
+.home-hero-label { font-weight: 800; font-size: 14px; color: #3b1a78; text-shadow: 0 1px 0 rgba(255, 255, 255, 0.7); }
+.home-hero-btn { display: inline-flex; align-items: center; gap: 7px; height: 50px; padding: 0 14px 0 4px; border-radius: 999px; border: 3px solid rgba(255, 255, 255, 0.9); background: linear-gradient(140deg, rgba(255, 255, 255, 0.86), rgba(255, 255, 255, 0.6)); font-family: inherit; cursor: pointer; box-shadow: 0 6px 16px rgba(59, 26, 120, 0.14); transition: transform 0.15s, border-color 0.15s; }
+.home-hero-btn img { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: #bfe3c4; }
+.home-hero-btn b { font-size: 16px; color: #3b1a78; white-space: nowrap; }
+.home-hero-btn.on { border-color: #7b5cff; background: #f1ecff; transform: scale(1.05); box-shadow: 0 6px 18px rgba(123, 92, 255, 0.35); }
+.home-hero-btn:not(.on) img { filter: saturate(0.6); opacity: 0.85; }
+.home-hero-btn:active { transform: scale(0.96); }
 .home-row { display: flex; flex-wrap: wrap; gap: 10px; }
 .home-pill { display: inline-flex; align-items: center; gap: 8px; height: 50px; padding: 0 18px 0 7px; border-radius: 999px; border: 2px solid rgba(255, 255, 255, 0.9); background: linear-gradient(140deg, rgba(255, 255, 255, 0.86), rgba(255, 255, 255, 0.6)); font-family: inherit; font-weight: 800; font-size: 17px; color: #3b1a78; box-shadow: 0 6px 16px rgba(59, 26, 120, 0.14); cursor: pointer; transition: transform 0.15s; white-space: nowrap; animation: popIn 0.5s cubic-bezier(0.2, 1.5, 0.4, 1) 0.22s both; }
 .home-pill:active { transform: translateY(2px) scale(0.97); }
@@ -792,6 +801,10 @@ html.ios-full .ui-layer, html.ios-full .menu-backdrop, html.ios-full .game-canva
   .home-next .meta { display: none; }
   .home-play { height: 54px; font-size: 24px; padding: 0 34px; }
   .home-pill { height: 38px; font-size: 13px; padding: 0 12px 0 5px; }
+  .home-hero-btn { height: 38px; padding: 0 10px 0 3px; border-width: 2px; }
+  .home-hero-btn img { width: 30px; height: 30px; }
+  .home-hero-btn b { font-size: 13px; }
+  .home-hero-label { font-size: 12px; }
   .home-pill .ic { width: 28px; height: 28px; }
   .home-pill .ic svg { width: 16px; height: 16px; }
   .home-stars { font-size: 12px; }

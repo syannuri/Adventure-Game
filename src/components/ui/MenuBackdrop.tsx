@@ -9,6 +9,7 @@ import { useT } from '../../i18n/useT';
 import { WORLDS } from '../../data/worlds';
 import { audio } from '../audio/audioEngine';
 import { sparkleBurst } from './sparkleBurst';
+import { playerLook, useNet } from '../../systems/net/session';
 
 // deterministic pseudo-random so the meadow looks the same every time
 function rng(seed: number) {
@@ -203,7 +204,10 @@ const Scene = memo(function Scene() {
  * a warm light wash from the sun side that brightens and fades with the sun's glow,
  * a soft rim light, gentle idle motion and a contact shadow.
  */
-const COVER = { small: './cover/anet-720.webp', large: './cover/anet-1300.webp' };
+const COVERS = {
+  anet: { small: './cover/anet-720.webp', large: './cover/anet-1300.webp' },
+  monster: { small: './cover/monster-720.webp', large: './cover/monster-1300.webp' },
+};
 
 /** Anet on the main menu: tap her and she hops, sparkles and says something; she also chats on her own. */
 function AnetCover() {
@@ -211,6 +215,9 @@ function AnetCover() {
   const save = useGame((s) => s.save);
   const next = WORLDS.find((w) => w.built && !save.completedWorlds.includes(w.id)) ?? WORLDS[0];
   const lines = t.menu.anetLines(t.worlds[next.id]?.name ?? next.name);
+  // whoever the player picked to play as stands on the cover
+  const online = useNet((s) => s.status === 'online');
+  const COVER = COVERS[playerLook(save.mpChar, online)];
   const [line, setLine] = useState<string | null>(null);
   const [hop, setHop] = useState(0);
   const idx = useRef(0);
@@ -250,6 +257,7 @@ function AnetCover() {
       <div className="cover-shadow" />
       <div className="cover-figure">
         <img
+          key={COVER.small}
           src={COVER.small}
           srcSet={`${COVER.small} 382w, ${COVER.large} 690w`}
           sizes="(min-height: 700px) 40vh, 30vh"

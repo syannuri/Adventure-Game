@@ -144,6 +144,10 @@ export function setMyAnimal(a: Animal) {
   patchSave({ mpAnimal: a });
   broadcastProfile();
 }
+/** who the player is: the choice from the menu, or (never chosen) Anet alone and the leafy monster in a room */
+export function playerLook(saved: string | undefined, online: boolean): Look {
+  return saved === 'anet' || saved === 'monster' ? saved : online ? 'monster' : 'anet';
+}
 export function myLook(): Look {
   return (useGame.getState().save.mpChar as Look) ?? 'monster';
 }
