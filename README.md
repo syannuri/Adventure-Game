@@ -124,20 +124,26 @@ after a 3-2-1 countdown. Pads spiral round the trunk from balcony to balcony, an
 1. *Mushroom Steps*: a warm-up.
 2. *Bouncy Mushrooms*: purple mushrooms throw you high.
 3. *Crumbly Leaves*: they fall a moment after you land, then come back.
-4. *Sliding Logs*: log slices slide to and fro and carry you along.
+4. *Spider Webs*: springy webs bounce you up, but dodge the little spiders bobbing on their threads.
 5. *Spinning Branches*: jump over the leafy branches sweeping each pad.
 6. *Rolling Acorns*: jump over the acorns and pine cones rolling across.
 7. *Flying Leaves*: leaves carried by butterflies bob up and down, so time your jumps.
+8. *Root Swing*: jump to catch a swinging root rope; it carries you across the gap to the next pad.
 
 - Five climbers race at once: you; the hero you are not playing (Greg or Anet); Bibo the bunny; Fino the fox; and
   Lompi the frog.
 - The animals slip back to a balcony now and then. The HUD shows your place.
 - The balcony flags save your place, and a fall only takes you back to the last one.
 - Ring the golden bell on the deck under the crown to finish. A dandelion floats you back down.
-- Score: 100 per floor, 25 per red berry (21 in all), a time bonus of 700 − 4 × seconds, and 200 for a climb with
+- Score: 100 per floor, 25 per red berry (24 in all), a time bonus of 800 − 4 × seconds, and 200 for a climb with
   no bumps and no falls.
-- Stars: ★ for reaching the top, ★★ from 1250 points, ★★★ from 1700. The best climb and place are saved for each hero.
-- Badges: *Treetop*, *Treetop Champion* (first place) and *Berry Picker* (all 21 berries).
+- Stars: ★ for reaching the top, ★★ from 1400 points, ★★★ from 1900. The best climb and place are saved for each hero.
+- Badges: *Treetop*, *Treetop Champion* (first place), *Berry Picker* (all 24 berries) and *Night Star*.
+- **Night Race (Lomba Malam):** start the race in the night forest. Lanterns glow on the balconies, fireflies
+  replace the berries, the obstacles move about a third faster and the animals climb harder. Winning the night
+  race gives the *Night Star* badge. Night records are saved apart from day records.
+- **Champion board:** a wooden board at the foot of the tree shows the best score, stars and place of Anet and
+  Greg (and their night records, too).
 - The Candy Tower and the Giant Tree share the same climbing engine (`src/components/gameplay/climb/ClimbTower.tsx`).
 
 **Mud Circuit (jeep race):** a wide earth loop in its own clearing south of the jeep road, through a tyre arch.
@@ -286,7 +292,7 @@ game alongside Anet. The games are original, in the spirit of the party game zon
   40 seconds to win.
 - Each first win gives a badge (*Jelly Jumper*, *Candy Quiz Whiz*, *Gumball Dodger*) and 6 acorns.
 
-**Candy Tower (Menara Permen): a 3D climbing challenge.** North of the Candy Play Zone stands a six-floor
+**Candy Tower (Menara Permen): a 3D climbing challenge.** North of the Candy Play Zone stands a seven-floor
 layer cake about 30 m tall. Touch the yellow button at its foot, and MC Mochi starts the climb after a 3-2-1
 countdown. Candy pads spiral round the cake from balcony to balcony, and every floor has its own trick:
 
@@ -296,16 +302,17 @@ countdown. Candy pads spiral round the cake from balcony to balcony, and every f
 4. *Sliding Donuts*: they slide to and fro and carry you along.
 5. *Spinning Canes*: jump over the candy canes sweeping each pad.
 6. *Rolling Gumballs*: jump over the gumballs rolling across.
+7. *Licorice Swing*: catch a swinging licorice rope and ride it across to the next pad.
 
 - The flag on each balcony turns green and saves your place. A fall only takes you back to the last balcony,
   and a bump just pushes you a little.
 - The camera swings round to look in at the tower while you climb.
 - The hero you are not playing (Greg or Anet) climbs too, as a rival.
 - Ring the golden bell on the summit to finish. A cotton-candy cloud floats you back down.
-- Score: 100 per floor, 25 per striped mint (18 in all), a time bonus of 600 − 4 × seconds, and 200 for
-  a climb with no bumps and no falls. ★ for reaching the top, ★★ from 1100 points, ★★★ from 1500.
-  The best climb is saved for each hero.
-- Badges: *Tower Top*, *Smooth Climber* (no bumps, no falls) and *Mint Hunter* (all 18 mints).
+- Score: 100 per floor, 25 per striped mint (21 in all), a time bonus of 700 − 4 × seconds, and 200 for
+  a climb with no bumps and no falls. ★ for reaching the top, ★★ from 1250 points, ★★★ from 1700.
+  The best climb is saved for each hero, and a champion board at the foot of the cake shows Anet's and Greg's records.
+- Badges: *Tower Top*, *Smooth Climber* (no bumps, no falls) and *Mint Hunter* (all 21 mints).
 
 ## World 3 – Crystal Cave
 

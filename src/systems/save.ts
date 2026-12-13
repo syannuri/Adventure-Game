@@ -81,6 +81,8 @@ export interface SaveData {
   towerBest?: Partial<Record<'anet' | 'kusut', ClimbBest>>;
   /** the Giant Tree climb in the forest: best climb per hero */
   treeBest?: Partial<Record<'anet' | 'kusut', ClimbBest>>;
+  /** the Giant Tree night race (in the night forest): best climb per hero */
+  treeNightBest?: Partial<Record<'anet' | 'kusut', ClimbBest>>;
   /** the record board at the jeep race start: fastest finishes (yours and friends') */
   raceRecords?: RaceRecord[];
   /** let all the wish lanterns fly at the night festival (acorns once) */

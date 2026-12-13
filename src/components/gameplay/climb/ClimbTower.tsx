@@ -10,6 +10,11 @@
  * - sweep: a bar spins over each pad: jump it
  * - roll: balls roll across the pads: jump them
  * - lift: pads that bob up and down: time your jump
+ * - web: springy webs (every landing bounces you on) with a friendly spider bobbing on its thread above
+ * - swing: no pad, but a rope swinging across the gap: jump to grab it and it carries you over
+ *
+ * A theme can also have a night race (faster hazards, quicker rivals, its own record), and every tower
+ * has a champion board at its foot showing the best climb of Anet and of Greg.
  *
  * Climb to the summit and ring the bell. Points for floors, mints and speed; a fall only takes you back
  * to the last balcony. The hero you are not playing climbs too, as a rival, and a theme can add animal
@@ -40,7 +45,7 @@ import type { BodyMotion } from '../../characters/bodyMotion';
 import { frozen, toast } from '../sidequests/wildCommon';
 import { angleDelta, damp } from '../../../utils/math';
 
-export type Kind = 'step' | 'bounce' | 'crumble' | 'slide' | 'sweep' | 'roll' | 'lift';
+export type Kind = 'step' | 'bounce' | 'crumble' | 'slide' | 'sweep' | 'roll' | 'lift' | 'web' | 'swing';
 
 /** the words a climb shows (each theme keeps its own in the i18n files) */
 export interface ClimbTexts {
@@ -68,6 +73,13 @@ export interface ClimbTexts {
   towerSlip?: (name: string) => string;
   /** with animal climbers: one of them reached the top */
   towerAnimalTop?: (name: string, place: number) => string;
+  /** the champion board: its title, and the line for a hero with no climb yet */
+  boardTitle: string;
+  boardNone: string;
+  /** with a night race: the board's night line label */
+  boardNight?: string;
+  /** a hint on the board while no night race is saved */
+  boardNightHint?: string;
 }
 
 export interface PadInfo {
@@ -94,7 +106,7 @@ export interface ClimbConfig {
   /** the angle the climb starts at (x = cos a, z = sin a): face the way visitors come from */
   th0: number;
   texts: () => ClimbTexts;
-  saveKey: 'towerBest' | 'treeBest';
+  saveKey: 'towerBest' | 'treeBest' | 'treeNightBest';
   badges: { top: keyof typeof ACHIEVEMENTS; mints: keyof typeof ACHIEVEMENTS; clean?: keyof typeof ACHIEVEMENTS; champ?: keyof typeof ACHIEVEMENTS };
   /** how quick the hero rival is (1 = about a minute for six floors) */
   heroSpeed?: number;
@@ -102,8 +114,15 @@ export interface ClimbConfig {
   stars: [number, number];
   /** time bonus = timeBonus - 4 x seconds */
   timeBonus: number;
-  /** bounce speed of the springy pads */
+  /** bounce speed of the springy pads (and of the webs) */
   bounce: number;
+  webBounce?: number;
+  /** the swing ropes and the arms they hang from */
+  rope?: { color: string; arm: string };
+  /** the friendly spider over a web */
+  Spider?: FC;
+  /** a night race: faster hazards and rivals, its own texts, record and champion badge */
+  night?: { active: () => boolean; hazard: number; rivals: number; saveKey: 'treeNightBest'; texts: () => Partial<ClimbTexts>; champ?: keyof typeof ACHIEVEMENTS };
   /** extra animal climbers (racing alongside the hero rival) */
   animals?: { species: Species; cloth: string; emoji: string; name: () => string; speed: number }[];
   balcony: { top: string; flagPole: string };
@@ -146,6 +165,8 @@ interface Ball {
   vx: number;
   vy: number;
   vz: number;
+  /** the pad top it started on (it is gone once it has fallen well below) */
+  y0: number;
   color: number;
 }
 interface Climber {
@@ -220,9 +241,9 @@ export function createClimb(cfg: ClimbConfig) {
     fl.kinds.forEach((kind, j) => {
       const a = th(f) - 0.75 - j * 0.55;
       const { x, z } = at(a);
-      const r = kind === 'sweep' ? 1.25 : kind === 'roll' ? 1.2 : kind === 'lift' ? 1.1 : 1.0;
+      const r = kind === 'sweep' ? 1.25 : kind === 'roll' ? 1.2 : kind === 'lift' || kind === 'web' ? 1.1 : 1.0;
       const top = G0 + f * FH + hs[j];
-      PADS.push({ kind, floor: f, j, base: a, color: fl.pad, a, x, z, r, top, cur: top, st: 0, tm: 0, dx: 0, dz: 0, dy: 0, boing: 0, plat: { x, z, r, top, bottom: top - 0.5, ...(kind === 'bounce' ? { bounce: cfg.bounce } : {}) } });
+      PADS.push({ kind, floor: f, j, base: a, color: fl.pad, a, x, z, r, top, cur: top, st: 0, tm: 0, dx: 0, dz: 0, dy: 0, boing: 0, plat: { x, z, r, top: kind === 'swing' ? -99 : top, bottom: top - 0.5, ...(kind === 'bounce' ? { bounce: cfg.bounce } : kind === 'web' ? { bounce: cfg.webBounce ?? 10.5 } : {}) } });
     });
   });
   /** balconies: 0 is the clearing, 1..N-1 the balconies, N the summit */
@@ -251,6 +272,33 @@ export function createClimb(cfg: ClimbConfig) {
   })();
   const animals = cfg.animals ?? [];
 
+  /** the swing ropes: each carries you from the pad (or balcony) before its slot to the one after */
+  const SWINGS = PADS.filter((p) => p.kind === 'swing').map((p, i) => {
+    const prev = PADS.find((q) => q.floor === p.floor && q.j === p.j - 1);
+    const next = PADS.find((q) => q.floor === p.floor && q.j === p.j + 1);
+    const src = prev ? { x: prev.x, z: prev.z, y: prev.top } : { ...at(th(p.floor) - 0.32), y: G0 + p.floor * FH };
+    const dst = next ? { x: next.x, z: next.z, y: next.top } : p.floor + 1 === N ? { ...at(p.base - 0.6, 3.2), y: TOP } : { ...at(th(p.floor + 1) + 0.32), y: G0 + (p.floor + 1) * FH };
+    const l = Math.hypot(dst.x - src.x, dst.z - src.z) || 1;
+    const dx = (dst.x - src.x) / l;
+    const dz = (dst.z - src.z) / l;
+    const a = { x: src.x + dx * 0.75, y: src.y + 1.2, z: src.z + dz * 0.75 };
+    const b = { x: dst.x - dx * 0.35, y: dst.y + 1.4, z: dst.z - dz * 0.35 };
+    const pivot = { x: (a.x + b.x) / 2, y: Math.max(a.y, b.y) + 2.6, z: (a.z + b.z) / 2 };
+    return { p, src, dst, a, b, pivot, face: Math.atan2(dx, dz), phase: i * 1.3 };
+  });
+  const SWING_W = (Math.PI * 2) / 3.4;
+  /** where a rope's hand-hold is at swing amount s (0 at the start side, 1 over the far pad) */
+  const ropeEnd = (w: (typeof SWINGS)[number], s: number) => ({
+    x: w.a.x + (w.b.x - w.a.x) * s,
+    y: w.a.y + (w.b.y - w.a.y) * s - Math.sin(s * Math.PI) * 0.8,
+    z: w.a.z + (w.b.z - w.a.z) * s,
+  });
+  /** the spiders over the webs: a little to the outside of each web */
+  const SPIDERS = PADS.filter((p) => p.kind === 'web').map((p) => ({ p, x: p.x + Math.cos(p.base) * 0.55, z: p.z + Math.sin(p.base) * 0.55 }));
+  const spiderY = (k: number, time: number) => SPIDERS[k].p.top + 1.25 + Math.sin(time * 1.6 + k * 1.1) * 0.85;
+  const isNight = () => !!cfg.night?.active();
+  const saveKey = () => (isNight() ? cfg.night!.saveKey : cfg.saveKey);
+
   const newClimber = (who: number): Climber => ({ who, k: 0, u: 0, wait: 0, x: 0, y: G0, z: 0, face: 0, sp: 0, air: false, vy: 0, done: false, place: 0, pose: null, mood: 'idle', look: 'kusut', speed: who < 0 ? (cfg.heroSpeed ?? 1) : animals[who].speed, sx: 0, sy: 0, sz: 0 });
   const state = {
     phase: 'idle' as Phase,
@@ -264,13 +312,20 @@ export function createClimb(cfg: ClimbConfig) {
     falls: 0,
     hitCool: 0,
     finished: 0,
-    balls: Array.from({ length: 10 }, (): Ball => ({ live: false, p: null, x: 0, y: -99, z: 0, vx: 0, vy: 0, vz: 0, color: 0 })),
+    balls: Array.from({ length: 10 }, (): Ball => ({ live: false, p: null, x: 0, y: -99, z: 0, vx: 0, vy: 0, vz: 0, y0: 0, color: 0 })),
     climbers: [newClimber(-1), ...animals.map((_, i) => newClimber(i))],
     cam: null as null | { distance: number },
     invul: false,
     bell: 0,
+    /** hazard time (runs faster in the night race) */
+    htime: 0,
+    hz: 1,
+    rz: 1,
+    night: false,
+    riding: null as null | { i: number; s: number },
+    swingS: SWINGS.map(() => 0),
   };
-  const T = () => cfg.texts();
+  const T = (): ClimbTexts => (isNight() ? { ...cfg.texts(), ...cfg.night!.texts() } : cfg.texts());
   const score = () => {
     let s = state.floor * 100 + state.got * 25;
     if (state.phase === 'done' && state.floor >= N) s += Math.max(0, Math.round(cfg.timeBonus - 4 * state.t)) + (state.hits + state.falls === 0 ? 200 : 0);
@@ -313,7 +368,8 @@ export function createClimb(cfg: ClimbConfig) {
   const begin = () => {
     resetCourse();
     climbersHome();
-    Object.assign(state, { phase: 'count', t: 0, floor: 0, ck: 0, got: 0, hits: 0, falls: 0, hitCool: 0, finished: 0 });
+    const night = isNight();
+    Object.assign(state, { phase: 'count', t: 0, floor: 0, ck: 0, got: 0, hits: 0, falls: 0, hitCool: 0, finished: 0, night, hz: night ? cfg.night!.hazard : 1, rz: night ? cfg.night!.rivals : 1 });
     state.mints = MINTS.map(() => false);
     const s = at(th(0) + 0.05, 6.4);
     const first = PADS[0];
@@ -341,7 +397,7 @@ export function createClimb(cfg: ClimbConfig) {
   };
 
   const hit = (dx: number, dz: number) => {
-    if (state.hitCool > 0 || state.invul) return;
+    if (state.hitCool > 0 || state.invul || state.riding) return;
     state.hitCool = 1;
     state.hits++;
     player.knock = { vx: dx * 3.2, vy: 4, vz: dz * 3.2 };
@@ -365,7 +421,8 @@ export function createClimb(cfg: ClimbConfig) {
     const sc = score();
     const st = starsOf(sc);
     const look = heroLook.current;
-    const prev = g.save[cfg.saveKey];
+    const key = saveKey();
+    const prev = g.save[key];
     const best = prev?.[look];
     audio.sfx('cheer');
     audio.sfx('achievement');
@@ -383,9 +440,10 @@ export function createClimb(cfg: ClimbConfig) {
     const B = cfg.badges;
     g.unlockAchievement(B.top, ACHIEVEMENTS[B.top].title, ACHIEVEMENTS[B.top].icon);
     if (B.clean && state.hits + state.falls === 0) g.unlockAchievement(B.clean, ACHIEVEMENTS[B.clean].title, ACHIEVEMENTS[B.clean].icon);
-    if (B.champ && myPlace === 1) g.unlockAchievement(B.champ, ACHIEVEMENTS[B.champ].title, ACHIEVEMENTS[B.champ].icon);
+    const champ = state.night ? cfg.night?.champ : B.champ;
+    if (champ && myPlace === 1) g.unlockAchievement(champ, ACHIEVEMENTS[champ].title, ACHIEVEMENTS[champ].icon);
     if (state.got === MINTS.length) g.unlockAchievement(B.mints, ACHIEVEMENTS[B.mints].title, ACHIEVEMENTS[B.mints].icon);
-    if (isNew) patchSave({ [cfg.saveKey]: { ...(prev ?? {}), [look]: { score: sc, stars: st, time: Math.round(state.t * 10) / 10, place: animals.length ? myPlace : undefined } } });
+    if (isNew) patchSave({ [key]: { ...(prev ?? {}), [look]: { score: sc, stars: st, time: Math.round(state.t * 10) / 10, place: animals.length ? myPlace : undefined } } });
     window.setTimeout(() => {
       if (state.phase !== 'done') return;
       state.phase = 'idle';
@@ -456,7 +514,7 @@ export function createClimb(cfg: ClimbConfig) {
       c.z = bz;
       c.y = by;
       // the pauses add up to about a minute for a six-floor climb; a longer think now and then
-      c.wait = (1.0 + Math.random() * 0.55 + (b.floor >= 2 && Math.random() < 0.12 ? 2.2 : 0)) / c.speed;
+      c.wait = (1.0 + Math.random() * 0.55 + (b.floor >= 2 && Math.random() < 0.12 ? 2.2 : 0)) / (c.speed * state.rz);
       // animals sometimes slip on the harder floors and start again from their last balcony
       if (c.who >= 0 && b.pad && b.floor >= 2 && Math.random() < 0.05) {
         let k = c.k;
@@ -473,7 +531,7 @@ export function createClimb(cfg: ClimbConfig) {
     }
   };
 
-  const hookObj = { state, start: () => begin(), PADS, BALCONIES, MINTS, ROUTE, G0, TOP, score, place, N };
+  const hookObj = { state, start: () => begin(), PADS, BALCONIES, MINTS, ROUTE, G0, TOP, score, place, N, SWINGS, ropeEnd, SPIDERS };
   if (typeof window !== 'undefined') (window as unknown as Record<string, unknown>)[cfg.hook] = hookObj;
 
   // --------------------------------------------------------------- drawing helpers
@@ -581,15 +639,125 @@ export function createClimb(cfg: ClimbConfig) {
     );
   }
 
+  const UP = new THREE.Vector3(0, 1, 0);
+  const tmpA = new THREE.Vector3();
+  const tmpB = new THREE.Vector3();
+
+  /** a round, friendly spider: a fuzzy body, big eyes and a smile */
+  function DefaultSpider() {
+    return (
+      <group>
+        <mesh castShadow>
+          <sphereGeometry args={[0.28, 14, 10]} />
+          <meshStandardMaterial color="#3a2a4a" roughness={0.9} />
+        </mesh>
+        {[-0.1, 0.1].map((x) => (
+          <group key={x} position={[x, 0.06, 0.22]}>
+            <mesh>
+              <sphereGeometry args={[0.08, 10, 8]} />
+              <meshStandardMaterial color="#ffffff" />
+            </mesh>
+            <mesh position={[0, 0, 0.06]}>
+              <sphereGeometry args={[0.04, 8, 6]} />
+              <meshBasicMaterial color="#111111" />
+            </mesh>
+          </group>
+        ))}
+        {[-1, 1].flatMap((side) =>
+          [0.5, 0, -0.5].map((a) => (
+            <mesh key={side + ':' + a} position={[side * 0.3, -0.05, a * 0.3]} rotation={[0, 0, side * 0.9]}>
+              <cylinderGeometry args={[0.025, 0.025, 0.36, 5]} />
+              <meshStandardMaterial color="#3a2a4a" />
+            </mesh>
+          )),
+        )}
+      </group>
+    );
+  }
+
+  /** the champion board at the foot of the tower: the best climb of Anet and of Greg (and the night race) */
+  function boardTexture(lines: { text: string; size: number; color: string }[], bg: string, frame: string) {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 384;
+    const g = c.getContext('2d')!;
+    g.fillStyle = frame;
+    g.fillRect(0, 0, 512, 384);
+    g.fillStyle = bg;
+    g.fillRect(14, 14, 484, 356);
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    let y = 62;
+    lines.forEach((l) => {
+      let size = l.size;
+      do g.font = `bold ${size}px sans-serif`;
+      while (g.measureText(l.text).width > 460 && --size > 12);
+      g.fillStyle = l.color;
+      g.fillText(l.text, 256, y);
+      y += l.size * 1.45 + 8;
+    });
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
+    return t;
+  }
+
+  function Board() {
+    const lang = useGame((s) => s.save.settings.language);
+    const day = useGame((s) => s.save[cfg.saveKey]);
+    const nightBest = useGame((s) => (cfg.night ? s.save[cfg.night.saveKey] : undefined));
+    const tex = useMemo(() => {
+      const t = cfg.texts();
+      const line = (b: { score: number; stars: number; time: number; place?: number } | undefined, look: 'anet' | 'kusut') =>
+        `${heroName(look)}: ${b ? `${b.score} ${starStr(b.stars)}${b.place ? ` · #${b.place}` : ''} · ${fmt(b.time)}s` : t.boardNone}`;
+      const lines = [
+        { text: t.boardTitle, size: 40, color: cfg.sign.fg },
+        { text: line(day?.anet, 'anet'), size: 30, color: cfg.sign.fg },
+        { text: line(day?.kusut, 'kusut'), size: 30, color: cfg.sign.fg },
+      ];
+      if (cfg.night && t.boardNight) {
+        const n = (look: 'anet' | 'kusut') => `${heroName(look)} ${nightBest?.[look] ? `${nightBest[look]!.score} ${starStr(nightBest[look]!.stars)}` : '–'}`;
+        lines.push({ text: t.boardNight, size: 30, color: '#ffe27a' });
+        lines.push({ text: nightBest ? `${n('anet')} · ${n('kusut')}` : (t.boardNightHint ?? '–'), size: 26, color: '#ffe27a' });
+      }
+      return boardTexture(lines, cfg.sign.bg, cfg.sign.frame);
+    }, [lang, day, nightBest]);
+    const b = at(cfg.th0 - 0.2, 9.0);
+    const y = cfg.ground(b.x, b.z);
+    const rot = Math.atan2(b.x - C.x, b.z - C.z);
+    return (
+      <group position={[b.x, y, b.z]} rotation-y={rot}>
+        {[-1.15, 1.15].map((x) => (
+          <mesh key={x} position={[x, 1.1, -0.02]} castShadow>
+            <cylinderGeometry args={[0.07, 0.08, 2.2, 6]} />
+            <meshStandardMaterial color={cfg.sign.wood} />
+          </mesh>
+        ))}
+        <mesh position={[0, 1.55, 0.03]} castShadow>
+          <boxGeometry args={[2.5, 1.85, 0.06]} />
+          <meshStandardMaterial color={cfg.sign.frame} />
+        </mesh>
+        <mesh position={[0, 1.55, 0.065]}>
+          <planeGeometry args={[2.4, 1.8]} />
+          <meshStandardMaterial map={tex} roughness={0.8} />
+        </mesh>
+      </group>
+    );
+  }
+
   // --------------------------------------------------------------- the component
 
   function Climb() {
     const lang = useGame((s) => s.save.settings.language);
-    const t = useMemo(() => cfg.texts(), [lang]); // eslint-disable-line react-hooks/exhaustive-deps
+    const nightNow = useGame(() => isNight());
+    const t = useMemo(() => T(), [lang, nightNow]); // eslint-disable-line react-hooks/exhaustive-deps
     const padRefs = useRef<(THREE.Group | null)[]>([]);
     const barRefs = useRef<(THREE.Group | null)[]>([]);
     const ballRefs = useRef<(THREE.Group | null)[]>([]);
     const mintRefs = useRef<(THREE.Group | null)[]>([]);
+    const ropeRefs = useRef<(THREE.Mesh | null)[]>([]);
+    const knotRefs = useRef<(THREE.Mesh | null)[]>([]);
+    const spiderRefs = useRef<(THREE.Group | null)[]>([]);
     const flags = useRef<(THREE.MeshStandardMaterial | null)[]>([]);
     const bell = useRef<THREE.Group>(null);
     const cloud = useRef<THREE.Group>(null);
@@ -615,7 +783,7 @@ export function createClimb(cfg: ClimbConfig) {
           enabled: () => state.phase === 'idle' && player.position.y < G0 + 1.5,
           onInteract: () => {
             const g = useGame.getState();
-            g.openDialogue((g.save[cfg.saveKey] === undefined ? T().towerIntro : T().towerAgain) as unknown as DialogueLine[], begin);
+            g.openDialogue((g.save[saveKey()] === undefined ? T().towerIntro : T().towerAgain) as unknown as DialogueLine[], begin);
           },
         }),
         registerInteractable({
@@ -636,6 +804,10 @@ export function createClimb(cfg: ClimbConfig) {
         }),
       ];
       return () => {
+        if (state.riding) {
+          state.riding = null;
+          player.ride = null;
+        }
         offs.forEach((o) => o());
         w.platforms = w.platforms.filter((p) => !mine.includes(p));
         if (state.phase === 'count' || state.phase === 'run') useRaceHud.setState({ hud: null });
@@ -666,13 +838,16 @@ export function createClimb(cfg: ClimbConfig) {
       if (state.phase === 'idle' && state.climbers[0].look === heroLook.current) climbersHome();
       if (frozen()) return;
       state.time += dt;
+      const hz = state.phase === 'idle' ? (isNight() ? cfg.night!.hazard : 1) : state.hz;
+      const hdt = dt * hz;
+      state.htime += hdt;
       state.hitCool = Math.max(0, state.hitCool - dt);
 
       // ---------------------------------------------------- the course moves
       for (const pad of PADS) {
         const standing = player.grounded && Math.abs(p.y - pad.cur) < 0.06 && Math.hypot(p.x - pad.x, p.z - pad.z) < pad.r;
         if (pad.kind === 'slide') {
-          const na = pad.base + Math.sin(state.time * (1 + pad.floor * 0.05) + pad.j * 1.7) * 0.24;
+          const na = pad.base + Math.sin(state.htime * (1 + pad.floor * 0.05) + pad.j * 1.7) * 0.24;
           const nx = C.x + Math.cos(na) * R;
           const nz = C.z + Math.sin(na) * R;
           pad.dx = nx - pad.x;
@@ -685,7 +860,7 @@ export function createClimb(cfg: ClimbConfig) {
             p.z += pad.dz;
           }
         } else if (pad.kind === 'lift') {
-          const ny = pad.top + Math.sin(state.time * 1.3 + pad.j * 1.9 + pad.floor) * 0.75;
+          const ny = pad.top + Math.sin(state.htime * 1.3 + pad.j * 1.9 + pad.floor) * 0.75;
           pad.dy = ny - pad.cur;
           pad.cur = pad.plat.top = ny;
           pad.plat.bottom = ny - 0.5;
@@ -696,7 +871,7 @@ export function createClimb(cfg: ClimbConfig) {
             pad.tm = 0;
             audio.sfx('tap', { pitch: 0.6, volume: 0.6 });
           } else if (pad.st === 1) {
-            pad.tm += dt;
+            pad.tm += hdt;
             if (pad.tm > 0.7) {
               pad.st = 2;
               pad.tm = 0;
@@ -711,24 +886,24 @@ export function createClimb(cfg: ClimbConfig) {
               pad.plat.top = pad.top;
             }
           }
-        } else if (pad.kind === 'bounce') {
+        } else if (pad.kind === 'bounce' || pad.kind === 'web') {
           if (Math.hypot(p.x - pad.x, p.z - pad.z) < pad.r && Math.abs(p.y - pad.top) < 0.3) pad.boing = 1;
           pad.boing = Math.max(0, pad.boing - dt * 3);
         }
       }
-      for (const b of BARS) b.ang += b.sp * dt;
+      for (const b of BARS) b.ang += b.sp * hdt;
 
       // balls roll across the pads during a climb
       for (const e of EMITTERS) {
         e.t -= dt;
         if (e.t <= 0 && (state.phase === 'run' || state.phase === 'count')) {
-          e.t = 2.3 + Math.random() * 0.6;
+          e.t = (2.3 + Math.random() * 0.6) / hz;
           const ball = state.balls.find((b) => !b.live);
           if (ball) {
             const tx = -Math.sin(e.p.a);
             const tz = Math.cos(e.p.a);
             const dir = e.p.j % 2 ? 1 : -1;
-            Object.assign(ball, { live: true, p: e.p, x: e.p.x - tx * dir * 1.2, z: e.p.z - tz * dir * 1.2, y: e.p.top + 0.42, vx: tx * dir * 2.6, vz: tz * dir * 2.6, vy: 0, color: Math.floor(Math.random() * cfg.ballColors) });
+            Object.assign(ball, { live: true, p: e.p, x: e.p.x - tx * dir * 1.2, z: e.p.z - tz * dir * 1.2, y: e.p.top + 0.42, vx: tx * dir * 2.6 * hz, vz: tz * dir * 2.6 * hz, vy: 0, y0: e.p.top, color: Math.floor(Math.random() * cfg.ballColors) });
           }
         }
       }
@@ -741,7 +916,38 @@ export function createClimb(cfg: ClimbConfig) {
         }
         b.x += b.vx * dt;
         b.z += b.vz * dt;
-        if (b.y < G0 + FH * 4 - 2) b.live = false;
+        if (b.y < b.y0 - 6) b.live = false;
+      }
+
+      // swing ropes: swing to and fro; jump at a hand-hold and it carries you across
+      SWINGS.forEach((w, i) => (state.swingS[i] = (1 - Math.cos(state.htime * SWING_W + w.phase)) / 2));
+      if (state.riding) {
+        const r = state.riding;
+        const w = SWINGS[r.i];
+        r.s = Math.min(1, r.s + dt * 0.8 * hz);
+        state.swingS[r.i] = r.s;
+        const e = ropeEnd(w, r.s);
+        player.ride = { x: e.x, y: e.y - 1.15, z: e.z, facing: w.face, pose: 'climb' };
+        if (r.s >= 1) {
+          state.riding = null;
+          player.ride = null;
+          // the rope swings on from the far side
+          w.phase = Math.PI - state.htime * SWING_W;
+          player.teleport(w.b.x, w.dst.y + 0.12, w.b.z, w.face);
+          audio.sfx('land', { volume: 0.7 });
+        }
+      } else if (!player.ride) {
+        for (let i = 0; i < SWINGS.length; i++) {
+          const w = SWINGS[i];
+          const sNow = state.swingS[i];
+          if (sNow > 0.7) continue;
+          const e = ropeEnd(w, sNow);
+          if (Math.hypot(p.x - e.x, p.y + 1.15 - e.y, p.z - e.z) > 0.95) continue;
+          state.riding = { i, s: sNow };
+          audio.sfx('whoosh', { pitch: 1.3 });
+          spawnBurst(e.x, e.y, e.z, '#ffffff', 8, { speed: 1.4 });
+          break;
+        }
       }
 
       // ---------------------------------------------------- the climb
@@ -802,6 +1008,10 @@ export function createClimb(cfg: ClimbConfig) {
               const l = Math.hypot(b.vx, b.vz) || 1;
               hit(b.vx / l, b.vz / l);
             }
+          SPIDERS.forEach((sp, k) => {
+            const sy = spiderY(k, state.htime);
+            if (Math.hypot(p.x - sp.x, p.z - sp.z) < 0.45 && p.y < sy && p.y + 1.4 > sy) hit(Math.cos(sp.p.base), Math.sin(sp.p.base));
+          });
           MINTS.forEach((m, i) => {
             if (state.mints[i] || Math.hypot(p.x - m.x, p.z - m.z) > 0.8 || Math.abs(p.y + 0.6 - m.y) > 1) return;
             state.mints[i] = true;
@@ -860,6 +1070,29 @@ export function createClimb(cfg: ClimbConfig) {
         m.rotation.x += dt * 6;
         m.children.forEach((ch, k) => (ch.visible = k === b.color));
       });
+      SWINGS.forEach((w, i) => {
+        const rope = ropeRefs.current[i];
+        const knot = knotRefs.current[i];
+        if (!rope || !knot) return;
+        const e = ropeEnd(w, state.swingS[i]);
+        tmpA.set(w.pivot.x, w.pivot.y, w.pivot.z);
+        tmpB.set(e.x, e.y, e.z);
+        rope.position.copy(tmpA).add(tmpB).multiplyScalar(0.5);
+        const len = tmpA.distanceTo(tmpB);
+        rope.scale.set(1, len, 1);
+        rope.quaternion.setFromUnitVectors(UP, tmpB.sub(tmpA).normalize());
+        knot.position.set(e.x, e.y, e.z);
+      });
+      SPIDERS.forEach((sp, k) => {
+        const g = spiderRefs.current[k];
+        if (!g) return;
+        const y = spiderY(k, state.htime);
+        g.position.set(sp.x, y, sp.z);
+        const thread = g.children[0];
+        const top = sp.p.top + 3.4;
+        thread.scale.set(1, top - y, 1);
+        thread.position.set(0, (top - y) / 2, 0);
+      });
       const show = state.phase === 'run' || state.phase === 'count';
       MINTS.forEach((_, i) => {
         const g = mintRefs.current[i];
@@ -875,7 +1108,7 @@ export function createClimb(cfg: ClimbConfig) {
       if (cloud.current) cloud.current.position.y = TOP + 0.6 + Math.sin(time * 1.5) * 0.12;
     });
 
-    const { Structure, PadBody, Sweep, Ball, Mint, Cloud, Button, Extra } = cfg;
+    const { Structure, PadBody, Sweep, Ball, Mint, Cloud, Button, Extra, Spider } = cfg;
     return (
       <group name={cfg.idPrefix}>
         <group position={[C.x, G0, C.z]}>
@@ -913,6 +1146,36 @@ export function createClimb(cfg: ClimbConfig) {
             ))}
           </group>
         ))}
+        {SWINGS.map((w, i) => {
+          const armLen = Math.hypot(w.pivot.x - C.x, w.pivot.z - C.z) - CORE + 0.3;
+          const armA = Math.atan2(w.pivot.z - C.z, w.pivot.x - C.x);
+          return (
+            <group key={i}>
+              <mesh position={[C.x + Math.cos(armA) * (CORE + armLen / 2 - 0.3), w.pivot.y + 0.1, C.z + Math.sin(armA) * (CORE + armLen / 2 - 0.3)]} rotation={[0, -armA, Math.PI / 2]} castShadow>
+                <cylinderGeometry args={[0.13, 0.18, armLen, 8]} />
+                <meshStandardMaterial color={cfg.rope?.arm ?? '#8a5a33'} roughness={0.9} />
+              </mesh>
+              <mesh ref={(m) => (ropeRefs.current[i] = m)}>
+                <cylinderGeometry args={[0.05, 0.05, 1, 6]} />
+                <meshStandardMaterial color={cfg.rope?.color ?? '#c9955e'} roughness={0.8} />
+              </mesh>
+              <mesh ref={(m) => (knotRefs.current[i] = m)} castShadow>
+                <sphereGeometry args={[0.16, 10, 8]} />
+                <meshStandardMaterial color={cfg.rope?.color ?? '#c9955e'} emissive="#ffd23f" emissiveIntensity={0.35} roughness={0.6} />
+              </mesh>
+            </group>
+          );
+        })}
+        {SPIDERS.map((_, k) => (
+          <group key={k} ref={(g) => (spiderRefs.current[k] = g)}>
+            <mesh>
+              <cylinderGeometry args={[0.012, 0.012, 1, 4]} />
+              <meshBasicMaterial color="#ffffff" transparent opacity={0.7} />
+            </mesh>
+            {Spider ? <Spider /> : <DefaultSpider />}
+          </group>
+        ))}
+        <Board />
         {MINTS.map((m, i) => (
           <group key={i} ref={(g) => (mintRefs.current[i] = g)} position={[m.x, m.y, m.z]} visible={false}>
             <Mint />

@@ -1,8 +1,9 @@
 /**
  * The Giant Tree (Pohon Raksasa): the oldest tree in the forest, in a mossy clearing north of Taman
- * Rimba, and the Treetop Climbing Race on the shared climbing engine. Seven floors spiral round the
- * trunk: mushroom steps, bouncy mushrooms, crumbly leaves, sliding log slices, spinning branches,
- * rolling acorns and flying leaves that bob up and down (carried by butterflies). Kak Dara the deer
+ * Rimba, and the Treetop Climbing Race on the shared climbing engine. Eight floors spiral round the
+ * trunk: mushroom steps, bouncy mushrooms, crumbly leaves, springy spider webs, spinning branches,
+ * rolling acorns, flying leaves that bob up and down (carried by butterflies) and root ropes to swing on.
+ * In the Night Forest it becomes the Night Race: fireflies to catch, glowing lanterns and faster hazards. Kak Dara the deer
  * hosts; Bibo the bunny, Fino the fox, Lompi the frog and the hero you are not playing race you up,
  * a crowd of forest animals cheers under bunting, and birds circle the crown. Ring the golden bell and
  * float back down on a dandelion.
@@ -15,6 +16,8 @@ import { DARA, GIANT, terrainHeight } from '../../worlds/EnchantedForest/layout'
 import { Host } from '../../worlds/EnchantedForest/Wildwood';
 import { VillagerModel, type Parts, type Species } from '../../worlds/EnchantedForest/Festival';
 import { player } from '../../../systems/playerState';
+import { useGame } from '../../../systems/store';
+import { Sparkles } from '@react-three/drei';
 import { tr } from '../../../i18n';
 import { toast } from './wildCommon';
 import { createClimb, type PadInfo } from '../climb/ClimbTower';
@@ -195,8 +198,41 @@ function Butterflies() {
   );
 }
 
+/** a springy spider web stretched between twigs */
+function Web({ p }: { p: PadInfo }) {
+  return (
+    <>
+      <Branch p={p} />
+      <mesh position={[0, -0.04, 0]} rotation-x={-Math.PI / 2}>
+        <circleGeometry args={[p.r, 24]} />
+        <meshStandardMaterial color="#e8f2ff" transparent opacity={0.28} side={THREE.DoubleSide} />
+      </mesh>
+      {Array.from({ length: 8 }, (_, k) => (
+        <mesh key={k} position={[0, -0.02, 0]} rotation-y={(k / 8) * Math.PI}>
+          <boxGeometry args={[p.r * 2, 0.03, 0.03]} />
+          <meshStandardMaterial color="#ffffff" emissive="#cfe4ff" emissiveIntensity={0.4} />
+        </mesh>
+      ))}
+      {[0.35, 0.65, 0.95].map((k) => (
+        <mesh key={k} position={[0, -0.02, 0]} rotation-x={Math.PI / 2}>
+          <torusGeometry args={[p.r * k, 0.018, 4, 24]} />
+          <meshStandardMaterial color="#ffffff" emissive="#cfe4ff" emissiveIntensity={0.4} />
+        </mesh>
+      ))}
+      <mesh position={[0, -0.05, 0]} rotation-x={Math.PI / 2}>
+        <torusGeometry args={[p.r, 0.06, 6, 24]} />
+        <meshStandardMaterial color={BARK} roughness={0.95} />
+      </mesh>
+    </>
+  );
+}
+
 function ForestPad({ p }: { p: PadInfo }) {
   switch (p.kind) {
+    case 'swing':
+      return null;
+    case 'web':
+      return <Web p={p} />;
     case 'step':
       return (
         <>
@@ -298,6 +334,88 @@ function ForestPad({ p }: { p: PadInfo }) {
   }
 }
 
+/** three red berries on a leaf (the day race's bonus points) */
+function Berry() {
+  return (
+    <>
+      {[
+        [0, 0.08, 0],
+        [-0.17, -0.08, 0.05],
+        [0.17, -0.08, -0.05],
+      ].map(([x, y, z], k) => (
+        <mesh key={k} position={[x, y, z]}>
+          <sphereGeometry args={[0.16, 12, 10]} />
+          <meshStandardMaterial color="#e0233a" roughness={0.25} emissive="#ff3b55" emissiveIntensity={0.25} />
+        </mesh>
+      ))}
+      <mesh position={[0, 0.28, 0]} rotation-z={0.5} scale={[0.22, 0.05, 0.12]}>
+        <sphereGeometry args={[1, 8, 6]} />
+        <meshStandardMaterial color="#4f9e45" />
+      </mesh>
+    </>
+  );
+}
+
+/** a glowing firefly with fluttering wings (the night race's bonus points) */
+function Firefly() {
+  const wings = useRef<THREE.Group>(null);
+  useFrame(({ clock }) => {
+    if (wings.current) wings.current.rotation.z = Math.sin(clock.elapsedTime * 30) * 0.5;
+  });
+  return (
+    <>
+      <mesh>
+        <sphereGeometry args={[0.2, 12, 10]} />
+        <meshBasicMaterial color="#eaff7a" />
+      </mesh>
+      <mesh>
+        <sphereGeometry args={[0.42, 12, 10]} />
+        <meshBasicMaterial color="#d6ff5a" transparent opacity={0.25} depthWrite={false} />
+      </mesh>
+      <group ref={wings} position={[0, 0.16, 0]}>
+        {[-1, 1].map((sx) => (
+          <mesh key={sx} position={[sx * 0.16, 0, 0]} rotation-x={-Math.PI / 2}>
+            <circleGeometry args={[0.13, 8]} />
+            <meshBasicMaterial color="#ffffff" transparent opacity={0.6} side={THREE.DoubleSide} />
+          </mesh>
+        ))}
+      </group>
+    </>
+  );
+}
+
+/** at night: lanterns glowing on every balcony, warm lights up the trunk and fireflies all round */
+function NightGlow({ g0 }: { g0: number }) {
+  const lanterns = useMemo(
+    () =>
+      Array.from({ length: 8 }, (_, i) => {
+        const a = climb.th(i + 1) - 0.4;
+        return { x: GIANT.x + Math.cos(a) * 6.6, y: g0 + (i + 1) * FH + 2.3, z: GIANT.z + Math.sin(a) * 6.6 };
+      }),
+    [g0],
+  );
+  return (
+    <>
+      {lanterns.map((l, i) => (
+        <group key={i} position={[l.x, l.y, l.z]}>
+          <mesh>
+            <sphereGeometry args={[0.28, 12, 10]} />
+            <meshBasicMaterial color={i % 2 ? '#ffb347' : '#ffd86b'} />
+          </mesh>
+          <mesh position={[0, 0.3, 0]}>
+            <cylinderGeometry args={[0.1, 0.16, 0.12, 8]} />
+            <meshStandardMaterial color="#5c3b22" />
+          </mesh>
+        </group>
+      ))}
+      {[8, 20, 32].map((h) => (
+        <pointLight key={h} position={[GIANT.x, g0 + h, GIANT.z - 6]} color="#ffcf7a" intensity={30} distance={16} decay={1.6} />
+      ))}
+      <Sparkles count={160} scale={[16, 42, 16]} position={[GIANT.x, g0 + 20, GIANT.z]} size={7} speed={0.35} color="#d6ff7a" opacity={0.95} />
+    </>
+  );
+}
+
 /** the forest crowd: animals cheering round the clearing (wilder while a race is on) */
 const CROWD: { species: Species; cloth: string }[] = [
   { species: 'bear', cloth: '#e0625a' },
@@ -375,7 +493,7 @@ function Bunting() {
   const posts = useMemo(() => {
     const out: { x: number; z: number; a: number }[] = [];
     for (let k = 0; k < 13; k++) {
-      const a = TH0 + 0.55 + (k / 12) * (Math.PI * 2 - 1.1);
+      const a = TH0 + 0.55 + (k / 12) * (Math.PI * 2 - 1.45);
       out.push({ x: GIANT.x + Math.cos(a) * 9.8, z: GIANT.z + Math.sin(a) * 9.8, a });
     }
     return out;
@@ -427,12 +545,13 @@ function Extra({ g0 }: { g0: number }) {
   const fans = useMemo(
     () =>
       CROWD.map((c, i) => {
-        const a = TH0 + 0.85 + (i / (CROWD.length - 1)) * (Math.PI * 2 - 1.7);
+        const a = TH0 + 0.85 + (i / (CROWD.length - 1)) * (Math.PI * 2 - 2.0);
         const r = 10.6 + (i % 2) * 0.8;
         return { ...c, i, x: GIANT.x + Math.cos(a) * r, z: GIANT.z + Math.sin(a) * r };
       }),
     [],
   );
+  const night = useGame((s) => s.night);
   const race = () => climb.state.phase === 'run' || climb.state.phase === 'count';
   useEffect(() => {
     const w = getWorldPhysics();
@@ -445,7 +564,7 @@ function Extra({ g0 }: { g0: number }) {
     <>
       <Welcome />
       <Bunting />
-      <Birds top={g0 + FH * 7} />
+      {night ? <NightGlow g0={g0} /> : <Birds top={g0 + FH * 8} />}
       {fans.map((f) => (
         <Fan key={f.i} {...f} race={race} />
       ))}
@@ -463,10 +582,11 @@ const climb = createClimb({
     { kinds: ['step', 'step', 'step', 'step'], pad: '#e0453a' },
     { kinds: ['bounce', 'step', 'bounce', 'step'], heights: [0.4, 3.2, 2.8, 4.0], pad: '#c48a52' },
     { kinds: ['crumble', 'crumble', 'crumble', 'crumble'], pad: '#f2a33a' },
-    { kinds: ['slide', 'slide', 'slide', 'slide'], pad: BARK },
+    { kinds: ['web', 'web', 'web', 'web'], heights: [0.5, 2.2, 3.4, 4.2], pad: '#ffffff' },
     { kinds: ['sweep', 'sweep', 'sweep', 'sweep'], pad: '#c9955e' },
     { kinds: ['roll', 'roll', 'roll', 'roll'], pad: '#b88250' },
     { kinds: ['lift', 'lift', 'lift', 'lift'], pad: '#5fb84f' },
+    { kinds: ['step', 'swing', 'step', 'swing'], pad: '#c48a52' },
   ],
   core: CORE,
   ring: R,
@@ -476,9 +596,12 @@ const climb = createClimb({
   texts: () => tr().giantTree,
   saveKey: 'treeBest',
   badges: { top: 'tree_top', mints: 'tree_berries', champ: 'tree_champ' },
-  stars: [1250, 1700],
-  timeBonus: 700,
+  stars: [1400, 1900],
+  timeBonus: 800,
   bounce: 12.5,
+  webBounce: 10.5,
+  rope: { color: '#a0703a', arm: BARK },
+  night: { active: () => useGame.getState().night, hazard: 1.35, rivals: 1.2, saveKey: 'treeNightBest', texts: () => tr().giantTree.night, champ: 'tree_night' },
   heroSpeed: 0.85,
   animals: [
     { species: 'bunny', cloth: '#ff9f43', emoji: '🐰', name: () => tr().giantTree.names.bibo, speed: 0.92 },
@@ -525,24 +648,7 @@ const climb = createClimb({
       </mesh>
     ),
   ballColors: 2,
-  Mint: () => (
-    <>
-      {[
-        [0, 0.08, 0],
-        [-0.17, -0.08, 0.05],
-        [0.17, -0.08, -0.05],
-      ].map(([x, y, z], k) => (
-        <mesh key={k} position={[x, y, z]}>
-          <sphereGeometry args={[0.16, 12, 10]} />
-          <meshStandardMaterial color="#e0233a" roughness={0.25} emissive="#ff3b55" emissiveIntensity={0.25} />
-        </mesh>
-      ))}
-      <mesh position={[0, 0.28, 0]} rotation-z={0.5} scale={[0.22, 0.05, 0.12]}>
-        <sphereGeometry args={[1, 8, 6]} />
-        <meshStandardMaterial color="#4f9e45" />
-      </mesh>
-    </>
-  ),
+  Mint: () => (useGame.getState().night ? <Firefly /> : <Berry />),
   Cloud: () => (
     <>
       <mesh position={[0, -0.3, 0]}>
