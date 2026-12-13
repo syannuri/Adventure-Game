@@ -62,6 +62,7 @@ Requirements: Node 18+ (developed on Node 22). Runs in any modern browser with W
 | Jump | Space | Jump button |
 | Talk / interact | E (or Enter) | Action button (pulses when something is nearby) |
 | Look around | Drag with the mouse, wheel to zoom | Drag anywhere on the screen, pinch to zoom |
+| Camera back behind the hero | C | 🎥 button |
 | Wave / dance | F / G | 👋 / ♪ buttons |
 | Next dialogue line | Space, E, Enter or click | Tap the speech bubble |
 | Pause | Esc or P, or the pause button | Pause button |
@@ -362,8 +363,13 @@ Keeper, Light Master, Gem Collector, Pillar Climber).
   A running jump becomes a long stride through the air, with the arms swinging opposite to the legs.
 - **Movement and physics:** camera-relative movement, acceleration, coyote time, jump buffering, gravity, ground
   and platform detection, landing detection, and circle collisions against trees, rocks, the pond and buildings.
-- **Third-person camera:** smooth follow, mouse/touch orbit, zoom, gentle auto-follow, and collision with trees
-  and terrain. Cinematics: world intro fly-in, wand reveal shot, and finale orbit.
+- **Third-person camera:** smooth follow, mouse/touch orbit, zoom and collision with trees. It is built to stay calm:
+  - It only eases round behind the hero while she runs forward, so walking left, right or back never sends it circling.
+  - A small hop does not bob it up and down.
+  - It pulls in quickly when a tree is in the way and eases back out slowly.
+  - On a climbing tower it swings round the tower only once you are up on it.
+  - C (or the 🎥 button) brings it back behind the hero.
+  - Cinematics: world intro fly-in, wand reveal shot and finale orbit.
 - **Enchanted Forest:** height-mapped terrain with painted paths, instanced giant trees with wind sway, glowing
   hero trees with lanterns, a waterfall cascading into a pond, lily pads, ducks, butterflies, a bird flock,
   fireflies, a mushroom house, a glowing mushroom ring, magical path stones that brighten as stars are found,
