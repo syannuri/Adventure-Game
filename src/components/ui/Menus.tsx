@@ -118,7 +118,7 @@ function TogetherPill({ onClick }: { onClick: () => void }) {
   );
 }
 
-/** "Play as": Anet or the leafy monster (the same choice friends see in online play) */
+/** "Play as": Anet or Greg (the same choice friends see in online play) */
 function HeroPick() {
   const t = useT();
   const online = useNet((s) => s.status === 'online');
@@ -135,7 +135,7 @@ function HeroPick() {
           onClick={(e) => {
             if (look === l) return;
             click();
-            audio.sfx('pop', { pitch: l === 'anet' ? 1.2 : l === 'monster' ? 0.85 : 0.7, volume: 0.7 });
+            audio.sfx('pop', { pitch: l === 'anet' ? 1.2 : 0.7, volume: 0.7 });
             sparkleBurst(e.clientX, e.clientY, ['#fff3a0', '#ffb3d1', '#9df07a']);
             setMyLook(l);
           }}

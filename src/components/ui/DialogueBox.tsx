@@ -14,7 +14,7 @@ export function DialogueBox() {
   const advance = useGame((s) => s.advanceDialogue);
   const t = useT();
   const raw = dialogue ? dialogue.lines[dialogue.index] : null;
-  // playing as the leafy monster or Si Kusut: the player's own lines show that hero, and everyone calls it by its name
+  // playing as Greg: the player's own lines show that hero, and everyone calls it by its name
   const online = useNet((s) => s.status === 'online');
   const look = useGame((s) => playerLook(s.save.mpChar, online));
   const asMonster = look !== 'anet';

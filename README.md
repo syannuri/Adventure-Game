@@ -26,7 +26,7 @@ the legendary Crystal Castle.
 | ![Talking to Lumi](docs/screenshots/dialogue.jpg) **Meeting Lumi**: speech bubbles with portraits and simple, friendly language. | ![Magic garden](docs/screenshots/garden.jpg) **Magic garden**: plant, water and grow a sunflower, a berry bush and a rainbow flower. |
 | ![Tree house](docs/screenshots/treehouse.jpg) **Tree house**: built step by step with twigs and acorns, with a ladder, lights and a swing. | ![Leaf race](docs/screenshots/race.jpg) **Leaf race**: ride a big leaf down the stream and pop the bubbles. |
 | ![Rainbow](docs/screenshots/rainbow.jpg) **After the rain**: find the seven colours to make the rainbow bright. | ![Picnic](docs/screenshots/picnic.jpg) **Picnic**: give every friend their favourite food. |
-| ![Grumble](docs/screenshots/grumble.jpg) **Grumble's Great Forest Match**: tug of war against the cheeky monster. | ![Night forest](docs/screenshots/night.jpg) **Night forest**: fireflies and lanterns for Lumi's Light Party. |
+| ![Greg](docs/screenshots/grumble.jpg) **Greg's Great Forest Match**: tug of war against the cheeky monster. | ![Night forest](docs/screenshots/night.jpg) **Night forest**: fireflies and lanterns for Lumi's Light Party. |
 | ![Candy Village](docs/screenshots/candy.jpg) **World 2: Candy Village**: Koko's cupcake bakery and the chocolate river. | ![Crystal Cave](docs/screenshots/cave.jpg) **World 3: Crystal Cave**: the Heart Crystal shines again. |
 
 <p align="center">
@@ -102,7 +102,7 @@ The forest is full of side activities. All of them are optional, and most give g
 - Jump 20 times for the *Rope Jumper* badge and 5 acorns (first time). The best score is saved.
 
 **Mud Circuit (jeep race):** a wide earth loop in its own clearing south of the jeep road, through a tyre arch.
-Grumble races Anet over two laps through the flag gates, past three muddy puddles (the jeep slows, slips and sprays
+Greg races Anet over two laps through the flag gates, past three muddy puddles (the jeep slows, slips and sprays
 mud), a little jump ramp, a big earth hill and a second jump. Hay bales line the bends and animals cheer on the
 infield. The record board and the friends' race flag stand at the start.
 
@@ -165,9 +165,9 @@ swings on the swing. Progress is saved, and the HUD shows what the
 next part still needs. Badges: *Tree House Builder* and *Swing High*.
 
 **Picnic for the forest friends:** a checked blanket and an empty basket wait in a clearing in the east. Anet finds
-the picnic food lying around the forest: a carrot, bread, a walnut, an apple, and honey once Grumble is a friend.
+the picnic food lying around the forest: a carrot, bread, a walnut, an apple, and honey once Greg is a friend.
 A soft beam of light marks each one. Back at the blanket the friends arrive: Pip, a duck, Kiki and Olli, and
-Grumble after his chapter. Each has a thought bubble showing the food they like. Pick a food up from the blanket
+Greg after his chapter. Each has a thought bubble showing the food they like. Pick a food up from the blanket
 and give it to the right friend. A wrong food is never a failure: the friend kindly describes what they would like,
 and the food goes back. When everyone has eaten there is a dance party (+5 acorns the first time, *Picnic Host*
 badge).
@@ -192,21 +192,21 @@ button.
   Lumi and set the fireflies free in a glowing finale (*Light Bringer* badge).
 - All the side quests can be played at night too.
 
-**Grumble, the messy monster:** the Enchanted Forest card also gets a *👾 Grumble*
-button. Grumble (*Si Kusut*) is a round, fuzzy purple monster: cheeky, never scary.
-1. **Trouble:** Grumble put thorny bushes on three paths and took Lumi's bells. Anet has Lumi's wand: its light
+**Greg, the messy monster:** the Enchanted Forest card also gets a *👾 Greg*
+button. Greg is a round, fuzzy purple monster: cheeky, never scary.
+1. **Trouble:** Greg put thorny bushes on three paths and took Lumi's bells. Anet has Lumi's wand: its light
    shrinks each thorny bush away.
-2. **Chase:** Grumble hides around the forest (the map marker shows where). Catch him four times; each time he
+2. **Chase:** Greg hides around the forest (the map marker shows where). Catch him four times; each time he
    gives back a bell and vanishes in a puff of purple smoke.
 3. **The Great Forest Match** in the flower meadow, three games:
-   - a leaf race down the stream against Grumble
+   - a leaf race down the stream against Greg
    - catching fireflies (whoever catches more in 30 seconds)
    - tug of war (press Space / E or tap *PULL!* quickly)
 
    Win two games to be champion. A score board shows the games won. Losing the match means a friendly rematch, and
-   Grumble gets a little slower every time Anet loses a game, so every child wins in the end.
-4. **Friends:** Grumble only made a mess because he was lonely. He becomes everyone's friend and there is a party.
-   Badges: *Forest Champion* and *Monster Friend*; Grumble goes in the sticker book.
+   Greg gets a little slower every time Anet loses a game, so every child wins in the end.
+4. **Friends:** Greg only made a mess because he was lonely. He becomes everyone's friend and there is a party.
+   Badges: *Forest Champion* and *Monster Friend*; Greg goes in the sticker book.
 
 ## World 2 – Candy Village
 
@@ -287,7 +287,7 @@ Keeper, Light Master, Gem Collector, Pillar Climber).
   fireflies, a mushroom house, a glowing mushroom ring, magical path stones that brighten as stars are found,
   grass, flowers and a flower meadow.
 - **NPCs:** Lumi the fairy (iridescent wings, sad → happy expression), Pip the rabbit, Olli the owl, Kiki the
-  squirrel, the duck family, Koko the gingerbread chef, Drako the baby dragon and Grumble the fuzzy monster, plus
+  squirrel, the duck family, Koko the gingerbread chef, Drako the baby dragon and Greg the fuzzy monster, plus
   ambient bunnies, butterflies, bees and bats. They have idle and talking animations and face Anet when she's near.
 - **Dialogue:** speech bubbles with SVG character portraits, typewriter text and voice "chirps".
 - **Living main menu:** a painted golden-hour sky appears instantly. A moment later a **3D layer** fades in over it:
@@ -344,7 +344,7 @@ src/
     input.ts                  unified keyboard + touch input
     physics.ts                height-field ground, platforms, circle colliders, camera ray checks
     playerState.ts            per-frame player and camera data (and "rides": leaf, ladder, swing)
-    raceHud.ts, matchHud.ts   overlay state for the leaf race and Grumble's match
+    raceHud.ts, matchHud.ts   overlay state for the leaf race and Greg's match
     animalSpots.ts            where the animals are (sticker book, riddles)
   data/                       worlds, dialogue (per world), achievements, stickers, cosmetics, HUD per world
   i18n/                       languages: id.ts (Bahasa Indonesia), en.ts (English), useT() hook
@@ -358,7 +358,7 @@ src/
         AnettAnimator.ts      state machine + blend tree + damping + blinking
         AnettController.tsx   movement, jumping, collisions, emotes, rides
       npc/                    Fairy (Lumi), Rabbit (Pip), Owl (Olli), Squirrel (Kiki), Duck, Gingerbread (Koko),
-                              Dragon (Drako), Kusut (Grumble)
+                              Dragon (Drako), Kusut (Greg)
     worlds/
       EnchantedForest/        layout.ts (map data, stream), Terrain, Sky, Trees, Vegetation, Water, Props, Critters
       CandyVillage/           layout.ts, CandyTerrain (ground + chocolate river), CandyProps, candyTextures
@@ -409,7 +409,7 @@ src/
 Every feature was verified by driving the production build in headless Chromium with Playwright:
 
 - **Scripted playthroughs** of all three worlds (World 1 from the story intro to the Level Complete screen), the
-  night forest, and Grumble's chapter, including a lost game and the rematch.
+  night forest, and Greg's chapter, including a lost game and the rematch.
 - **Every side activity:**
   - hide-and-seek, singing flowers, the shop, lily pads, ducklings, the spring mushroom and riddles
   - the garden, the leaf race, the tree house (ladder and swing), the picnic, and the rain and rainbow
@@ -427,11 +427,11 @@ which is far too slow (around 1 frame per second) to judge smoothness or perform
 | Area | Status |
 | --- | --- |
 | World 1 – Enchanted Forest | ✅ Playable from start to finish, with many side activities |
-| Night forest and Grumble's chapter | ✅ Playable after finishing World 1 |
+| Night forest and Greg's chapter | ✅ Playable after finishing World 1 |
 | World 2 – Candy Village | ✅ Playable from start to finish (Koko the chef, 5 ingredients, candy sorting puzzle) |
 | World 3 – Crystal Cave | ✅ Playable from start to finish (Drako the baby dragon, 5 crystals, light-beam puzzle) |
 | Anet character + animations | ✅ Sculpted HD model (GLB, auto-skinned), procedural model as fallback |
-| NPCs | ✅ Procedural models (fairy, rabbit, owl, squirrel, ducks, gingerbread chef, baby dragon, Grumble) |
+| NPCs | ✅ Procedural models (fairy, rabbit, owl, squirrel, ducks, gingerbread chef, baby dragon, Greg) |
 | Dialogue, quests, collectibles, achievements, saving | ✅ |
 | Menus (with the 3D home screen), HUD, minimap, settings, pause, level complete | ✅ |
 | Kiki's shop (cosmetics) and the animal sticker book | ✅ |

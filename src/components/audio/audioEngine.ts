@@ -38,9 +38,6 @@ export type SfxName =
   | 'hornDuck'
   | 'hornTune'
   | 'hornMoo'
-  | 'stepMonster'
-  | 'jumpMonster'
-  | 'landMonster'
   | 'stepKusut'
   | 'jumpKusut'
   | 'landKusut';
@@ -520,25 +517,6 @@ class AudioEngine {
         this.tone('sine', 110 * p, 55, t, 0.07, 0.22 * v, out);
         this.noiseHit(t, 0.09, 2600 * p + Math.random() * 900, 0.16 * v, out, 'bandpass');
         this.noiseHit(t + 0.03, 0.06, 5200, 0.05 * v, out, 'highpass');
-        break;
-      case 'stepMonster':
-        // a big padded paw: low soft thump and a rustle of the leaves on its head
-        this.tone('sine', 85 * p, 40, t, 0.11, 0.32 * v, out);
-        this.tone('triangle', 160 * p, 90 * p, t, 0.05, 0.06 * v, out);
-        this.noiseHit(t + 0.02, 0.12, 1700 * p + Math.random() * 500, 0.09 * v, out, 'bandpass');
-        break;
-      case 'jumpMonster':
-        // a cheerful, gruff little "hup!" (a voiced sweep) with a leafy whoosh
-        this.tone('sawtooth', 150 * p, 230 * p, t, 0.13, 0.07 * v, out);
-        this.tone('triangle', 300 * p, 470 * p, t, 0.13, 0.08 * v, out);
-        this.tone('sine', 190 * p, 380 * p, t + 0.02, 0.16, 0.1 * v, out);
-        this.noiseSweep(t, 0.28, 700, 3000, 0.14 * v, out);
-        break;
-      case 'landMonster':
-        // a heavier "bumm" and a shake of leaves
-        this.tone('sine', 110 * p, 32, t, 0.24, 0.48 * v, out);
-        this.noiseHit(t, 0.2, 380, 0.3 * v, out, 'lowpass');
-        this.noiseHit(t + 0.04, 0.22, 2200, 0.1 * v, out, 'bandpass');
         break;
       case 'stepKusut':
         // a squishy, bouncy "bwip" from his round feet

@@ -193,7 +193,7 @@ const EN = {
     bread: 'Quack quack! Yummy bread! Thank you!',
     walnut: 'Crack! A walnut, my favourite! Thank you!',
     apple: 'Hoo! A sweet red apple. Thank you, Anet!',
-    honey: 'Mmm, honey! Grumble is so happy! Thank you!',
+    honey: 'Mmm, honey! Greg is so happy! Thank you!',
   } as Record<string, string>,
   picnicParty: [
     L('anett', 'Everyone has their favourite food! This is the best picnic ever!'),
@@ -392,7 +392,7 @@ const ID: typeof EN = {
     bread: 'Kwek kwek! Roti yang enak! Terima kasih!',
     walnut: 'Krak! Kenari, kesukaanku! Terima kasih!',
     apple: 'Huu! Apel merah yang manis. Terima kasih, Anet!',
-    honey: 'Mmm, madu! Kusut senang sekali! Terima kasih!',
+    honey: 'Mmm, madu! Greg senang sekali! Terima kasih!',
   },
   picnicParty: [
     L('anett', 'Semua dapat makanan kesukaannya! Ini piknik terbaik!'),

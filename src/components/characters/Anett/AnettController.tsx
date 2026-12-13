@@ -21,11 +21,11 @@ import { ACHIEVEMENTS } from '../../../data/achievements';
 import { Wand } from '../../gameplay/collectibles/Wand';
 import { spawnDust } from '../../effects/Bursts';
 import { contactShadowTexture } from '../../effects/textures';
-import { type BodyMotion } from '../Monster/Monster';
+import { type BodyMotion } from '../bodyMotion';
 import { HERO_DIMS, HeroBody } from '../HeroBody';
 import { localEmote, playerLook, useNet, type Look } from '../../../systems/net/session';
 
-/** the player's own body as the leafy monster, fed from the controller's state (act/phase/crouch/land are set each frame) */
+/** the player's own body as Greg, fed from the controller's state (act/phase/crouch/land are set each frame) */
 const ownMotion: BodyMotion = { sp: 0, air: false, vy: 0, pose: null, emote: localEmote };
 const readOwnMotion = () => {
   ownMotion.sp = player.speed;
@@ -37,9 +37,8 @@ const readOwnMotion = () => {
 
 /** who the player is right now (for the footstep and jump sounds) */
 export const heroLook = { current: 'anet' as Look };
-/** each hero sounds like itself: Anet's light steps, the monster's padded paws, Kusut's squishy bounces */
+/** each hero sounds like itself: Anet's light steps, Greg's squishy bounces */
 const HERO_SFX = {
-  monster: { step: 'stepMonster', jump: 'jumpMonster', land: 'landMonster' },
   kusut: { step: 'stepKusut', jump: 'jumpKusut', land: 'landKusut' },
 } as const;
 
@@ -62,7 +61,7 @@ export function AnettController({ spawn, onAfterMove }: AnettControllerProps) {
   const rig = useRef<AnettRig>(null);
   const animator = useMemo(() => new AnettAnimator(), []);
   const hasWand = useGame((s) => s.level.hasWand);
-  // the player can play as the leafy monster instead of Anet (chosen on the main menu; online rooms default to it)
+  // the player can play as Greg instead of Anet (chosen on the main menu; online rooms default to it)
   const online = useNet((s) => s.status === 'online');
   const look = useGame((s) => playerLook(s.save.mpChar, online));
   const asMonster = look !== 'anet';
@@ -351,7 +350,7 @@ export function AnettController({ spawn, onAfterMove }: AnettControllerProps) {
         // alternate feet sound slightly different; running is quicker, louder and crunchier
         const hero = heroLook.current;
         const pitch = (b % 2 ? 1.04 : 0.96) * (running ? 1.08 : 1) * (0.97 + Math.random() * 0.06);
-        // the ground still answers (grass / gravel / wood), softer under the monster's and Kusut's own step
+        // the ground still answers (grass / gravel / wood), softer under Greg's own step
         audio.sfx(surf === 'wood' ? 'stepWood' : surf === 'dirt' ? 'stepDirt' : 'stepGrass', { volume: (running ? 1.15 : 0.8) * (hero === 'anet' ? 1 : 0.45), pitch });
         if (hero !== 'anet') audio.sfx(HERO_SFX[hero].step, { volume: running ? 1.1 : 0.85, pitch });
         if (hs > 4.5) spawnDust(pos.x, pos.y, pos.z, 3, 0.7); // little puffs when running

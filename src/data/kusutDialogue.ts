@@ -1,4 +1,4 @@
-/** Si Kusut chapter dialogue in every language. Cheeky but never mean; the ending is about friendship. */
+/** Greg chapter dialogue in every language. Cheeky but never mean; the ending is about friendship. */
 import type { DialogueLine } from '../systems/store';
 import { currentLang } from '../i18n';
 
@@ -7,13 +7,13 @@ const L = (speaker: DialogueLine['speaker'], text: string): DialogueLine => ({ s
 const EN = {
   arrive: [
     L('lumi', 'Anet! Something strange happened in the forest! Thorny bushes are blocking the paths, and my little bells are gone!'),
-    L('kusut', 'Hehehe! That was me! I am Grumble, the messiest monster in the whole forest!'),
+    L('kusut', 'Hehehe! That was me! I am Greg, the messiest monster in the whole forest!'),
     L('kusut', 'I put thorny bushes on the paths and I took all the bells. Catch me if you can! Hehehe!'),
     L('anett', 'Hey! That is not nice! Lumi, what can I do?'),
-    L('lumi', 'Use my magic wand! Its light makes the thorny bushes shrink away. Then go after Grumble!'),
+    L('lumi', 'Use my magic wand! Its light makes the thorny bushes shrink away. Then go after Greg!'),
   ],
   bramble: [L('anett', 'Shine, little wand! The thorny bush is shrinking away!')],
-  bramblesDone: [L('anett', 'All the paths are free again! Now, where is Grumble hiding?')],
+  bramblesDone: [L('anett', 'All the paths are free again! Now, where is Greg hiding?')],
   caught: [
     L('kusut', 'Oops, you found me! Here, take a bell. But you will not catch me again! Hehe!'),
     L('kusut', 'Grrr, you are fast! Fine, here is another bell. Bye-bye!'),
@@ -41,30 +41,30 @@ const EN = {
   victory: [
     L('kusut', 'You won the Great Forest Match... you are the champion, Anet!'),
     L('kusut', 'Sniff... I only made a mess because I was lonely. Nobody ever played with me.'),
-    L('anett', 'Oh, Grumble! You can just ask us to play! We can be friends!'),
-    L('lumi', 'Of course! Everyone in the forest loves to play. Welcome, Grumble!'),
+    L('anett', 'Oh, Greg! You can just ask us to play! We can be friends!'),
+    L('lumi', 'Of course! Everyone in the forest loves to play. Welcome, Greg!'),
     L('kusut', 'Really?! Friends?! Yaaay! I promise to be a good friend! Let us have a party!'),
   ],
   lumiHint: {
-    arrive: [L('lumi', 'Grumble ran off! First let us clear the thorny bushes.')],
+    arrive: [L('lumi', 'Greg ran off! First let us clear the thorny bushes.')],
     brambles: [L('lumi', 'Touch a thorny bush with the wand to make it shrink away. Look at your little map!')],
-    chase: [L('lumi', 'Grumble is hiding somewhere in the forest. Follow the marker on your map and catch him!')],
-    arena: [L('lumi', 'Grumble is waiting in the flower meadow in the north-west. Good luck in the match!')],
+    chase: [L('lumi', 'Greg is hiding somewhere in the forest. Follow the marker on your map and catch him!')],
+    arena: [L('lumi', 'Greg is waiting in the flower meadow in the north-west. Good luck in the match!')],
     match: [L('lumi', 'You can do it, Anet! Everyone is cheering for you!')],
-    done: [L('lumi', 'What a lovely party! Grumble is our friend now.')],
+    done: [L('lumi', 'What a lovely party! Greg is our friend now.')],
   } as Record<string, DialogueLine[]>,
 };
 
 const ID: typeof EN = {
   arrive: [
     L('lumi', 'Anet! Ada yang aneh di hutan! Semak berduri menutupi jalan, dan lonceng-lonceng kecilku hilang!'),
-    L('kusut', 'Hehehe! Itu aku! Aku Si Kusut, monster paling berantakan di seluruh hutan!'),
+    L('kusut', 'Hehehe! Itu aku! Aku Greg, monster paling berantakan di seluruh hutan!'),
     L('kusut', 'Aku menaruh semak berduri di jalan dan mengambil semua lonceng. Tangkap aku kalau bisa! Hehehe!'),
     L('anett', 'Hei! Itu tidak baik! Lumi, apa yang bisa aku lakukan?'),
-    L('lumi', 'Pakai tongkat ajaibku! Cahayanya membuat semak berduri menyusut. Lalu kejar Si Kusut!'),
+    L('lumi', 'Pakai tongkat ajaibku! Cahayanya membuat semak berduri menyusut. Lalu kejar Greg!'),
   ],
   bramble: [L('anett', 'Bersinarlah, tongkat kecil! Semak berdurinya menyusut!')],
-  bramblesDone: [L('anett', 'Semua jalan sudah bebas lagi! Sekarang, di mana Si Kusut bersembunyi?')],
+  bramblesDone: [L('anett', 'Semua jalan sudah bebas lagi! Sekarang, di mana Greg bersembunyi?')],
   caught: [
     L('kusut', 'Ups, ketahuan! Nih, ambil satu lonceng. Tapi kamu tidak akan menangkapku lagi! Hehe!'),
     L('kusut', 'Grrr, kamu cepat sekali! Baiklah, ini lonceng lagi. Dadah!'),
@@ -92,17 +92,17 @@ const ID: typeof EN = {
   victory: [
     L('kusut', 'Kamu memenangkan Pertandingan Besar Hutan... kamu juaranya, Anet!'),
     L('kusut', 'Hiks... Aku cuma membuat kekacauan karena aku kesepian. Tidak ada yang pernah mengajakku bermain.'),
-    L('anett', 'Oh, Kusut! Kamu tinggal mengajak kami bermain! Kita bisa berteman!'),
-    L('lumi', 'Tentu saja! Semua di hutan suka bermain. Selamat datang, Kusut!'),
+    L('anett', 'Oh, Greg! Kamu tinggal mengajak kami bermain! Kita bisa berteman!'),
+    L('lumi', 'Tentu saja! Semua di hutan suka bermain. Selamat datang, Greg!'),
     L('kusut', 'Sungguh?! Berteman?! Horeee! Aku janji jadi teman yang baik! Ayo kita berpesta!'),
   ],
   lumiHint: {
-    arrive: [L('lumi', 'Si Kusut kabur! Pertama, ayo hilangkan semak berdurinya.')],
+    arrive: [L('lumi', 'Greg kabur! Pertama, ayo hilangkan semak berdurinya.')],
     brambles: [L('lumi', 'Sentuh semak berduri dengan tongkat supaya menyusut. Lihat peta kecilmu!')],
-    chase: [L('lumi', 'Si Kusut bersembunyi di suatu tempat di hutan. Ikuti tanda di peta dan tangkap dia!')],
-    arena: [L('lumi', 'Si Kusut menunggu di padang bunga di barat laut. Semoga berhasil dalam pertandingan!')],
+    chase: [L('lumi', 'Greg bersembunyi di suatu tempat di hutan. Ikuti tanda di peta dan tangkap dia!')],
+    arena: [L('lumi', 'Greg menunggu di padang bunga di barat laut. Semoga berhasil dalam pertandingan!')],
     match: [L('lumi', 'Kamu pasti bisa, Anet! Semua mendukungmu!')],
-    done: [L('lumi', 'Pestanya meriah sekali! Si Kusut sekarang teman kita.')],
+    done: [L('lumi', 'Pestanya meriah sekali! Greg sekarang teman kita.')],
   },
 };
 
