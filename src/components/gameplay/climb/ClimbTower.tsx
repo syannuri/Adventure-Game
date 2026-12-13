@@ -241,7 +241,7 @@ export function createClimb(cfg: ClimbConfig) {
     fl.kinds.forEach((kind, j) => {
       const a = th(f) - 0.75 - j * 0.55;
       const { x, z } = at(a);
-      const r = kind === 'sweep' ? 1.25 : kind === 'roll' ? 1.2 : kind === 'lift' || kind === 'web' ? 1.1 : 1.0;
+      const r = kind === 'sweep' ? 1.25 : kind === 'roll' || kind === 'slide' ? 1.2 : kind === 'lift' || kind === 'web' ? 1.1 : 1.0;
       const top = G0 + f * FH + hs[j];
       PADS.push({ kind, floor: f, j, base: a, color: fl.pad, a, x, z, r, top, cur: top, st: 0, tm: 0, dx: 0, dz: 0, dy: 0, boing: 0, plat: { x, z, r, top: kind === 'swing' ? -99 : top, bottom: top - 0.5, ...(kind === 'bounce' ? { bounce: cfg.bounce } : kind === 'web' ? { bounce: cfg.webBounce ?? 10.5 } : {}) } });
     });
@@ -824,7 +824,8 @@ export function createClimb(cfg: ClimbConfig) {
     useFrame((_, rawDt) => {
       const dt = Math.min(rawDt, 0.05);
       const p = player.position;
-      const near = Math.hypot(p.x - C.x, p.z - C.z) < C.r + 2 || state.phase === 'run' || state.phase === 'count';
+      // only once she is up on the tower (or racing): walking round its foot keeps the normal camera
+      const near = (Math.hypot(p.x - C.x, p.z - C.z) < R + 2.5 && p.y > G0 + 1.5) || state.phase === 'run' || state.phase === 'count';
       // the camera swings round to look in at the core while the player is at the tower
       if (near && !state.cam) {
         state.cam = { distance: cameraState.distance };
@@ -847,7 +848,8 @@ export function createClimb(cfg: ClimbConfig) {
       for (const pad of PADS) {
         const standing = player.grounded && Math.abs(p.y - pad.cur) < 0.06 && Math.hypot(p.x - pad.x, p.z - pad.z) < pad.r;
         if (pad.kind === 'slide') {
-          const na = pad.base + Math.sin(state.htime * (1 + pad.floor * 0.05) + pad.j * 1.7) * 0.24;
+          // small, slow and nearly in step with its neighbours, so the gap to the next pad hardly changes
+          const na = pad.base + Math.sin(state.htime * 0.8 + pad.j * 0.35) * 0.12;
           const nx = C.x + Math.cos(na) * R;
           const nz = C.z + Math.sin(na) * R;
           pad.dx = nx - pad.x;

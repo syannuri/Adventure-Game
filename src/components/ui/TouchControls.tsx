@@ -84,6 +84,9 @@ export function TouchControls() {
           <button className="tbtn small dance" aria-label={t.touch.dance} onPointerDown={press(() => (input.emote = 'dance'))}>
             <Icon name="music" size={22} />
           </button>
+          <button className="tbtn small cam" aria-label={t.touch.camera} onPointerDown={press(() => (input.recenter = true))}>
+            <span style={{ fontSize: 22, lineHeight: 1 }}>🎥</span>
+          </button>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14, alignItems: 'center' }}>
           <button

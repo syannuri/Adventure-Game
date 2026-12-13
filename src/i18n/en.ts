@@ -262,7 +262,7 @@ export const en = {
     ok: 'OK ✓',
     speakers: { anett: 'Anet', lumi: 'Lumi the Fairy', pip: 'Pip the Rabbit', olli: 'Olli the Owl', koko: 'Koko the Chef', kiki: 'Kiki the Squirrel', duck: 'Mama Duck', dragon: 'Drako the Baby Dragon', kusut: 'Greg', bruno: 'Mr Bruno Bear', koro: 'Grandpa Koro', tita: 'Tita the Hedgehog', rio: 'Coach Rio', mochi: 'MC Mochi', dara: 'Dara the Deer' },
   },
-  touch: { action: 'Action', talk: 'Talk', take: 'Take', open: 'Open', touchFlower: 'Touch', drive: 'Jeep', horn: 'Horn', jump: 'Jump', wave: 'Wave', dance: 'Dance', run: '🏃 Run', runOn: '🏃 Running' },
+  touch: { action: 'Action', talk: 'Talk', take: 'Take', open: 'Open', touchFlower: 'Touch', drive: 'Jeep', horn: 'Horn', jump: 'Jump', wave: 'Wave', dance: 'Dance', run: '🏃 Run', runOn: '🏃 Running', camera: 'Camera' },
   controls: {
     title: 'How to move',
     close: 'Got it!',
@@ -276,6 +276,7 @@ export const en = {
       ['F', 'Wave'],
       ['G', 'Dance'],
       ['Drag the mouse', 'Look around'],
+      ['C', 'Camera behind'],
     ] as [string, string][],
     touchKeys: [
       ['Joystick (a little)', 'Walk'],
@@ -285,6 +286,7 @@ export const en = {
       ['wave', 'Wave'],
       ['music', 'Dance'],
       ['Drag the screen', 'Look around'],
+      ['🎥', 'Camera behind'],
     ] as [string, string][],
   },
   story: {
