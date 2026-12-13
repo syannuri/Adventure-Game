@@ -29,6 +29,7 @@ import { Fishing } from '../../gameplay/sidequests/Fishing';
 import { BugCatch } from '../../gameplay/sidequests/BugCatch';
 import { RootRun } from '../../gameplay/sidequests/RootRun';
 import { Circuit } from './Circuit';
+import { HorseRace } from '../../gameplay/sidequests/horse/HorseRace';
 import { NightFestival } from '../../gameplay/sidequests/NightFestival';
 import { KikiGarage } from '../../gameplay/sidequests/KikiGarage';
 import { BrunoHost } from '../../gameplay/sidequests/BrunoHost';
@@ -122,6 +123,7 @@ export function EnchantedForest() {
       <JeepDelivery />
       <JeepRace />
       <Circuit />
+      <HorseRace />
       <PartyRope />
       <Wildwood />
       <GiantTree />

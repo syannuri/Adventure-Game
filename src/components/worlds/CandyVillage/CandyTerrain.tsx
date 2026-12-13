@@ -2,16 +2,19 @@
 import { useMemo } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { SLIDE_PARK, SLIDE_TOWER, SLIDES } from './slides';
 import { distToPath, distToRiver, DODGE, FIELD, JELLY, QUIZ, TOWER, ZONE, RIVER, RIVER_LEVEL, RIVER_W, terrainHeight } from './layout';
 import { mulberry32, smoothstep } from '../../../utils/math';
 
 export function CandyTerrain() {
   const geo = useMemo(() => {
     // the village (±75) plus the Candy Play Zone in the south-west
+    // (and the Slide Park in the east: the ground reaches x = 140 there)
     const size = 200;
     const seg = 250;
-    const g = new THREE.PlaneGeometry(size, size, seg, seg);
+    const g = new THREE.PlaneGeometry(size + 40, size, seg + 50, seg);
     g.rotateX(-Math.PI / 2);
+    g.translate(20, 0, 0);
     const pos = g.attributes.position as THREE.BufferAttribute;
     const colors = new Float32Array(pos.count * 3);
     const mint = new THREE.Color('#8fe0b4');
@@ -36,7 +39,19 @@ export function CandyTerrain() {
       const r = Math.hypot(x, z);
       const dZ = Math.hypot(x - ZONE.x, z - ZONE.z);
       const dT = Math.hypot(x - TOWER.x, z - TOWER.z);
-      c.lerp(hill, Math.min(smoothstep(33, 52, r), smoothstep(ZONE.r, ZONE.r + 14, dZ), smoothstep(TOWER.r, TOWER.r + 12, dT)) * 0.75);
+      const dS = Math.hypot(x - SLIDE_PARK.x, z - SLIDE_PARK.z);
+      c.lerp(hill, Math.min(smoothstep(33, 52, r), smoothstep(ZONE.r, ZONE.r + 14, dZ), smoothstep(TOWER.r, TOWER.r + 12, dT), smoothstep(SLIDE_PARK.r, SLIDE_PARK.r + 12, dS)) * 0.75);
+      // the Slide Park: a minty lawn, a cream ring round the tower and sugary rims round the splash pools
+      if (dS < SLIDE_PARK.r + 3) {
+        c.lerp(mint, (1 - smoothstep(SLIDE_PARK.r - 6, SLIDE_PARK.r + 2, dS)) * 0.45);
+        const dTw = Math.hypot(x - SLIDE_TOWER.x, z - SLIDE_TOWER.z);
+        c.lerp(path, (1 - smoothstep(SLIDE_TOWER.deck + 2.2, SLIDE_TOWER.deck + 3, dTw)) * 0.8);
+        c.lerp(pathEdge, (1 - smoothstep(SLIDE_TOWER.deck + 3, SLIDE_TOWER.deck + 3.8, dTw)) * smoothstep(SLIDE_TOWER.deck + 2.2, SLIDE_TOWER.deck + 3, dTw) * 0.8);
+        for (const sl of SLIDES) {
+          const dp = Math.hypot(x - sl.pool.x, z - sl.pool.z);
+          c.lerp(path, (1 - smoothstep(sl.pool.r + 0.6, sl.pool.r + 1.6, dp)) * 0.85);
+        }
+      }
       // the tower plaza: a lilac lawn with a cream ring of icing round the tower's foot
       if (dT < TOWER.r + 3) {
         c.lerp(lilac, (1 - smoothstep(TOWER.r - 5, TOWER.r + 2, dT)) * 0.35);

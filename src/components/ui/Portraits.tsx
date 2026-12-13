@@ -29,7 +29,38 @@ export const SPEAKERS: Record<DialogueLine['speaker'], { name: string; color: st
   mochi: { name: 'MC Mochi', color: '#e0458f' },
   dara: { name: 'Dara the Deer', color: '#3f8f3a' },
   opal: { name: 'Opal the Axolotl', color: '#d0458f' },
+  sena: { name: 'Mr Sena the Fox', color: '#c0563f' },
 };
+
+/** Pak Sena: the racecourse's fox starter in a red tailcoat and a tall top hat with a rainbow band. */
+export function SenaPortrait() {
+  return (
+    <svg viewBox="0 0 100 100">
+      <rect width="100" height="100" fill="#fde8d8" />
+      <path d="M14 100 C16 80 30 74 50 74 C70 74 84 80 86 100Z" fill="#c0392b" />
+      <path d="M42 74 L50 90 L58 74Z" fill="#ffffff" />
+      <path d="M46 80 L50 84 L54 80 L50 77Z" fill="#ffd23f" />
+      <path d="M22 30 L30 52 L40 40Z" fill="#ee8a3c" />
+      <path d="M78 30 L70 52 L60 40Z" fill="#ee8a3c" />
+      <path d="M26 35 L31 48 L37 41Z" fill="#3a241a" />
+      <path d="M74 35 L69 48 L63 41Z" fill="#3a241a" />
+      <path d="M24 46 C26 66 40 76 50 78 C60 76 74 66 76 46 C70 38 30 38 24 46Z" fill="#ee8a3c" />
+      <path d="M34 62 C40 74 60 74 66 62 C60 66 40 66 34 62Z" fill="#fff2e0" />
+      <path d="M50 58 C42 62 38 70 50 76 C62 70 58 62 50 58Z" fill="#fff2e0" />
+      <circle cx="40" cy="52" r="3.6" fill="#2a1c18" />
+      <circle cx="60" cy="52" r="3.6" fill="#2a1c18" />
+      <circle cx="41.2" cy="50.8" r="1.2" fill="#fff" />
+      <circle cx="61.2" cy="50.8" r="1.2" fill="#fff" />
+      <ellipse cx="50" cy="63" rx="3.4" ry="2.4" fill="#2a1c18" />
+      <path d="M45 68 Q50 72 55 68" stroke="#3a241a" strokeWidth="2" fill="none" strokeLinecap="round" />
+      <rect x="31" y="34" width="38" height="5" rx="2" fill="#2a2238" />
+      <rect x="37" y="8" width="26" height="28" rx="2" fill="#2a2238" />
+      <rect x="37" y="27" width="26" height="2.2" fill="#ff6f91" />
+      <rect x="37" y="29.2" width="26" height="2.2" fill="#ffd23f" />
+      <rect x="37" y="31.4" width="26" height="2.2" fill="#4aa8ff" />
+    </svg>
+  );
+}
 
 /** Kak Dara: a friendly young deer with little antlers, a daisy crown and a leaf-green scarf. */
 export function DaraPortrait() {
@@ -489,5 +520,7 @@ export function Portrait({ speaker }: { speaker: DialogueLine['speaker'] }) {
       return <DaraPortrait />;
     case 'opal':
       return <OpalPortrait />;
+    case 'sena':
+      return <SenaPortrait />;
   }
 }

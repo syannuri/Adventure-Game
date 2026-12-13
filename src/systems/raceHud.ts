@@ -22,6 +22,9 @@ export interface RaceHudState {
   rivals?: { icon: string; p: number }[];
   /** the giant spinning rope at the Party Field: jumps so far, hearts left, and the animals' hearts */
   rope?: { n: number; goal: number; hearts: number; others: { icon: string; hearts: number }[] };
+  /** the horse race: its own "someone is ahead" text and Anet's place */
+  behindText?: string;
+  place?: string;
   /** a simple one-line overlay (the Taman Rimba games) */
   simple?: string;
 }

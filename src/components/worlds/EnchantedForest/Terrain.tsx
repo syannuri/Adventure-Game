@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import * as THREE from 'three';
-import { BUG_MEADOW, COURSE_HALF, creekDepth, GIANT, distToCourse, distToPath, distToRoad, distToTrail, LAKE, MAIN_R, MEADOW, mudAt, parkMask, PARTY, PLAZA, POND, ROAD_HALF, STREAM_HALF, streamQuery, terrainHeight, TRACK_HALF, trackQuery, VALLEY, WILD } from './layout';
+import { hippoMask, OVAL, ovalQuery, STAND, BUG_MEADOW, COURSE_HALF, creekDepth, GIANT, distToCourse, distToPath, distToRoad, distToTrail, LAKE, MAIN_R, MEADOW, mudAt, parkMask, PARTY, PLAZA, POND, ROAD_HALF, STREAM_HALF, streamQuery, terrainHeight, TRACK_HALF, trackQuery, VALLEY, WILD } from './layout';
 import { mulberry32, smoothstep } from '../../../utils/math';
 
 /** Adds natural variation to the ground colour: soft grass patches, mossy spots and fine speckle. */
@@ -39,9 +39,10 @@ export function Terrain() {
   const geo = useMemo(() => {
     // the forest (-100..100) plus the road and Happy Valley to the east (up to x = 140) and the Mud
     // Circuit to the south-east (up to z = 150), and Taman Rimba to the west (from x = -150)
-    const g = new THREE.PlaneGeometry(290, 250, 319, 275);
+    // and the racecourse to the north (from z = -150)
+    const g = new THREE.PlaneGeometry(290, 300, 319, 330);
     g.rotateX(-Math.PI / 2);
-    g.translate(-5, 0, 25);
+    g.translate(-5, 0, 0);
     const pos = g.attributes.position as THREE.BufferAttribute;
     const colors = new Float32Array(pos.count * 3);
     const grassA = new THREE.Color('#6fbf55');
@@ -58,6 +59,10 @@ export function Terrain() {
     const kerbR = new THREE.Color('#e8584f');
     const kerbW = new THREE.Color('#f6efe2');
     const partySand = new THREE.Color('#f0d49a');
+    const turfA = new THREE.Color('#7fcc5a');
+    const turfB = new THREE.Color('#6ab84c');
+    const sandTrack = new THREE.Color('#d9b27c');
+    const sandDark = new THREE.Color('#c29a64');
     const c = new THREE.Color();
     const rnd = mulberry32(5);
     for (let i = 0; i < pos.count; i++) {
@@ -118,6 +123,21 @@ export function Terrain() {
         }
         // the creek across the bottom straight: a sandy bed under the water
         if (q && q.d < TRACK_HALF + 7) c.lerp(sand, smoothstep(0.08, 0.5, creekDepth(q)) * 0.9);
+      }
+      // the racecourse: bright mown turf in stripes, a raked sandy oval and a trodden apron at the stand
+      const hm = hippoMask(x, z);
+      if (hm > 0) {
+        c.lerp(Math.floor((x + 400) / 4) % 2 ? turfA : turfB, hm * 0.8);
+        const o = ovalQuery(x, z);
+        const on = 1 - smoothstep(OVAL.half - 0.25, OVAL.half + 0.2, o.d);
+        if (on > 0) {
+          // harrow lines along the track
+          const rake = Math.abs(Math.sin(o.off * 5.2)) * 0.5 + n2 * 0.3;
+          c.lerp(sandTrack, on * 0.92).lerp(sandDark, on * rake * 0.35);
+        }
+        const ax = Math.abs(x - STAND.x) - STAND.w / 2 - 1;
+        const az = Math.abs(z - (STAND.z - 1)) - STAND.d / 2 - 1.4;
+        c.lerp(pathEdge, (1 - smoothstep(0, 1.2, Math.max(ax, az))) * 0.55);
       }
       // the Party Field: a round, sandy play ground
       const dParty = Math.hypot(x - PARTY.x, z - PARTY.z);

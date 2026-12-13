@@ -50,6 +50,8 @@ export type AnimState =
   | 'leap'
   | 'climb'
   | 'drive'
+  | 'ride'
+  | 'slide'
   | 'sit'
   | 'apex'
   | 'fall'
@@ -285,6 +287,51 @@ export const POSES: Record<AnimState, (t: number, phase: number) => Pose> = {
     p.joints.neck = [-0.04, st * 0.35 + S(t * 0.7) * 0.05, 0];
     p.mouth = 0.25 + S(t * 1.3) * 0.15;
     p.brow = 0.2;
+    return p;
+  },
+
+  /**
+   * On horseback (Kilau the unicorn): legs astride the saddle, hands low and forward on the reins,
+   * leaning into the gallop. `ph` is the horse's stride phase: she rises and sinks with it.
+   */
+  ride: (t, ph) => {
+    const p = emptyPose();
+    const g = S(ph);
+    const lean = 0.18 + Math.abs(g) * 0.06;
+    p.joints.legL = [-0.95, 0, 0.62];
+    p.joints.kneeL = [1.15, 0, 0];
+    p.joints.legR = [-0.95, 0, -0.62];
+    p.joints.kneeR = [1.15, 0, 0];
+    p.joints.shoulderL = [-0.85 + g * 0.08, 0, 0.18];
+    p.joints.shoulderR = [-0.85 + g * 0.08, 0, -0.18];
+    p.joints.elbowL = [-0.85, 0, 0];
+    p.joints.elbowR = [-0.85, 0, 0];
+    p.joints.spine = [lean, 0, S(t * 0.9) * 0.03];
+    p.joints.neck = [-lean * 0.8, S(t * 0.6) * 0.12, 0];
+    p.bodyY = Math.abs(g) * 0.03;
+    p.mouth = 0.35 + Math.abs(g) * 0.2;
+    p.brow = 0.25;
+    p.squint = 0.15;
+    return p;
+  },
+
+  /** Whooshing down a slide: sitting with straight legs out in front, arms up in the air, "wheee!" */
+  slide: (t) => {
+    const p = emptyPose();
+    const w = S(t * 3.1);
+    p.joints.legL = [-1.5, 0, 0.12];
+    p.joints.kneeL = [0.12, 0, 0];
+    p.joints.legR = [-1.5, 0, -0.12];
+    p.joints.kneeR = [0.12, 0, 0];
+    p.joints.shoulderL = [-2.7 + w * 0.15, 0, 0.45];
+    p.joints.shoulderR = [-2.7 - w * 0.15, 0, -0.45];
+    p.joints.elbowL = [-0.2, 0, 0];
+    p.joints.elbowR = [-0.2, 0, 0];
+    p.joints.spine = [-0.12, 0, w * 0.05];
+    p.joints.neck = [-0.05, S(t * 1.3) * 0.15, 0];
+    p.mouth = 0.9;
+    p.brow = 0.8;
+    p.squint = 0.5;
     return p;
   },
 

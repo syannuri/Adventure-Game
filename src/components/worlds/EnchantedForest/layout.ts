@@ -442,8 +442,104 @@ export function parkMask(x: number, z: number) {
 }
 export const inPark = (x: number, z: number) => Math.hypot((x - PARK.x) / PARK.rx, (z - PARK.z) / PARK.rz) < 1.02;
 
-/** the roads the jeep can use: the forest road plus the lane to the circuit */
-const ROADS = [ROAD, PARK_LANE];
+// --------------------------------------------------------------------- the racecourse (horse race)
+
+/**
+ * Pacuan Kuda Pelangi: a grassy clearing north of the forest, over the hills behind the stream,
+ * reached by a lane. In it lies an oval racecourse (two long straights joined by two round bends)
+ * with white rails, a grandstand, a starting gate, a finish post, hedges to jump and a stable where
+ * Kilau, Anet's own white unicorn, waits.
+ */
+export const HIPPO = { x: -6, z: -100, rx: 50, rz: 32 };
+/** the lane from the forest (north of the stream) to the racecourse */
+export const HIPPO_LANE: [number, number][] = [
+  [3, -44],
+  [4.5, -56],
+  [6, -66],
+  [7, -74],
+];
+/** the oval: half the length of a straight, the radius of the bends and half the width of the turf */
+export const OVAL = { cx: HIPPO.x, cz: HIPPO.z, L: 22, R: 15, half: 4.3 };
+export const OVAL_LEN = 4 * OVAL.L + 2 * Math.PI * OVAL.R;
+/** distance round the oval from the start of the home straight (east end) to the finish line */
+const OVAL_U0 = OVAL.L - 4;
+const wrapO = (s: number) => ((s % OVAL_LEN) + OVAL_LEN) % OVAL_LEN;
+/**
+ * point on the oval's centre line at race distance s (wraps round), its direction and the left
+ * normal (which points into the infield). s = 0 is the finish line in front of the grandstand;
+ * the horses run west along the home straight (the south side), round the west bend, east along
+ * the back straight and round the east bend home.
+ */
+export function ovalAt(s: number) {
+  const { cx, cz, L, R } = OVAL;
+  const u = wrapO(s + OVAL_U0);
+  const bend = Math.PI * R;
+  let x: number;
+  let z: number;
+  let dx: number;
+  let dz: number;
+  if (u < 2 * L) {
+    x = cx + L - u;
+    z = cz + R;
+    dx = -1;
+    dz = 0;
+  } else if (u < 2 * L + bend) {
+    const a = (u - 2 * L) / R;
+    x = cx - L - Math.sin(a) * R;
+    z = cz + Math.cos(a) * R;
+    dx = -Math.cos(a);
+    dz = -Math.sin(a);
+  } else if (u < 4 * L + bend) {
+    x = cx - L + (u - 2 * L - bend);
+    z = cz - R;
+    dx = 1;
+    dz = 0;
+  } else {
+    const a = (u - 4 * L - bend) / R;
+    x = cx + L + Math.sin(a) * R;
+    z = cz - Math.cos(a) * R;
+    dx = Math.cos(a);
+    dz = Math.sin(a);
+  }
+  return { x, z, dx, dz, nx: -dz, nz: dx };
+}
+/** where a point is on the oval: race distance s (0..OVAL_LEN), signed offset (+ = toward the infield) and distance to the centre line */
+export function ovalQuery(x: number, z: number) {
+  const { cx, cz, L, R } = OVAL;
+  const px = Math.max(cx - L, Math.min(cx + L, x));
+  const dseg = Math.hypot(x - px, z - cz);
+  const bend = Math.PI * R;
+  let u: number;
+  if (x >= cx - L && x <= cx + L) u = z >= cz ? cx + L - x : 2 * L + bend + (x - (cx - L));
+  else if (x < cx - L) u = 2 * L + R * Math.atan2(-(x - (cx - L)), z - cz);
+  else {
+    let a = Math.atan2(x - (cx + L), -(z - cz));
+    if (a < 0) a += Math.PI * 2;
+    u = 4 * L + bend + R * a;
+  }
+  return { s: wrapO(u - OVAL_U0), off: R - dseg, d: Math.abs(R - dseg) };
+}
+/** hedges across the turf to jump (race distance): one on the home straight, two on the back straight */
+export const HEDGES = [12, 88, 108];
+/** the grandstand behind the outer rail of the home straight (w along x, d along z; the rows rise to the back) */
+export const STAND = { x: HIPPO.x - 8, z: HIPPO.z + OVAL.R + 10.4, w: 22, d: 5 };
+/** the stable where Kilau lives, east of the grandstand by the lane (its doors face west) */
+export const STABLE = { x: 21, z: -74.5, rot: -Math.PI / 2 };
+/** where Kilau waits in front of her stable */
+export const KILAU_HOME = { x: 15.5, z: -76.2, heading: -Math.PI / 2 };
+/** Pak Sena the starter stands by the outer rail at the east end of the grandstand */
+export const SENA = { x: 1.5, z: -78.2 };
+/** the parade ring west of the grandstand where the other horses walk before a race */
+export const PADDOCK = { x: -36, z: -76.5, r: 4.6 };
+/** 0 outside the racecourse clearing .. 1 inside it */
+export function hippoMask(x: number, z: number) {
+  const e = Math.hypot((x - HIPPO.x) / HIPPO.rx, (z - HIPPO.z) / HIPPO.rz);
+  return 1 - smoothstep(0.92, 1.25, e);
+}
+export const inHippo = (x: number, z: number) => Math.hypot((x - HIPPO.x) / HIPPO.rx, (z - HIPPO.z) / HIPPO.rz) < 1.02;
+
+/** the roads the jeep can use: the forest road plus the lanes to the circuit and the racecourse */
+const ROADS = [ROAD, PARK_LANE, HIPPO_LANE];
 export function distToRoad(x: number, z: number) {
   let d = Infinity;
   for (const r of ROADS) for (let i = 0; i < r.length - 1; i++) d = Math.min(d, distToSegment(x, z, r[i][0], r[i][1], r[i + 1][0], r[i + 1][1]));
@@ -510,6 +606,10 @@ export function clampForestBounds(pos: { x: number; z: number }) {
   const ez = (pos.z - PARK.z) / PARK.rz;
   const e = Math.hypot(ex, ez);
   if (e <= 1) return;
+  const hx = (pos.x - HIPPO.x) / HIPPO.rx;
+  const hz = (pos.z - HIPPO.z) / HIPPO.rz;
+  const he = Math.hypot(hx, hz);
+  if (he <= 1) return;
   const dw = Math.hypot(pos.x - WILD.x, pos.z - WILD.z);
   const wr = WILD.r - 1;
   if (dw <= wr) return;
@@ -527,6 +627,7 @@ export function clampForestBounds(pos: { x: number; z: number }) {
     { x: VALLEY.x + ((pos.x - VALLEY.x) * vr) / dv, z: VALLEY.z + ((pos.z - VALLEY.z) * vr) / dv },
     { x: n.x + ((pos.x - n.x) * ROAD_ROOM) / n.d, z: n.z + ((pos.z - n.z) * ROAD_ROOM) / n.d },
     { x: PARK.x + (ex / e) * PARK.rx, z: PARK.z + (ez / e) * PARK.rz },
+    { x: HIPPO.x + (hx / he) * HIPPO.rx, z: HIPPO.z + (hz / he) * HIPPO.rz },
   ];
   let best = opts[0];
   let bd = Infinity;
@@ -554,7 +655,7 @@ function baseHeight(x: number, z: number) {
   h *= lerp(0.15, 1, smoothstep(PARTY.r, PARTY.r + 6, Math.hypot(x - PARTY.x, z - PARTY.z)));
   // rising hills around the edge of the playable area, opened up for the jeep road, the valley and the circuit
   const dv = Math.hypot(x - VALLEY.x, z - VALLEY.z);
-  const pm = parkMask(x, z);
+  const pm = Math.max(parkMask(x, z), hippoMask(x, z));
   const dW = Math.hypot(x - WILD.x, z - WILD.z);
   const dG = Math.hypot(x - GIANT.x, z - GIANT.z);
   const hill =
@@ -572,6 +673,9 @@ function baseHeight(x: number, z: number) {
   // the festival square is flat, the circuit's clearing nearly so
   h *= lerp(0.12, 1, smoothstep(PLAZA.r, PLAZA.r + 7, dv));
   h *= 1 - pm * 0.6;
+  // the racecourse turf is flat and smooth (the grandstand side a touch higher)
+  const hm = hippoMask(x, z);
+  if (hm > 0) h = lerp(h, 0.15 + Math.sin(x * 0.05) * 0.12, hm * 0.85);
   // cliff behind the waterfall
   const dw = Math.hypot((x - WATERFALL.x) * 0.6, z - (WATERFALL.z - 3.5));
   h += (1 - smoothstep(2, 9, dw)) * 4.2;
@@ -939,7 +1043,7 @@ const clearOfStream = (x: number, z: number, r: number) => {
   const q = streamQuery(x, z);
   return !q || q.d > STREAM_HALF + r;
 };
-const clearOfRoad = (x: number, z: number, r: number) => distToRoad(x, z) > ROAD_HALF + 1.4 + r && !inValley(x, z, 1 + r) && parkMask(x, z) < 0.05;
+const clearOfRoad = (x: number, z: number, r: number) => distToRoad(x, z) > ROAD_HALF + 1.4 + r && !inValley(x, z, 1 + r) && parkMask(x, z) < 0.05 && hippoMask(x, z) < 0.05;
 /** trees round the valley and along the road outside the forest circle */
 function genValleyTrees(): TreeDef[] {
   const rnd = mulberry32(91);
@@ -960,6 +1064,12 @@ function genValleyTrees(): TreeDef[] {
     const a = rnd() * Math.PI * 2;
     const e = 1.28 + rnd() * 0.45;
     add(PARK.x + Math.cos(a) * PARK.rx * e, PARK.z + Math.sin(a) * PARK.rz * e, 1.0 + rnd() * 1.0, 3.8);
+  }
+  // round the racecourse's clearing
+  for (let i = 0; i < 190; i++) {
+    const a = rnd() * Math.PI * 2;
+    const e = 1.27 + rnd() * 0.45;
+    add(HIPPO.x + Math.cos(a) * HIPPO.rx * e, HIPPO.z + Math.sin(a) * HIPPO.rz * e, 1.0 + rnd() * 1.0, 3.8);
   }
   // both sides of the road through the hills
   for (let i = 0; i < 220; i++) {

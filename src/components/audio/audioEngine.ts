@@ -40,7 +40,11 @@ export type SfxName =
   | 'hornMoo'
   | 'stepKusut'
   | 'jumpKusut'
-  | 'landKusut';
+  | 'landKusut'
+  | 'neigh'
+  | 'hoof'
+  | 'bugle'
+  | 'slide';
 
 interface Song {
   bpm: number;
@@ -645,6 +649,56 @@ class AudioEngine {
         this.noiseHit(t, 1.1, 320, 0.2 * v, out, 'lowpass');
         this.tone('sine', 90 * p, 40 * p, t, 0.5, 0.12 * v, out);
         for (let i = 0; i < 12; i++) this.noiseHit(t + 0.25 + Math.random() * 0.9, 0.035, 6500, 0.035 * v, out);
+        break;
+      case 'neigh': {
+        // a happy little whinny: a wobbling voice that rises, then tumbles down
+        const o = ctx.createOscillator();
+        o.type = 'sawtooth';
+        const lfo = ctx.createOscillator();
+        lfo.frequency.value = 17;
+        const lg = ctx.createGain();
+        lg.gain.value = 38 * p;
+        lfo.connect(lg).connect(o.frequency);
+        const f = ctx.createBiquadFilter();
+        f.type = 'bandpass';
+        f.frequency.value = 1500;
+        f.Q.value = 1.2;
+        const gn = ctx.createGain();
+        o.frequency.setValueAtTime(520 * p, t);
+        o.frequency.linearRampToValueAtTime(980 * p, t + 0.18);
+        o.frequency.linearRampToValueAtTime(760 * p, t + 0.45);
+        o.frequency.linearRampToValueAtTime(420 * p, t + 0.85);
+        gn.gain.setValueAtTime(0.0001, t);
+        gn.gain.exponentialRampToValueAtTime(0.07 * v, t + 0.05);
+        gn.gain.setValueAtTime(0.07 * v, t + 0.6);
+        gn.gain.exponentialRampToValueAtTime(0.0001, t + 0.9);
+        o.connect(f).connect(gn).connect(out);
+        o.start(t);
+        lfo.start(t);
+        o.stop(t + 0.95);
+        lfo.stop(t + 0.95);
+        this.noiseHit(t + 0.8, 0.25, 900, 0.05 * v, out, 'lowpass');
+        break;
+      }
+      case 'hoof':
+        // one clip-clop: a hollow knock on packed sand
+        this.tone('triangle', 330 * p, 160 * p, t, 0.05, 0.12 * v, out);
+        this.noiseHit(t, 0.05, 1100 * p, 0.12 * v, out, 'bandpass');
+        this.tone('sine', 120 * p, 60, t, 0.06, 0.12 * v, out);
+        break;
+      case 'bugle':
+        // the racecourse's "ready, set" trumpet call
+        [67, 72, 76, 72, 76, 79].forEach((m, i) => {
+          const d = [0, 0.16, 0.32, 0.48, 0.64, 0.8][i];
+          const len = i === 5 ? 0.55 : 0.13;
+          this.tone('square', mtof(m) * p, mtof(m) * p, t + d, len, 0.035 * v, out);
+          this.tone('sawtooth', mtof(m) * p, mtof(m) * p, t + d, len, 0.02 * v, out);
+        });
+        break;
+      case 'slide':
+        // a long, slippery "wheee" down a slide
+        this.tone('sine', 900 * p, 380 * p, t, 0.7, 0.05 * v, out);
+        this.noiseSweep(t, 0.8, 2600, 700, 0.12 * v, out);
         break;
       case 'cheer': {
         // a crowd of little animals cheering: a swell of bright noise and many tiny "yay" chirps
