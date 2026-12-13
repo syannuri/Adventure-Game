@@ -392,7 +392,7 @@ export function AnettController({ spawn, onAfterMove }: AnettControllerProps) {
         lm.position.set(lx, ly + 0.04, lz);
         const k = Math.min(1, (air - 0.45) * 2.5);
         lm.scale.setScalar(0.75 + 0.15 * Math.sin(performance.now() * 0.012));
-        lm.children.forEach((c) => (((c as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = 0.75 * k));
+        lm.children.forEach((c) => (((c as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = 0.9 * k));
       }
     }
 
@@ -404,11 +404,11 @@ export function AnettController({ spawn, onAfterMove }: AnettControllerProps) {
       {/* landing marker, in world space (outside her rotating group) */}
       <group ref={landing} visible={false}>
         <mesh rotation={[-Math.PI / 2, 0, 0]} renderOrder={2}>
-          <ringGeometry args={[0.32, 0.42, 28]} />
+          <ringGeometry args={[0.4, 0.55, 32]} />
           <meshBasicMaterial color="#fff6c8" transparent opacity={0} depthWrite={false} />
         </mesh>
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.005, 0]} renderOrder={2}>
-          <circleGeometry args={[0.09, 16]} />
+          <circleGeometry args={[0.12, 16]} />
           <meshBasicMaterial color="#ffd23f" transparent opacity={0} depthWrite={false} />
         </mesh>
       </group>
