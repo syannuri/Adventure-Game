@@ -7,6 +7,8 @@ import { cameraState } from '../../systems/playerState';
 import { useT } from '../../i18n/useT';
 import { worldHud, type WorldHud } from '../../data/worldHud';
 import { Icon } from './Icons';
+import { useRaceHud } from '../../systems/raceHud';
+import { useMatchHud } from '../../systems/matchHud';
 
 function Counter({ ico, color, value, total, extra }: { ico: string; color: string; value: number; total: number; extra?: string }) {
   const [bump, setBump] = useState(false);
@@ -113,6 +115,37 @@ export function HUD() {
   const worldId = useGame((s) => s.worldId);
   const pouch = useGame((s) => s.save.acorns ?? 0);
   const hud = worldHud(worldId);
+  // racing, climbing or playing a match: the screen belongs to the action, so the mission panel,
+  // hints and side chips step aside and the rest shrinks
+  const raceOn = useRaceHud((s) => !!s.hud);
+  const matchOn = useMatchHud((s) => !!s.hud);
+  const busy = raceOn || matchOn;
+  // notifications: never more than two at once (one while busy), and none stays longer than a few seconds
+  const seen = useRef(new Map<number, number>());
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const iv = window.setInterval(() => {
+      const now = performance.now();
+      const g = useGame.getState();
+      let changed = false;
+      for (const t of g.toasts) {
+        const at = seen.current.get(t.id);
+        if (at === undefined) seen.current.set(t.id, now);
+        else if (now - at > (busy ? 2600 : 4200)) {
+          g.dismissToast(t.id);
+          seen.current.delete(t.id);
+          changed = true;
+        }
+      }
+      if (changed) setTick((n) => n + 1);
+    }, 250);
+    return () => window.clearInterval(iv);
+  }, [busy]);
+  const shownToasts = toasts.slice(busy ? -1 : -2);
+  useEffect(() => {
+    document.body.classList.toggle('hud-busy', busy);
+    return () => document.body.classList.remove('hud-busy');
+  }, [busy]);
 
   useEffect(() => {
     const iv = setInterval(() => {
@@ -142,16 +175,18 @@ export function HUD() {
   return (
     <>
       {!showIntroBanner && (
-        <div className="hud-top">
+        <div className={busy ? 'hud-top busy' : 'hud-top'}>
           <div className="counters">
             <Counter ico={hud.starIcon} color={hud.starColor} value={level.stars.length} total={hud.stars.length} />
             <Counter ico={hud.coinIcon} color={hud.coinColor} value={level.coins.length} total={hud.coins.length} extra={worldId === 'enchanted-forest' ? `👜 ${pouch}` : undefined} />
             <Counter ico="◆" color="#3fb7e0" value={level.treasures.length} total={hud.treasures.length} />
           </div>
-          <div className="objective passthrough">
-            <small>{t.hud.mission}</small>
-            <span className="objective-text">{objText}</span>
-          </div>
+          {!busy && (
+            <div className="objective passthrough">
+              <small>{t.hud.mission}</small>
+              <span className="objective-text">{objText}</span>
+            </div>
+          )}
           <div className="hud-right">
             <button
               className="icon-btn"
@@ -173,22 +208,22 @@ export function HUD() {
         </div>
       )}
       {prompt && !dialogue && (
-        <div className="prompt passthrough">
+        <div className={busy ? 'prompt mini passthrough' : 'prompt passthrough'}>
           {!isTouch && <span className="key">E</span>}
           {prompt}
         </div>
       )}
-      {hint && <div className="hint passthrough">💡 {hint}</div>}
-      {!showIntroBanner && side.length > 0 && <SideChips items={side} />}
+      {hint && !busy && <div className="hint passthrough">💡 {hint}</div>}
+      {!showIntroBanner && !busy && side.length > 0 && <SideChips items={side} />}
       <RaceHud />
       <MatchHud />
-      <div className="toasts passthrough">
-        {toasts.map((t) => (
+      <div className={busy ? 'toasts busy passthrough' : 'toasts passthrough'}>
+        {shownToasts.map((t) => (
           <div key={t.id} className="toast">
             <div className="badge">{t.icon}</div>
             <div>
               <b>{t.title}</b>
-              <span>{t.text}</span>
+              {t.text && <span>{t.text}</span>}
             </div>
           </div>
         ))}

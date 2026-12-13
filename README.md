@@ -364,6 +364,12 @@ Keeper, Light Master, Gem Collector, Pillar Climber).
 
 ## Features in this build
 
+**Focus HUD:** while racing (leaf race, jeep race), climbing a tower, playing a Taman Rimba game or a match
+against Greg, the screen belongs to the action: the mission panel, hints and side chips hide, the counters shrink
+to one small row, the map gets smaller, the timer box sits compactly at the top and notifications become one
+small pill under it (gone after about 2.5 seconds). Outside activities the HUD is a little smaller too, no more
+than two notifications show at once (one on phones) and none stays longer than about 4 seconds.
+
 - **Anet (HD):** a sculpted, fully textured 3D model made from the main-menu cover illustration
   [`docs/anet-cover-source.png`](docs/anet-cover-source.png): long straight dark hair with a centre part, fair skin,
   big dark-brown eyes, a yellow-and-white striped T-shirt, a mustard corduroy pinafore dress with
