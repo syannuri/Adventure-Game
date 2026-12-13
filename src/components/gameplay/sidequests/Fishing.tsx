@@ -22,10 +22,15 @@ import { tr } from '../../../i18n';
 import { patchSave } from '../../../systems/festivalStamps';
 import { rewardAcorns } from '../shop/KikiShopQuest';
 import { emojiTexture, frozen, heroAxes, toast } from './wildCommon';
+import { handsActive, heroHands, heroHold } from '../../../systems/heroHands';
+import { damp } from '../../../utils/math';
 
 type Phase = 'idle' | 'cast' | 'wait' | 'bite' | 'reel' | 'show';
 const BITE_WINDOW = 1.35;
 const ROD_LEN = 1.7;
+/** where her fist closes on the rod, measured from the butt */
+const GRIP = 0.2;
+const fist = new THREE.Vector3();
 
 /** game state (outside React: it changes every frame); tests read it */
 export const fishing = {
@@ -236,6 +241,7 @@ export function Fishing() {
     return () => {
       offs.forEach((o) => o());
       reset();
+      if (player.hold === 'fish') player.hold = null;
     };
   }, []);
 
@@ -251,13 +257,29 @@ export function Fishing() {
 
     const { fx, fz, rx, rz } = heroAxes();
     const holding = f.phase !== 'idle' || (onPier() && Math.hypot(player.position.x - CAST_SPOT.x, player.position.z - CAST_SPOT.z) < 4.6);
-    rod.current.visible = holding && !player.ride;
-    // the rod in Anet's hand, tipped up over the water (it dips when a fish pulls)
-    const bx = player.position.x + fx * 0.22 + rx * 0.3;
-    const by = player.position.y + 0.92;
-    const bz = player.position.z + fz * 0.22 + rz * 0.3;
+    const held = holding && !player.ride;
+    rod.current.visible = held && f.phase !== 'show';
+    // Anet's arms: holding the rod, swinging it over in the cast, pulled by a bite, cranking the reel
+    player.hold = held ? 'fish' : player.hold === 'fish' ? null : player.hold;
+    const h = heroHold;
+    const k = damp(10, dt);
+    h.cast += ((f.phase === 'cast' ? Math.max(0, 1 - f.t / 0.32) : 0) - h.cast) * damp(f.phase === 'cast' ? 30 : 10, dt);
+    h.pull += ((f.phase === 'bite' ? 1 : 0) - h.pull) * k;
+    h.reel += ((f.phase === 'reel' ? 1 : 0) - h.reel) * k;
+    h.show += ((f.phase === 'show' ? 1 : 0) - h.show) * k;
+    // the rod sits in her right fist (its grip ~0.2 m up from the butt), tipped up over the water;
+    // it dips when a fish pulls
     const pull = f.phase === 'bite' ? 0.35 + Math.sin(t * 30) * 0.08 : f.phase === 'reel' ? 0.15 + Math.sin(t * 22) * 0.12 : 0;
-    const lift = (f.phase === 'cast' ? 1.1 - Math.min(1, f.t / 0.3) * 0.5 : 0.62) - pull;
+    const lift = (f.phase === 'cast' ? 1.25 - Math.min(1, f.t / 0.3) * 0.63 : 0.62) - pull;
+    let bx = player.position.x + fx * 0.22 + rx * 0.3;
+    let by = player.position.y + 0.92;
+    let bz = player.position.z + fz * 0.22 + rz * 0.3;
+    if (handsActive()) {
+      heroHands.R!.getWorldPosition(fist);
+      bx = fist.x - fx * Math.cos(lift) * GRIP;
+      by = fist.y - Math.sin(lift) * GRIP;
+      bz = fist.z - fz * Math.cos(lift) * GRIP;
+    }
     rod.current.position.set(bx, by, bz);
     rod.current.rotation.set(0, player.facing, 0);
     (rod.current.children[0] as THREE.Object3D).rotation.x = Math.PI / 2 - lift;

@@ -321,6 +321,7 @@ export function AnettController({ spawn, onAfterMove }: AnettControllerProps) {
     }
     if (finale) action = 'celebrate';
     else if (g.dialogue && g.dialogue.lines[g.dialogue.index]?.speaker === 'anett') action = 'talk';
+    if (!action && player.hold && s.grounded && hs < 0.6) action = player.hold;
     if (s.grounded && hs < 0.2 && !action && !player.autoTarget) s.idleTime += dt;
     s.overlayTime = Math.max(0, s.overlayTime - dt);
     const overlay = Math.min(1, s.overlayTime / 0.25) * Math.min(1, (0.9 - s.overlayTime) / 0.12 + 0.2);
@@ -416,6 +417,7 @@ export function AnettController({ spawn, onAfterMove }: AnettControllerProps) {
         <group visible={!asMonster}>
           <AnettModel
             ref={rig}
+            ownHands
             rightHandItem={
               hasWand ? (
                 <group rotation={[Math.PI * 0.55, 0, 0]} position={[0, -0.02, 0.02]} scale={0.6}>

@@ -447,9 +447,11 @@ export interface AnettModelProps {
   scale?: number;
   /** Optional object held in the right hand (e.g. the magic wand). */
   rightHandItem?: React.ReactNode;
+  /** the player's own body: publishes hand anchors for held props */
+  ownHands?: boolean;
 }
 
-export const AnettModel = forwardRef<AnettRig, AnettModelProps>(function AnettModel({ scale = 1, rightHandItem }, ref) {
+export const AnettModel = forwardRef<AnettRig, AnettModelProps>(function AnettModel({ scale = 1, rightHandItem, ownHands }, ref) {
   const m = useMaterials();
   const r = {
     root: useRef<THREE.Group>(null!),
@@ -702,7 +704,7 @@ export const AnettModel = forwardRef<AnettRig, AnettModelProps>(function AnettMo
         {ANET_HD_ENABLED && (
           <HDBoundary>
             <Suspense fallback={null}>
-              <AnettHD joints={r as unknown as Record<string, React.RefObject<THREE.Object3D | null>>} rightHandItem={hdReady ? rightHandItem : null} onReady={onHdReady} backpack={hdPack} />
+              <AnettHD joints={r as unknown as Record<string, React.RefObject<THREE.Object3D | null>>} rightHandItem={hdReady ? rightHandItem : null} onReady={onHdReady} backpack={hdPack} ownHands={ownHands} />
             </Suspense>
           </HDBoundary>
         )}

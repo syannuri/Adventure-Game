@@ -20,6 +20,7 @@
  */
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import { handsActive, heroHands } from '../../../../systems/heroHands';
 
 export interface HorseLook {
   coat: string;
@@ -59,7 +60,11 @@ export interface HorseRig {
   /** the two bit rings, and the reins rope that runs between them through the rider's hands */
   bits: THREE.Object3D[];
   reins: Rope | null;
+  /** who holds the reins: the player (her real hands), a jockey, or nobody (they lie on the withers) */
+  rider: Rider;
 }
+
+export type Rider = 'hero' | 'jockey' | 'none';
 
 /** where the rider sits (on top of the saddle), in the horse's own space */
 export const SADDLE = new THREE.Vector3(0, 1.34, -0.06);
@@ -68,7 +73,6 @@ export const HORSE_H = 1.2;
 /** where the rider's hands hold the reins, in the body's space (or where they lie on the withers) */
 const HANDS_RIDDEN = new THREE.Vector3(0, 1.47, 0.2);
 const HANDS_FREE = new THREE.Vector3(0, 1.41, 0.3);
-const HANDS = new THREE.Vector3();
 
 const GEO = {
   ball: new THREE.SphereGeometry(1, 18, 14),
@@ -186,6 +190,15 @@ export class Rope {
         idx.push(a, a + R, b, b, a + R, b + R);
       }
     this.geo.setIndex(idx);
+    for (let i = 0; i < N; i++)
+      for (let j = 0; j < R; j++) {
+        const k = (i * R + j) * 3;
+        const a = (j / R) * Math.PI * 2;
+        this.pos[k] = Math.cos(a) * radius;
+        this.pos[k + 1] = i * 0.01;
+        this.pos[k + 2] = Math.sin(a) * radius;
+      }
+    this.geo.computeVertexNormals();
   }
   update(curve: THREE.Curve<THREE.Vector3>) {
     const { N, R, radius, pos } = this;
@@ -333,11 +346,14 @@ export function HorseModel({ look, onRig }: { look: HorseLook; onRig: (r: HorseR
   const neck = useRef<THREE.Group>(null!);
   const head = useRef<THREE.Group>(null!);
   const horn = useRef<THREE.Mesh>(null);
-  const reins = useMemo(() => new Rope(28, 6, 0.014), []);
+  const reins = useMemo(() => new Rope(40, 6, 0.014), []);
+  const rigRef = useRef<HorseRig | null>(null);
   useEffect(() => () => reins.geo.dispose(), [reins]);
   const legCb = useMemo(() => [0, 1, 2, 3].map((i) => (up: THREE.Group, low: THREE.Group) => (r.current.legs[i] = { up, low })), []);
   useEffect(() => {
-    onRig({ root: root.current, body: body.current, neck: neck.current, head: head.current, tail: r.current.tail, legs: r.current.legs, ears: r.current.ears, eyes: r.current.eyes, horn: horn.current, mane: r.current.mane, bits: r.current.bits, reins });
+    const rig: HorseRig = { root: root.current, body: body.current, neck: neck.current, head: head.current, tail: r.current.tail, legs: r.current.legs, ears: r.current.ears, eyes: r.current.eyes, horn: horn.current, mane: r.current.mane, bits: r.current.bits, reins, rider: 'jockey' };
+    rigRef.current = rig;
+    onRig(rig);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const mane = (i: number) => m.manes[((i % m.manes.length) + m.manes.length) % m.manes.length];
@@ -439,7 +455,16 @@ export function HorseModel({ look, onRig }: { look: HorseLook; onRig: (r: HorseR
           </group>
         )}
         {/* the reins: rebuilt every frame from the bit to the rider's hands */}
-        <mesh geometry={reins.geo} material={m.reins} frustumCulled={false} castShadow />
+        <mesh
+          geometry={reins.geo}
+          material={m.reins}
+          frustumCulled={false}
+          castShadow
+          ref={(o) => {
+            // re-laid right before drawing, when the head and Anet's hands have this frame's matrices
+            if (o) o.onBeforeRender = () => rigRef.current && layReins(rigRef.current);
+          }}
+        />
 
         {/* ---------------------------------------------------------------- neck and head */}
         <group ref={neck} position={[0, 1.16, 0.55]} rotation-x={0.62}>
@@ -594,33 +619,56 @@ export function HorseModel({ look, onRig }: { look: HorseLook; onRig: (r: HorseR
 
 const _a = new THREE.Vector3();
 const _b = new THREE.Vector3();
+const _hl = new THREE.Vector3();
+const _hr = new THREE.Vector3();
 const _off = new THREE.Vector3();
 const _inv = new THREE.Matrix4();
-const _pts = Array.from({ length: 7 }, () => new THREE.Vector3());
+const _pts = Array.from({ length: 9 }, () => new THREE.Vector3());
 const _curve = new THREE.CatmullRomCurve3(_pts, false, 'centripetal');
 
-/** a point part-way from a bit ring to the hands, bowed out to the side and sagging a little */
-function along(from: THREE.Vector3, out: THREE.Vector3, k: number, sag: number) {
+/** a point part-way from a bit ring to a hand, bowed out round the neck and sagging a little */
+function along(from: THREE.Vector3, to: THREE.Vector3, out: THREE.Vector3, k: number, sag: number) {
   const sx = Math.sign(from.x) || 1;
   const bow = Math.sin(k * Math.PI);
-  out.lerpVectors(from, HANDS, k).add(_off.set(sx * bow * 0.16, -sag * bow, 0));
+  out.lerpVectors(from, to, k).add(_off.set(sx * bow * 0.16, -sag * bow, 0));
 }
 
-/** lay the reins from one bit ring, along the neck, through the rider's hands, back to the other */
-function layReins(rig: HorseRig, ridden: boolean) {
+/**
+ * Lay the reins: from each bit ring along its side of the neck to the hand on that side, and a
+ * loop hanging between the two hands. Run just before the reins are drawn, when every matrix in
+ * the scene (the horse's head and Anet's hands) is up to date for this frame.
+ */
+function layReins(rig: HorseRig) {
   if (!rig.reins || rig.bits.length < 2) return;
-  HANDS.copy(ridden ? HANDS_RIDDEN : HANDS_FREE);
-  rig.root.updateMatrixWorld();
   _inv.copy(rig.body.matrixWorld).invert();
   const L = _a.setFromMatrixPosition(rig.bits[0].matrixWorld).applyMatrix4(_inv);
   const R = _b.setFromMatrixPosition(rig.bits[1].matrixWorld).applyMatrix4(_inv);
+  const sl = Math.sign(L.x) || 1;
+  if (rig.rider === 'hero' && handsActive()) {
+    heroHands.L!.getWorldPosition(_hl).applyMatrix4(_inv);
+    heroHands.R!.getWorldPosition(_hr).applyMatrix4(_inv);
+    // each rein goes to the fist on its own side
+    if (Math.sign(_hl.x - _hr.x) !== sl) {
+      _off.copy(_hl);
+      _hl.copy(_hr);
+      _hr.copy(_off);
+    }
+  } else {
+    const H = rig.rider === 'none' ? HANDS_FREE : HANDS_RIDDEN;
+    _hl.copy(H).x += sl * 0.06;
+    _hr.copy(H).x -= sl * 0.06;
+  }
+  const free = rig.rider === 'none';
   _pts[0].copy(L);
-  along(L, _pts[1], 0.33, 0.07);
-  along(L, _pts[2], 0.7, 0.05);
-  _pts[3].copy(HANDS);
-  along(R, _pts[4], 0.7, 0.05);
-  along(R, _pts[5], 0.33, 0.07);
-  _pts[6].copy(R);
+  along(L, _hl, _pts[1], 0.33, free ? 0.07 : 0.03);
+  along(L, _hl, _pts[2], 0.7, free ? 0.05 : 0.02);
+  _pts[3].copy(_hl);
+  // the bight: the spare rein hanging in a loop between the hands
+  _pts[4].lerpVectors(_hl, _hr, 0.5).add(_off.set(0, free ? -0.03 : -0.11, free ? 0 : -0.04));
+  _pts[5].copy(_hr);
+  along(R, _hr, _pts[6], 0.7, free ? 0.05 : 0.02);
+  along(R, _hr, _pts[7], 0.33, free ? 0.07 : 0.03);
+  _pts[8].copy(R);
   _curve.updateArcLengths();
   rig.reins.update(_curve);
 }
@@ -629,7 +677,8 @@ function layReins(rig: HorseRig, ridden: boolean) {
  * Animate a horse's rig. `phase` is the stride phase (radians), `speed` m/s, `air` true while
  * jumping (legs tucked), `t` clock time. Walk / trot below ~6 m/s, a rocking gallop above.
  */
-export function poseHorse(rig: HorseRig, phase: number, speed: number, air: boolean, t: number, idle = 0, ridden = true) {
+export function poseHorse(rig: HorseRig, phase: number, speed: number, air: boolean, t: number, idle = 0, rider: Rider = 'jockey') {
+  rig.rider = rider;
   const g = Math.min(1, Math.max(0, (speed - 4) / 4)); // 0 = trot, 1 = gallop
   const amp = Math.min(1, speed / 3.5);
   // gallop: hind pair first, then the front pair; trot: diagonal pairs
@@ -675,5 +724,6 @@ export function poseHorse(rig: HorseRig, phase: number, speed: number, air: bool
   rig.ears.forEach((e, i) => (e.rotation.y = Math.sin(t * 1.7 + i * 2) > 0.95 ? 0.4 * (i ? 1 : -1) : 0));
   const blink = Math.sin(t * 0.9) > 0.985 ? 0.15 : 1;
   rig.eyes.forEach((e) => (e.scale.y = blink));
-  layReins(rig, ridden);
+  rig.root.updateMatrixWorld();
+  layReins(rig);
 }
