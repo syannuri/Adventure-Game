@@ -65,6 +65,12 @@ export interface SaveData {
   rallyTrack?: number;
   /** most golden rings caught over the creek jump in one race */
   rallyRings?: number;
+  /** the Rainbow Racecourse: met Kilau the unicorn, won the horse race (acorns once), best time */
+  kilauMet?: boolean;
+  horseWon?: boolean;
+  horseBest?: number;
+  /** the Candy Slide Park: which slides Anet has been down */
+  slidesDone?: string[];
   /** the giant spinning rope at the Party Field: best number of jumps, and whether 20 was reached */
   ropeBest?: number;
   ropeWon?: boolean;

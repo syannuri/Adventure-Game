@@ -12,6 +12,7 @@ import { BAKERY, CANDIES, GIFTS, INGREDIENTS, KOKO_POS, PIP_POS, SPAWN, buildCan
 import { Sky } from '../EnchantedForest/Sky';
 import { RimLight, SunLight } from '../shared/Lights';
 import { CandyTerrain, ChocolateRiver } from './CandyTerrain';
+import { CandySlides } from '../../gameplay/candyzone/CandySlides';
 import { CandyTownsfolk } from './CandyTownsfolk';
 import { CandyPlayZone } from './CandyPlayZone';
 import { Bakery, CandyCanes, CandyPlatforms, CookieBridge, CupcakeHouses, GroundSprinkles, Gumdrops, IceCreamTowers, Lollipops, Strawberries } from './CandyProps';
@@ -122,6 +123,7 @@ export function CandyVillage() {
       <CandyPlatforms />
       <CandyPlayZone sprinkles={high ? 500 : 220} />
       <CandyTownsfolk quality={quality} />
+      <CandySlides />
       <Butterflies count={high ? 14 : 8} />
       <Sparkles count={high ? 200 : 80} scale={[70, 6, 70]} position={[0, 3, -4]} size={4} speed={0.3} color="#ffd6f0" opacity={0.85} />
 

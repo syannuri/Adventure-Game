@@ -22,6 +22,7 @@ import { interactables } from './components/gameplay/interaction/interactions';
 import { RemotePlayers } from './components/gameplay/multiplayer/RemotePlayers';
 import { FriendsHud } from './components/ui/FriendsHud';
 import { preloadAnettHD } from './components/characters/Anett/AnettHD';
+import './systems/safeShaders';
 
 // start downloading the sculpted Anet model as soon as the 3D engine loads
 preloadAnettHD();

@@ -21,6 +21,7 @@ import { sparkleBurst } from '../../ui/sparkleBurst';
 import { useT } from '../../../i18n/useT';
 import { glowTexture } from '../../effects/textures';
 import { mulberry32 } from '../../../utils/math';
+import '../../../systems/safeShaders';
 
 const BASE_CAM = new THREE.Vector3(0, 1.6, 10);
 const LOOK = new THREE.Vector3(0, 2.4, 0);

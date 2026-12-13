@@ -12,6 +12,7 @@
 import { lerp, mulberry32, smoothstep } from '../../../utils/math';
 import type { CircleCollider, Platform, WorldPhysics } from '../../../systems/physics';
 import type { Spot } from '../EnchantedForest/layout';
+import { SLIDE_PARK, SLIDE_PATH, SLIDES, SLIDE_POLES, SLIDE_POSTS, SLIDE_TOWER } from './slides';
 
 export const SPAWN = { x: 0, z: 19, facing: Math.PI };
 export const BAKERY = { x: 0, z: -4.5 };
@@ -91,6 +92,7 @@ export const ZONE_PATH: [number, number][] = [
   [-37, 31],
 ];
 PATHS.push(ZONE_PATH);
+PATHS.push(SLIDE_PATH);
 /** the syrup pool and its jelly tiles */
 export const JELLY = { x: -51, z: 19.5, r: 6.4 };
 /** the quiz stage: a rectangle w (along x) by d (along z); the ✔ half is the west half */
@@ -124,6 +126,11 @@ export function distToPath(x: number, z: number) {
 export const distToRiver = (x: number, z: number) => distToLine(x, z, RIVER);
 
 export const distToZonePath = (x: number, z: number) => distToLine(x, z, ZONE_PATH);
+export const distToSlidePath = (x: number, z: number) => distToLine(x, z, SLIDE_PATH);
+export const inSlidePark = (x: number, z: number, pad = 0) => Math.hypot(x - SLIDE_PARK.x, z - SLIDE_PARK.z) < SLIDE_PARK.r + pad;
+/** the splash pools: the floor under the soda water and the water's surface */
+export const SPLASH_FLOOR = -0.75;
+export const SPLASH_LEVEL = -0.22;
 export const inZone = (x: number, z: number, pad = 0) => Math.hypot(x - ZONE.x, z - ZONE.z) < ZONE.r + pad;
 /** the jelly pool floor (falling in lands here) and the height of the jelly tiles' tops */
 export const POOL_FLOOR = -1.7;
@@ -137,7 +144,16 @@ export function terrainHeight(x: number, z: number) {
   // soft gumdrop hills around the edge, opened up for the Candy Play Zone and its path
   const dZ = Math.hypot(x - ZONE.x, z - ZONE.z);
   const dT = Math.hypot(x - TOWER.x, z - TOWER.z);
-  h += smoothstep(32, 56, r) * 8 * Math.min(smoothstep(ZONE.r - 1, ZONE.r + 16, dZ), smoothstep(TOWER.r - 1, TOWER.r + 14, dT), r > 26 ? smoothstep(3.2, 13, distToZonePath(x, z)) : 1);
+  const dS = Math.hypot(x - SLIDE_PARK.x, z - SLIDE_PARK.z);
+  h += smoothstep(32, 56, r) * 8 * Math.min(smoothstep(ZONE.r - 1, ZONE.r + 16, dZ), smoothstep(TOWER.r - 1, TOWER.r + 14, dT), smoothstep(SLIDE_PARK.r - 1, SLIDE_PARK.r + 14, dS), r > 26 ? smoothstep(3.2, 13, distToSlidePath(x, z)) : 1, r > 26 ? smoothstep(3.2, 13, distToZonePath(x, z)) : 1);
+  // the Slide Park is a flat lawn with a little splash pool at the end of each slide
+  if (dS < SLIDE_PARK.r + 10) {
+    h *= lerp(0.1, 1, smoothstep(SLIDE_PARK.r - 4, SLIDE_PARK.r + 8, dS));
+    for (const sl of SLIDES) {
+      const dp = Math.hypot(x - sl.pool.x, z - sl.pool.z);
+      h = lerp(h, SPLASH_FLOOR, 1 - smoothstep(sl.pool.r - 0.7, sl.pool.r + 0.4, dp));
+    }
+  }
   if (dT < TOWER.r + 6) h *= lerp(0.1, 1, smoothstep(TOWER.r - 2, TOWER.r + 5, dT));
   // the play zone is flat, with a round syrup pool under the jelly tiles
   if (dZ < ZONE.r + 8) {
@@ -265,6 +281,8 @@ const KEEP_CLEAR: { x: number; z: number; r: number }[] = [
 
 const clearAt = (x: number, z: number, extra = 0) =>
   !inZone(x, z, 1.5 + extra) &&
+  !inSlidePark(x, z, 1.5 + extra) &&
+  distToSlidePath(x, z) > 2.6 + extra &&
   distToZonePath(x, z) > 2.6 + extra &&
   KEEP_CLEAR.every((k) => Math.hypot(x - k.x, z - k.z) > k.r + extra) && distToPath(x, z) > 2.4 + extra && distToRiver(x, z) > RIVER_W + 0.8 + extra;
 
@@ -379,10 +397,13 @@ export const HOUSES = [
 
 /** nearest point on the zone path */
 function nearestOnZonePath(x: number, z: number) {
-  let best = { x: ZONE_PATH[0][0], z: ZONE_PATH[0][1], d: Infinity };
-  for (let i = 0; i < ZONE_PATH.length - 1; i++) {
-    const [ax, az] = ZONE_PATH[i];
-    const [bx, bz] = ZONE_PATH[i + 1];
+  return nearestOnLine(x, z, ZONE_PATH);
+}
+function nearestOnLine(x: number, z: number, line: [number, number][]) {
+  let best = { x: line[0][0], z: line[0][1], d: Infinity };
+  for (let i = 0; i < line.length - 1; i++) {
+    const [ax, az] = line[i];
+    const [bx, bz] = line[i + 1];
     const dx = bx - ax;
     const dz = bz - az;
     const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
@@ -405,13 +426,20 @@ export function clampCandyBounds(pos: { x: number; z: number }) {
   const dT = Math.hypot(pos.x - TOWER.x, pos.z - TOWER.z);
   const tr = TOWER.r - 1;
   if (dT <= tr) return;
+  const dS = Math.hypot(pos.x - SLIDE_PARK.x, pos.z - SLIDE_PARK.z);
+  const sr = SLIDE_PARK.r - 1;
+  if (dS <= sr) return;
   const n = nearestOnZonePath(pos.x, pos.z);
   if (n.d <= PATH_ROOM) return;
+  const n2 = nearestOnLine(pos.x, pos.z, SLIDE_PATH);
+  if (n2.d <= PATH_ROOM) return;
   const opts = [
     { x: (pos.x * VILLAGE_R) / r, z: (pos.z * VILLAGE_R) / r },
     { x: ZONE.x + ((pos.x - ZONE.x) * zr) / dz, z: ZONE.z + ((pos.z - ZONE.z) * zr) / dz },
     { x: TOWER.x + ((pos.x - TOWER.x) * tr) / dT, z: TOWER.z + ((pos.z - TOWER.z) * tr) / dT },
     { x: n.x + ((pos.x - n.x) * PATH_ROOM) / n.d, z: n.z + ((pos.z - n.z) * PATH_ROOM) / n.d },
+    { x: SLIDE_PARK.x + ((pos.x - SLIDE_PARK.x) * sr) / dS, z: SLIDE_PARK.z + ((pos.z - SLIDE_PARK.z) * sr) / dS },
+    { x: n2.x + ((pos.x - n2.x) * PATH_ROOM) / n2.d, z: n2.z + ((pos.z - n2.z) * PATH_ROOM) / n2.d },
   ];
   let best = opts[0];
   let bd = Infinity;
@@ -445,11 +473,19 @@ export function buildCandyPhysics(): WorldPhysics {
     { x: MOCHI.x, z: MOCHI.z, r: 0.45 },
     { x: JELLY_BTN.x, z: JELLY_BTN.z, r: 0.5 },
     { x: DODGE_BTN.x, z: DODGE_BTN.z, r: 0.5 },
+    // the Slide Park: the chutes' posts and the spiral poles
+    ...SLIDE_POSTS.map((p) => ({ x: p.x, z: p.z, r: 0.22 })),
+    ...SLIDE_POLES.map((p) => ({ x: p.x, z: p.z, r: p.r + 0.1 })),
+  ];
+  // the slide tower: a solid candy core and the round deck on top (Anet can walk under the deck's rim)
+  const towerPlatforms: Platform[] = [
+    { x: SLIDE_TOWER.x, z: SLIDE_TOWER.z, r: SLIDE_TOWER.r, top: SLIDE_TOWER.top },
+    { x: SLIDE_TOWER.x, z: SLIDE_TOWER.z, r: SLIDE_TOWER.deck, top: SLIDE_TOWER.top, bottom: SLIDE_TOWER.top - 0.6 },
   ];
   return {
     height: terrainHeight,
     colliders,
-    platforms: [...PLATFORMS, ...BRIDGE_PLATFORMS],
+    platforms: [...PLATFORMS, ...BRIDGE_PLATFORMS, ...towerPlatforms],
     boundaryRadius: 40,
     clampBounds: clampCandyBounds,
     surfaceAt: (x, z) => (distToRiver(x, z) < RIVER_W ? 'dirt' : distToPath(x, z) < 1.6 ? 'dirt' : 'grass'),

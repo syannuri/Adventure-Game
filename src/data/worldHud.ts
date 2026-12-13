@@ -4,6 +4,7 @@
  */
 import type { Spot } from '../components/worlds/EnchantedForest/layout';
 import * as Forest from '../components/worlds/EnchantedForest/layout';
+import * as Slides from '../components/worlds/CandyVillage/slides';
 import * as Candy from '../components/worlds/CandyVillage/layout';
 import * as Cave from '../components/worlds/CrystalCave/layout';
 import { caveObjective } from '../components/gameplay/missions/caveObjective';
@@ -74,7 +75,7 @@ export const WORLD_HUD: Record<string, WorldHud> = {
       paths: Forest.PATHS,
       pathColor: '#e7cd98',
       radius: Forest.MAIN_R + 2,
-      areas: [Forest.WILD, Forest.GIANT, Forest.VALLEY, { x: Forest.PARK.x - 14, z: Forest.PARK.z - 6, r: 30 }, { x: Forest.PARK.x + 14, z: Forest.PARK.z - 6, r: 30 }, { x: Forest.PARK.x, z: Forest.PARK.z + 10, r: 30 }],
+      areas: [Forest.WILD, Forest.GIANT, Forest.VALLEY, { x: Forest.PARK.x - 14, z: Forest.PARK.z - 6, r: 30 }, { x: Forest.PARK.x + 14, z: Forest.PARK.z - 6, r: 30 }, { x: Forest.PARK.x, z: Forest.PARK.z + 10, r: 30 }, { x: Forest.HIPPO.x - 20, z: Forest.HIPPO.z, r: 30 }, { x: Forest.HIPPO.x + 20, z: Forest.HIPPO.z, r: 30 }],
       marker: deliveryTarget,
       lines: [
         { pts: Forest.STREAM.filter((_, i) => i % 4 === 0).map((p) => [p.x, p.z] as [number, number]), color: '#7fd0e0', width: Forest.STREAM_HALF * 2 },
@@ -83,6 +84,9 @@ export const WORLD_HUD: Record<string, WorldHud> = {
         { pts: Forest.ROAD, color: '#bfe6a8', width: 9 },
         { pts: Forest.ROAD, color: '#d9b27a', width: Forest.ROAD_HALF * 2 },
         { pts: Forest.PARK_LANE, color: '#d9b27a', width: Forest.ROAD_HALF * 2 },
+        { pts: Forest.HIPPO_LANE, color: '#bfe6a8', width: 9 },
+        { pts: Forest.HIPPO_LANE, color: '#d9b27a', width: Forest.ROAD_HALF * 2 },
+        { pts: Array.from({ length: 61 }, (_, i) => { const p = Forest.ovalAt((i / 60) * Forest.OVAL_LEN); return [p.x, p.z] as [number, number]; }), color: '#d9b27c', width: Forest.OVAL.half * 2 },
         { pts: [...Forest.TRACK.filter((_, i) => i % 3 === 0).map((p) => [p.x, p.z] as [number, number]), [Forest.TRACK[0].x, Forest.TRACK[0].z]], color: '#c08a56', width: Forest.TRACK_HALF * 2 },
       ],
       landmarks: [
@@ -99,6 +103,8 @@ export const WORLD_HUD: Record<string, WorldHud> = {
         { x: Forest.BUG_MEADOW.x, z: Forest.BUG_MEADOW.z, r: Forest.BUG_MEADOW.r * 0.7, fill: '#a6e07a' },
         { x: Forest.PLAZA.x, z: Forest.PLAZA.z, r: Forest.PLAZA.r, fill: '#f1d9a0' },
         { x: Forest.PLAZA.x, z: Forest.PLAZA.z, r: 1.6, fill: '#ff6f91' },
+        { x: Forest.STABLE.x, z: Forest.STABLE.z, r: 2.2, fill: '#c0563f' },
+        { x: Forest.STAND.x, z: Forest.STAND.z, r: 3, fill: '#ffffff' },
       ],
     },
     objective: () => {
@@ -127,11 +133,14 @@ export const WORLD_HUD: Record<string, WorldHud> = {
       ground: '#ffd6e8',
       paths: Candy.PATHS,
       pathColor: '#fff3dc',
-      areas: [Candy.ZONE, Candy.TOWER],
+      areas: [Candy.ZONE, Candy.TOWER, Slides.SLIDE_PARK],
       lines: [
         { pts: Candy.RIVER, color: '#8a5232', width: Candy.RIVER_W * 1.6 },
         { pts: Candy.ZONE_PATH, color: '#ffd6e8', width: 7 },
         { pts: Candy.ZONE_PATH, color: '#fff3dc', width: 3.2 },
+        { pts: Slides.SLIDE_PATH, color: '#ffd6e8', width: 7 },
+        { pts: Slides.SLIDE_PATH, color: '#fff3dc', width: 3.2 },
+        ...Slides.SLIDES.map((sl) => ({ pts: sl.pts.map((p) => [p[0], p[2]] as [number, number]), color: sl.color, width: 1.4 })),
       ],
       landmarks: [
         { x: Candy.JELLY.x, z: Candy.JELLY.z, r: Candy.JELLY.r, fill: '#ff8fc8' },
@@ -141,6 +150,8 @@ export const WORLD_HUD: Record<string, WorldHud> = {
         { x: Candy.MOCHI.x, z: Candy.MOCHI.z, r: 1.4, fill: '#e0458f' },
         { x: Candy.TOWER.x, z: Candy.TOWER.z, r: 4.3, fill: '#ff8fc8' },
         { x: Candy.TOWER.x, z: Candy.TOWER.z, r: 1.6, fill: '#ffd23f' },
+        { x: Slides.SLIDE_TOWER.x, z: Slides.SLIDE_TOWER.z, r: Slides.SLIDE_TOWER.deck, fill: '#ffb3d9' },
+        ...Slides.SLIDES.map((sl) => ({ x: sl.pool.x, z: sl.pool.z, r: sl.pool.r, fill: '#8fe6ff' })),
         { x: Candy.BAKERY.x, z: Candy.BAKERY.z, r: 3.2, fill: '#ff8fbf' },
         { x: Candy.SORT.x, z: Candy.SORT.z, r: 1.4, fill: '#5ab8ff' },
         { x: Candy.FIELD.x, z: Candy.FIELD.z, r: Candy.FIELD.r, fill: '#c2f0a8' },

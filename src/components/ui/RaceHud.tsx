@@ -44,6 +44,7 @@ export function RaceHud() {
     <div className={inMatch ? 'race-box low passthrough' : 'race-box passthrough'}>
       <div className="race-line">
         ⏱ {hud.time} {t.sec} · {hud.countIcon ?? '🫧'} {hud.n} / {hud.total}
+        {hud.place && <> · {hud.place}</>}
       </div>
       <div className="race-track">
         <span className="race-flag">🏁</span>
@@ -62,7 +63,7 @@ export function RaceHud() {
           {hud.meIcon ?? '🍃'}
         </span>
       </div>
-      <div className={ahead ? 'race-ahead' : 'race-behind'}>{ahead ? t.ahead : hud.friends ? t.behindFriend : inMatch || hud.kusut ? t.behindKusut : t.behind}</div>
+      <div className={ahead ? 'race-ahead' : 'race-behind'}>{ahead ? t.ahead : hud.behindText ? hud.behindText : hud.friends ? t.behindFriend : inMatch || hud.kusut ? t.behindKusut : t.behind}</div>
     </div>
   );
 }

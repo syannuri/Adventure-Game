@@ -159,6 +159,25 @@ of the jeep road, through a tyre arch. Greg races Anet over two laps through six
 - **Cone slalom:** orange cones across the road get knocked flying (they pop back up a little later).
 - **Hairpin:** a tight U-turn marked with red chevron boards.
 
+**Rainbow Racecourse (Pacuan Kuda Pelangi): a horse race on Kilau, Anet's own white unicorn.** A lane leaves
+the forest north of the stream, through the hills, to a big grassy clearing with an oval sand racecourse
+(about 180 m round): white rails, red-and-white furlong poles, flowery hedges across the turf, a rainbow arch
+over the chequered finish line with a winning post and a judges' box, a grandstand with a striped roof, flags,
+bunting and a crowd of forest animals who clap and jump when the horses gallop past, a live standings board,
+flower beds and a fountain in the infield, and a parade ring where the other horses walk before a race.
+- **Kilau** waits in front of her red stable (hay bales, a water trough, a bucket of carrots, a weathervane):
+  a pearly white unicorn with a spiral golden horn, a pastel rainbow mane and tail, golden hooves, fluffy socks,
+  a star on her flank and a pink saddle. Touch her to climb on and ride her anywhere in the forest: push to
+  trot, push further or hold run to gallop, jump to leap. Hoof beats, a happy whinny and sparkles follow her.
+- **Pak Sena** the fox starter (top hat, red tailcoat, flag) starts the races: two laps against five animal
+  riders in racing silks on their own horses (Cinnamon, Midnight, Cocoa, Cloud, Honey). Everyone starts in the
+  stalls of the starting gate; the padded doors spring open on "Go!" and the gate rolls off into the infield.
+- **Hedges:** Kilau always hops over, but press jump just before a hedge for a *perfect jump* and a burst of
+  speed; without it she slows down. **Rainbow horseshoes** float over the turf for a sprint. The other riders
+  keep the race close (they ease off when far ahead and push on when far behind).
+- The HUD shows the time, the lap, Anet's place and everyone's progress. Badges: *Unicorn Friend* (first ride)
+  and *Racecourse Champion* (first win, +5 acorns); the best time is saved.
+
 Warning signs stand before each challenge. Greg brakes for sharp bends, uses the turbo pads too and flies over the
 creek in his kart. Hay bales line the bends and animals cheer on the infield. The record board and the friends'
 race flag stand at the start; the longer track started a fresh record board.
@@ -333,6 +352,20 @@ countdown. Candy pads spiral round the cake from balcony to balcony, and every f
   a climb with no bumps and no falls. ★ for reaching the top, ★★ from 1250 points, ★★★ from 1700.
   The best climb is saved for each hero, and a champion board at the foot of the cake shows Anet's and Greg's records.
 - Badges: *Tower Top*, *Smooth Climber* (no bumps, no falls) and *Mint Hunter* (all 21 mints).
+
+**Slide Park (Taman Seluncur): three long slides.** A cream path leaves the village to the east, under a sign
+arch, to a minty lawn with a striped candy tower. A glass lift with a gumdrop car takes Anet up to the round deck
+under a cupcake roof (and back down). From the deck three slides, each 70 to 90 m long, wind down to their own
+little soda pools. Every slide mixes **open chutes** (with rolled white lips) and **closed see-through tubes**
+(candy glass with coloured rings):
+- *Spiral Pelangi* (pink): out over the edge, then twice round a giant lollipop pole, half of it in a tube.
+- *Terowongan Cokelat* (chocolate): a long zigzag down the hill, almost all of it inside a tube.
+- *Naga Permen* (blue and yellow, the longest): a steep drop, a tube, bumpy waves, a second tube and a last
+  spiral round another lollipop pole.
+
+Anet sits with her arms up: she speeds up on the steep parts, slides up the outer wall in the bends, flies off
+the end and lands with a splash. Candy-cane posts hold the chutes up. Each ride shows its time and top speed;
+going down all three gives the *Slide Master* badge and 3 acorns.
 
 **A busy village:** the candy folk are out and about. Villagers stroll the paths and wave or say hello to the
 hero (by name) when you walk past, with a speech bubble. Around the village:
