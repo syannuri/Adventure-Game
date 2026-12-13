@@ -9,6 +9,28 @@ import { useEquipped } from './equipped';
 import { cosmetic } from '../../../data/cosmetics';
 import { starShapeGeometry } from '../../gameplay/collectibles/Wand';
 
+/** where an item sits (position, rotation, scale) in the bone it is mounted on */
+export interface Place {
+  p: [number, number, number];
+  r?: [number, number, number];
+  s?: number;
+}
+const G = ({ at, children }: { at: Place; children: React.ReactNode }) => (
+  <group position={at.p} rotation={at.r ?? [0, 0, 0]} scale={at.s ?? 1}>
+    {children}
+  </group>
+);
+export type HeadItem = 'clip-star' | 'bow-pink' | 'crown-flower' | 'hat-acorn' | 'glasses-heart' | 'charm';
+/** Anet's places (neck bone space; the charm in the backpack) */
+const ANET: Record<HeadItem, Place> = {
+  'clip-star': { p: [0.122, 0.27, 0.03], r: [0, 0.7, -0.35], s: 0.42 },
+  'bow-pink': { p: [0.075, 0.345, -0.075], r: [-0.5, 0.5, -0.3] },
+  'crown-flower': { p: [0, 0.28, -0.035], r: [-0.42, 0, 0] },
+  'hat-acorn': { p: [0, 0.28, -0.04], r: [-0.38, 0, 0.12] },
+  'glasses-heart': { p: [0.001, 0.19, 0.128] },
+  charm: { p: [0.15, 0.12, -0.02] },
+};
+
 function heartShapeGeometry(size: number, depth: number) {
   const s = new THREE.Shape();
   s.moveTo(0, -0.9);
@@ -22,10 +44,10 @@ function heartShapeGeometry(size: number, depth: number) {
   return g;
 }
 
-function StarClip({ color }: { color: string }) {
+function StarClip({ color, at }: { color: string; at: Place }) {
   const star = useMemo(() => starShapeGeometry(0.05, 0.022, 0.018), []);
   return (
-    <group position={[0.122, 0.27, 0.03]} rotation={[0, 0.7, -0.35]} scale={0.42}>
+    <G at={at}>
       <mesh position={[-0.02, -0.035, -0.01]} rotation={[0, 0, 0.9]}>
         <boxGeometry args={[0.07, 0.012, 0.008]} />
         <meshStandardMaterial color="#c9a7ff" metalness={0.3} roughness={0.3} />
@@ -33,13 +55,13 @@ function StarClip({ color }: { color: string }) {
       <mesh geometry={star}>
         <meshStandardMaterial color={color} emissive={color} emissiveIntensity={0.25} metalness={0.3} roughness={0.25} />
       </mesh>
-    </group>
+    </G>
   );
 }
 
-function PinkBow({ color }: { color: string }) {
+function PinkBow({ color, at }: { color: string; at: Place }) {
   return (
-    <group position={[0.075, 0.345, -0.075]} rotation={[-0.5, 0.5, -0.3]}>
+    <G at={at}>
       {[1, -1].map((s) => (
         <mesh key={s} position={[0.045 * s, 0, 0]} rotation={[0, 0, (s * Math.PI) / 2]} scale={[0.75, 1.15, 0.45]}>
           <sphereGeometry args={[0.045, 14, 10]} />
@@ -50,14 +72,14 @@ function PinkBow({ color }: { color: string }) {
         <sphereGeometry args={[0.022, 12, 10]} />
         <meshStandardMaterial color="#e2508f" roughness={0.45} />
       </mesh>
-    </group>
+    </G>
   );
 }
 
-function FlowerCrown() {
+function FlowerCrown({ at }: { at: Place }) {
   const flowers = useMemo(() => Array.from({ length: 9 }, (_, i) => ({ a: (i / 9) * Math.PI * 2, c: ['#ff8fbf', '#ffffff', '#ffd23f', '#c9a7ff'][i % 4] })), []);
   return (
-    <group position={[0, 0.28, -0.035]} rotation={[-0.42, 0, 0]}>
+    <G at={at}>
       <mesh rotation={[Math.PI / 2, 0, 0]}>
         <torusGeometry args={[0.135, 0.009, 6, 40]} />
         <meshStandardMaterial color="#5fae5c" />
@@ -76,13 +98,13 @@ function FlowerCrown() {
           </mesh>
         </group>
       ))}
-    </group>
+    </G>
   );
 }
 
-function AcornCap({ color }: { color: string }) {
+function AcornCap({ color, at }: { color: string; at: Place }) {
   return (
-    <group position={[0, 0.28, -0.04]} rotation={[-0.38, 0, 0.12]}>
+    <G at={at}>
       <mesh scale={[1, 0.5, 1]} castShadow>
         <sphereGeometry args={[0.165, 28, 18]} />
         <meshStandardMaterial color={color} roughness={0.8} />
@@ -95,15 +117,15 @@ function AcornCap({ color }: { color: string }) {
         <cylinderGeometry args={[0.008, 0.012, 0.06, 8]} />
         <meshStandardMaterial color="#5a3018" />
       </mesh>
-    </group>
+    </G>
   );
 }
 
-function HeartGlasses({ color }: { color: string }) {
+function HeartGlasses({ color, at }: { color: string; at: Place }) {
   const heart = useMemo(() => heartShapeGeometry(0.032, 0.006), []);
   const rim = useMemo(() => heartShapeGeometry(0.038, 0.004), []);
   return (
-    <group position={[0.001, 0.19, 0.128]}>
+    <G at={at}>
       {[0.05, -0.048].map((x) => (
         <group key={x} position={[x, 0, 0]} rotation={[0, x > 0 ? 0.28 : -0.28, 0]}>
           <mesh geometry={rim} position={[0, 0, -0.002]}>
@@ -118,28 +140,28 @@ function HeartGlasses({ color }: { color: string }) {
         <cylinderGeometry args={[0.004, 0.004, 0.03, 6]} />
         <meshStandardMaterial color={color} />
       </mesh>
-    </group>
+    </G>
   );
 }
 
-/** Items worn on the head; mount under the HD model's neck bone. */
-export function HeadAccessories() {
+/** Items worn on the head; mount under the HD model's neck bone (or another hero's head, with its own places). */
+export function HeadAccessories({ places = ANET }: { places?: Record<HeadItem, Place> }) {
   const equipped = useEquipped();
   const head = cosmetic(equipped.head);
   const face = cosmetic(equipped.face);
   return (
     <>
-      {head?.id === 'clip-star' && <StarClip color={head.color} />}
-      {head?.id === 'bow-pink' && <PinkBow color={head.color} />}
-      {head?.id === 'crown-flower' && <FlowerCrown />}
-      {head?.id === 'hat-acorn' && <AcornCap color={head.color} />}
-      {face?.id === 'glasses-heart' && <HeartGlasses color={face.color} />}
+      {head?.id === 'clip-star' && <StarClip color={head.color} at={places['clip-star']} />}
+      {head?.id === 'bow-pink' && <PinkBow color={head.color} at={places['bow-pink']} />}
+      {head?.id === 'crown-flower' && <FlowerCrown at={places['crown-flower']} />}
+      {head?.id === 'hat-acorn' && <AcornCap color={head.color} at={places['hat-acorn']} />}
+      {face?.id === 'glasses-heart' && <HeartGlasses color={face.color} at={places['glasses-heart']} />}
     </>
   );
 }
 
-/** A little gold star dangling from the backpack (mount inside the backpack group). */
-export function BagCharm() {
+/** A little gold star dangling from the backpack (mount inside the backpack group; other heroes pass a place). */
+export function BagCharm({ at = ANET.charm }: { at?: Place }) {
   const equipped = useEquipped();
   const swing = useRef<THREE.Group>(null!);
   const star = useMemo(() => starShapeGeometry(0.05, 0.022, 0.016), []);
@@ -149,7 +171,7 @@ export function BagCharm() {
   const c = cosmetic(equipped.charm);
   if (!c) return null;
   return (
-    <group position={[0.15, 0.12, -0.02]}>
+    <G at={at}>
       <group ref={swing}>
         <mesh position={[0, -0.05, 0]}>
           <cylinderGeometry args={[0.003, 0.003, 0.1, 4]} />
@@ -159,6 +181,6 @@ export function BagCharm() {
           <meshStandardMaterial color={c.color} emissive={c.color} emissiveIntensity={0.35} metalness={0.4} roughness={0.25} />
         </mesh>
       </group>
-    </group>
+    </G>
   );
 }

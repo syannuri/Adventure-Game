@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { playerLook, setMyLook, useNet, type Look } from '../../systems/net/session';
+import { LOOKS, playerLook, setMyLook, useNet } from '../../systems/net/session';
 import { useGame } from '../../systems/store';
 import { WORLDS } from '../../data/worlds';
 import { ACHIEVEMENTS } from '../../data/achievements';
@@ -126,7 +126,7 @@ function HeroPick() {
   return (
     <div className="home-hero" role="radiogroup" aria-label={t.menu.playAs}>
       <span className="home-hero-label">{t.menu.playAs}</span>
-      {(['anet', 'monster'] as Look[]).map((l) => (
+      {LOOKS.map((l) => (
         <button
           key={l}
           role="radio"
@@ -135,7 +135,7 @@ function HeroPick() {
           onClick={(e) => {
             if (look === l) return;
             click();
-            audio.sfx('pop', { pitch: l === 'monster' ? 0.85 : 1.2, volume: 0.7 });
+            audio.sfx('pop', { pitch: l === 'anet' ? 1.2 : l === 'monster' ? 0.85 : 0.7, volume: 0.7 });
             sparkleBurst(e.clientX, e.clientY, ['#fff3a0', '#ffb3d1', '#9df07a']);
             setMyLook(l);
           }}

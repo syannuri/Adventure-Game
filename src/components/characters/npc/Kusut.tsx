@@ -8,26 +8,17 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { mulberry32 } from '../../../utils/math';
 
-const fur = new THREE.MeshStandardMaterial({ color: '#9a6be0', roughness: 0.9 });
-const furDark = new THREE.MeshStandardMaterial({ color: '#7d52c4', roughness: 0.95 });
-const horn = new THREE.MeshStandardMaterial({ color: '#ffd23f', roughness: 0.5 });
-const white = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.3 });
-const pupil = new THREE.MeshStandardMaterial({ color: '#2b1b3a', roughness: 0.3 });
-const dark = new THREE.MeshStandardMaterial({ color: '#4b2a7a', roughness: 0.6 });
-const blush = new THREE.MeshStandardMaterial({ color: '#ff9fc8', transparent: true, opacity: 0.7, roughness: 0.8 });
+export const fur = new THREE.MeshStandardMaterial({ color: '#9a6be0', roughness: 0.9 });
+export const furDark = new THREE.MeshStandardMaterial({ color: '#7d52c4', roughness: 0.95 });
+export const horn = new THREE.MeshStandardMaterial({ color: '#ffd23f', roughness: 0.5 });
+export const white = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.3 });
+export const pupil = new THREE.MeshStandardMaterial({ color: '#2b1b3a', roughness: 0.3 });
+export const dark = new THREE.MeshStandardMaterial({ color: '#4b2a7a', roughness: 0.6 });
+export const blush = new THREE.MeshStandardMaterial({ color: '#ff9fc8', transparent: true, opacity: 0.7, roughness: 0.8 });
 
-export interface KusutProps {
-  /** smiling friend instead of a grumpy prankster */
-  happy?: boolean;
-  scale?: number;
-  /** extra bounce (running / cheering) */
-  lively?: boolean;
-}
-
-export const Kusut = forwardRef<THREE.Group, KusutProps>(function Kusut({ happy = false, scale = 1, lively = false }, ref) {
-  const body = useRef<THREE.Group>(null!);
-  const lids = useRef<THREE.Group>(null!);
-  const tufts = useMemo(() => {
+/** the fuzzy cone tufts all over Kusut's round body (the same for every Kusut) */
+export function useKusutTufts() {
+  return useMemo(() => {
     const rnd = mulberry32(17);
     return Array.from({ length: 34 }, () => {
       const u = rnd() * 2 - 1;
@@ -40,6 +31,20 @@ export const Kusut = forwardRef<THREE.Group, KusutProps>(function Kusut({ happy 
       return { p: n.clone().multiplyScalar(0.5), q, s: 0.7 + rnd() * 0.6 };
     });
   }, []);
+}
+
+export interface KusutProps {
+  /** smiling friend instead of a grumpy prankster */
+  happy?: boolean;
+  scale?: number;
+  /** extra bounce (running / cheering) */
+  lively?: boolean;
+}
+
+export const Kusut = forwardRef<THREE.Group, KusutProps>(function Kusut({ happy = false, scale = 1, lively = false }, ref) {
+  const body = useRef<THREE.Group>(null!);
+  const lids = useRef<THREE.Group>(null!);
+  const tufts = useKusutTufts();
 
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;

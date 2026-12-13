@@ -608,7 +608,7 @@ export const id: Dict = {
     raceLater: 'Nanti',
     racePlace: (n: number) => (n === 1 ? 'Juara 1!' : `Juara ${n}!`),
     lookPick: 'Tampil sebagai',
-    looks: { anet: 'Anet', monster: 'Monster Daun' } as Record<string, string>,
+    looks: { anet: 'Anet', monster: 'Monster Daun', kusut: 'Si Kusut' } as Record<string, string>,
     title: 'Main Bersama',
     intro: 'Main bareng teman di dunia yang sama! Pilih hewanmu dulu, ya.',
     pick: 'Hewanmu',
