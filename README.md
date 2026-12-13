@@ -116,6 +116,30 @@ The forest is full of side activities. All of them are optional, and most give g
   deck. The clock runs to the finish arch; the best time is saved with a medal (🥇 25 s, 🥈 40 s). The first finish
   gives the *Root Runner* badge.
 
+**The Giant Tree (Pohon Raksasa): a climbing race up the oldest tree in the forest.** Walk north from Taman Rimba,
+past the Root Run, into a mossy clearing. A huge tree rises 35 m there, with bunting round it, a crowd of forest
+animals cheering and birds circling its crown. Touch the green stump button: Kak Dara the deer starts the race
+after a 3-2-1 countdown. Pads spiral round the trunk from balcony to balcony, and every floor has its own trick:
+
+1. *Mushroom Steps*: a warm-up.
+2. *Bouncy Mushrooms*: purple mushrooms throw you high.
+3. *Crumbly Leaves*: they fall a moment after you land, then come back.
+4. *Sliding Logs*: log slices slide to and fro and carry you along.
+5. *Spinning Branches*: jump over the leafy branches sweeping each pad.
+6. *Rolling Acorns*: jump over the acorns and pine cones rolling across.
+7. *Flying Leaves*: leaves carried by butterflies bob up and down, so time your jumps.
+
+- Five climbers race at once: you; the hero you are not playing (Greg or Anet); Bibo the bunny; Fino the fox; and
+  Lompi the frog.
+- The animals slip back to a balcony now and then. The HUD shows your place.
+- The balcony flags save your place, and a fall only takes you back to the last one.
+- Ring the golden bell on the deck under the crown to finish. A dandelion floats you back down.
+- Score: 100 per floor, 25 per red berry (21 in all), a time bonus of 700 − 4 × seconds, and 200 for a climb with
+  no bumps and no falls.
+- Stars: ★ for reaching the top, ★★ from 1250 points, ★★★ from 1700. The best climb and place are saved for each hero.
+- Badges: *Treetop*, *Treetop Champion* (first place) and *Berry Picker* (all 21 berries).
+- The Candy Tower and the Giant Tree share the same climbing engine (`src/components/gameplay/climb/ClimbTower.tsx`).
+
 **Mud Circuit (jeep race):** a wide earth loop in its own clearing south of the jeep road, through a tyre arch.
 Greg races Anet over two laps through the flag gates, past three muddy puddles (the jeep slows, slips and sprays
 mud), a little jump ramp, a big earth hill and a second jump. Hay bales line the bends and animals cheer on the

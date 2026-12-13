@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import * as THREE from 'three';
-import { BUG_MEADOW, COURSE_HALF, distToCourse, distToPath, distToRoad, distToTrail, LAKE, MAIN_R, MEADOW, mudAt, parkMask, PARTY, PLAZA, POND, ROAD_HALF, STREAM_HALF, streamQuery, terrainHeight, TRACK_HALF, trackQuery, VALLEY, WILD } from './layout';
+import { BUG_MEADOW, COURSE_HALF, GIANT, distToCourse, distToPath, distToRoad, distToTrail, LAKE, MAIN_R, MEADOW, mudAt, parkMask, PARTY, PLAZA, POND, ROAD_HALF, STREAM_HALF, streamQuery, terrainHeight, TRACK_HALF, trackQuery, VALLEY, WILD } from './layout';
 import { mulberry32, smoothstep } from '../../../utils/math';
 
 /** Adds natural variation to the ground colour: soft grass patches, mossy spots and fine speckle. */
@@ -73,7 +73,8 @@ export function Terrain() {
       const dr = distToRoad(x, z);
       const pm = parkMask(x, z);
       const dW = Math.hypot(x - WILD.x, z - WILD.z);
-      c.lerp(hill, Math.min(smoothstep(MAIN_R - 6, MAIN_R + 15, r), smoothstep(VALLEY.r, VALLEY.r + 18, dv), smoothstep(5, 16, dr), smoothstep(WILD.r, WILD.r + 16, dW), r > MAIN_R - 6 ? smoothstep(3, 12, distToTrail(x, z)) : 1) * 0.7 * (1 - pm));
+      const dG = Math.hypot(x - GIANT.x, z - GIANT.z);
+      c.lerp(hill, Math.min(smoothstep(GIANT.r, GIANT.r + 12, dG), smoothstep(MAIN_R - 6, MAIN_R + 15, r), smoothstep(VALLEY.r, VALLEY.r + 18, dv), smoothstep(5, 16, dr), smoothstep(WILD.r, WILD.r + 16, dW), r > MAIN_R - 6 ? smoothstep(3, 12, distToTrail(x, z)) : 1) * 0.7 * (1 - pm));
       // Taman Rimba: sunny grass, a flowery meadow, a sandy lake shore and the Root Run's mud pit
       if (dW < WILD.r + 4) {
         c.lerp(meadow, (1 - smoothstep(WILD.r - 8, WILD.r + 2, dW)) * 0.3);
@@ -84,6 +85,13 @@ export function Terrain() {
         const dC = distToCourse(x, z);
         c.lerp(dirtDark, (1 - smoothstep(COURSE_HALF, COURSE_HALF + 0.8, dC)) * 0.6);
         c.lerp(mud, (1 - smoothstep(COURSE_HALF - 0.7, COURSE_HALF - 0.1, dC)) * (0.85 + n2 * 0.1));
+      }
+      // the Giant Tree: mossy ground round the roots, a trodden ring of earth and a sunny lawn
+      if (dG < GIANT.r + 4) {
+        c.lerp(meadow, (1 - smoothstep(GIANT.r - 4, GIANT.r + 3, dG)) * 0.35);
+        c.lerp(pathEdge, (1 - smoothstep(8.6, 9.8, dG)) * smoothstep(5.6, 6.6, dG) * 0.55);
+        c.lerp(path, (1 - smoothstep(8.0, 9.0, dG)) * smoothstep(6.2, 7.0, dG) * 0.5);
+        c.lerp(hill, (1 - smoothstep(3.6, 5.8, dG)) * 0.55);
       }
       // Happy Valley: a sunny meadow and the trodden festival square
       c.lerp(meadow, (1 - smoothstep(VALLEY.r - 6, VALLEY.r + 2, dv)) * 0.35);

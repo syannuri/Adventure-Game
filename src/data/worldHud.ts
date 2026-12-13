@@ -74,7 +74,7 @@ export const WORLD_HUD: Record<string, WorldHud> = {
       paths: Forest.PATHS,
       pathColor: '#e7cd98',
       radius: Forest.MAIN_R + 2,
-      areas: [Forest.WILD, Forest.VALLEY, { x: Forest.PARK.x - 13, z: Forest.PARK.z, r: 23 }, { x: Forest.PARK.x + 13, z: Forest.PARK.z, r: 23 }],
+      areas: [Forest.WILD, Forest.GIANT, Forest.VALLEY, { x: Forest.PARK.x - 13, z: Forest.PARK.z, r: 23 }, { x: Forest.PARK.x + 13, z: Forest.PARK.z, r: 23 }],
       marker: deliveryTarget,
       lines: [
         { pts: Forest.STREAM.filter((_, i) => i % 4 === 0).map((p) => [p.x, p.z] as [number, number]), color: '#7fd0e0', width: Forest.STREAM_HALF * 2 },
@@ -87,6 +87,8 @@ export const WORLD_HUD: Record<string, WorldHud> = {
       ],
       landmarks: [
         { x: Forest.POND.x, z: Forest.POND.z, r: Forest.POND.r, fill: '#7fd0e0' },
+        { x: Forest.GIANT.x, z: Forest.GIANT.z, r: 4.2, fill: '#2f7a3a' },
+        { x: Forest.GIANT.x, z: Forest.GIANT.z, r: 2.2, fill: '#8a5a33' },
         { x: Forest.FAIRY_POS.x, z: Forest.FAIRY_POS.z, r: 1.6, fill: '#b8a2ff' },
         { x: Forest.GARDEN.x, z: Forest.GARDEN.z, r: 2.3, fill: '#c9a26b' },
         { x: Forest.TREEHOUSE.x, z: Forest.TREEHOUSE.z, r: 2.4, fill: '#e0625a' },

@@ -110,6 +110,14 @@ export const COURSE_HALF = 3.0;
 export const KORO = { x: -100.2, z: -11.2 };
 export const TITA = { x: -84.6, z: -14.2 };
 export const RIO = { x: -82.2, z: 4.6 };
+/**
+ * The Giant Tree (Pohon Raksasa): a mossy clearing just north of Taman Rimba where a huge old tree
+ * rises 35 m. Pads spiral round its trunk for the climbing challenge.
+ */
+export const GIANT = { x: -96, z: 27, r: 12 };
+export const inGiant = (x: number, z: number, pad = 0) => Math.hypot(x - GIANT.x, z - GIANT.z) < GIANT.r + pad;
+/** where Kak Dara the deer hosts the climb, beside the start */
+export const DARA = { x: GIANT.x - 3.6, z: GIANT.z - 9.2 };
 /** the welcome sign where the trail enters the park */
 export const WILD_SIGN = { x: -71.2, z: -7.8 };
 
@@ -439,9 +447,13 @@ export function clampForestBounds(pos: { x: number; z: number }) {
   if (dw <= wr) return;
   const tn = nearestOnTrail(pos.x, pos.z);
   if (tn.d <= TRAIL_ROOM) return;
+  const dg = Math.hypot(pos.x - GIANT.x, pos.z - GIANT.z);
+  const gr = GIANT.r - 1;
+  if (dg <= gr) return;
   // nearest of the six shapes
   const opts = [
     { x: WILD.x + ((pos.x - WILD.x) * wr) / dw, z: WILD.z + ((pos.z - WILD.z) * wr) / dw },
+    { x: GIANT.x + ((pos.x - GIANT.x) * gr) / dg, z: GIANT.z + ((pos.z - GIANT.z) * gr) / dg },
     { x: tn.x + ((pos.x - tn.x) * TRAIL_ROOM) / tn.d, z: tn.z + ((pos.z - tn.z) * TRAIL_ROOM) / tn.d },
     { x: (pos.x * MAIN_R) / r, z: (pos.z * MAIN_R) / r },
     { x: VALLEY.x + ((pos.x - VALLEY.x) * vr) / dv, z: VALLEY.z + ((pos.z - VALLEY.z) * vr) / dv },
@@ -476,8 +488,9 @@ function baseHeight(x: number, z: number) {
   const dv = Math.hypot(x - VALLEY.x, z - VALLEY.z);
   const pm = parkMask(x, z);
   const dW = Math.hypot(x - WILD.x, z - WILD.z);
+  const dG = Math.hypot(x - GIANT.x, z - GIANT.z);
   const hill =
-    Math.min(smoothstep(S(33), S(58), r), smoothstep(VALLEY.r - 2, VALLEY.r + 22, dv), r > S(30) ? smoothstep(4.5, 17, distToRoad(x, z)) : 1, smoothstep(WILD.r - 2, WILD.r + 18, dW), r > S(30) ? smoothstep(3.2, 14, distToTrail(x, z)) : 1) * (1 - pm);
+    Math.min(smoothstep(GIANT.r - 2, GIANT.r + 16, dG), smoothstep(S(33), S(58), r), smoothstep(VALLEY.r - 2, VALLEY.r + 22, dv), r > S(30) ? smoothstep(4.5, 17, distToRoad(x, z)) : 1, smoothstep(WILD.r - 2, WILD.r + 18, dW), r > S(30) ? smoothstep(3.2, 14, distToTrail(x, z)) : 1) * (1 - pm);
   h += hill * 9;
   // Taman Rimba is a gentle, nearly flat clearing; Fern Lake sits in a hollow, the Root Run over a mud pit
   if (dW < WILD.r + 6) {
@@ -486,6 +499,8 @@ function baseHeight(x: number, z: number) {
     h = lerp(h, -1.5, 1 - smoothstep(LAKE.r * 0.55, LAKE.r + 2.2, dl));
     h -= 0.35 * (1 - smoothstep(COURSE_HALF - 0.6, COURSE_HALF + 0.5, distToCourse(x, z)));
   }
+  // the Giant Tree's clearing is nearly flat
+  if (dG < GIANT.r + 6) h *= lerp(0.1, 1, smoothstep(GIANT.r - 2, GIANT.r + 5, dG));
   // the festival square is flat, the circuit's clearing nearly so
   h *= lerp(0.12, 1, smoothstep(PLAZA.r, PLAZA.r + 7, dv));
   h *= 1 - pm * 0.6;
@@ -911,7 +926,8 @@ const clearInWild = (x: number, z: number, r: number) =>
   distToTrail(x, z) > 2.6 + r &&
   Math.abs(z - PIER.z) + Math.max(0, x - PIER.x0 - 3) > 1.6 + r &&
   [KORO, TITA, RIO, WILD_SIGN].every((k) => Math.hypot(x - k.x, z - k.z) > 2.4 + r) &&
-  Math.hypot(x - (WILD.x + 12), z - WILD.z) > 6 + r;
+  Math.hypot(x - (WILD.x + 12), z - WILD.z) > 6 + r &&
+  Math.hypot(x - GIANT.x, z - GIANT.z) > GIANT.r + 1.5 + r;
 /** the forest round Taman Rimba and along its trail */
 function genWildTrees(): TreeDef[] {
   const rnd = mulberry32(131);
@@ -1061,15 +1077,31 @@ function wildScatter(seed: number, count: number, gap = 0, meadow = false) {
     if (distToTrail(x, z) < 1.5 + gap) continue;
     if (Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r + 0.8 + gap) continue;
     if (distToCourse(x, z) < COURSE_HALF + 0.6 + gap) continue;
+    if (Math.hypot(x - GIANT.x, z - GIANT.z) < 9.6 + gap) continue;
     if (Math.abs(z - PIER.z) < 1.2 + gap && x < PIER.x0 + 1 && x > PIER.x1 - 1) continue;
     if (WILD_TREES.some((t) => Math.hypot(t.x - x, t.z - z) < 0.9 * t.s)) continue;
     out.push({ x, z, s: 0.6 + rnd() * 0.8, r: rnd() * Math.PI * 2, c: rnd() });
   }
   return out;
 }
+/** flowers and grass in the Giant Tree's clearing (a ring round the tree and its crowd) */
+function giantScatter(seed: number, count: number, gap = 0) {
+  const rnd = mulberry32(seed);
+  const out: { x: number; z: number; s: number; r: number; c: number }[] = [];
+  let guard = 0;
+  while (out.length < count && guard++ < count * 20) {
+    const a = rnd() * Math.PI * 2;
+    const rr = 9.6 + gap + rnd() * (GIANT.r + 3 - 9.6 - gap);
+    const x = GIANT.x + Math.cos(a) * rr;
+    const z = GIANT.z + Math.sin(a) * rr;
+    if (WILD_TREES.some((t) => Math.hypot(t.x - x, t.z - z) < 0.9 * t.s)) continue;
+    out.push({ x, z, s: 0.6 + rnd() * 0.8, r: rnd() * Math.PI * 2, c: rnd() });
+  }
+  return out;
+}
 const FR = MAIN_R + 2;
-export const FLOWERS = [...notInGarden(scatter(11, 1250, 2, FR)), ...valleyScatter(13, 520), ...parkScatter(17, 260), ...wildScatter(19, 380), ...wildScatter(21, 260, 0, true)];
-export const GRASS = [...notInGarden(scatter(23, 5800, 0, FR + 3, -0.4), -1.2), ...valleyScatter(29, 2400, -0.4), ...parkScatter(37, 900, -0.6), ...wildScatter(39, 2200, -0.4)];
+export const FLOWERS = [...notInGarden(scatter(11, 1250, 2, FR)), ...valleyScatter(13, 520), ...parkScatter(17, 260), ...wildScatter(19, 380), ...wildScatter(21, 260, 0, true), ...giantScatter(25, 120, 0.4)];
+export const GRASS = [...notInGarden(scatter(23, 5800, 0, FR + 3, -0.4), -1.2), ...valleyScatter(29, 2400, -0.4), ...parkScatter(37, 900, -0.6), ...wildScatter(39, 2200, -0.4), ...giantScatter(27, 700, -0.4)];
 export const MUSHROOMS = notInGarden(scatter(31, 95, 4, S(36), 0.2));
 export const ROCKS = [...notInGarden(scatter(41, 34, 6, S(38), 0.6), 0.6), ...valleyScatter(43, 14, 1.5), ...parkScatter(47, 10, 2.5), ...wildScatter(49, 12, 2.5)];
 /** Ground detail: bushes, pebbles, ferns and fallen leaves. */
