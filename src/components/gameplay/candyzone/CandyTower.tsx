@@ -159,7 +159,7 @@ const climb = createClimb({
     { kinds: ['step', 'step', 'step', 'step'], pad: FLOORS[0].pad },
     { kinds: ['bounce', 'step', 'bounce', 'step'], heights: [0.4, 3.2, 2.8, 4.0], pad: FLOORS[1].pad },
     { kinds: ['crumble', 'crumble', 'crumble', 'crumble'], pad: FLOORS[2].pad },
-    { kinds: ['slide', 'slide', 'slide', 'slide'], pad: FLOORS[3].pad },
+    { kinds: ['slide', 'slide', 'slide', 'step'], pad: FLOORS[3].pad },
     { kinds: ['sweep', 'sweep', 'sweep', 'sweep'], pad: FLOORS[4].pad },
     { kinds: ['roll', 'roll', 'roll', 'roll'], pad: FLOORS[5].pad },
     { kinds: ['step', 'swing', 'step', 'swing'], pad: FLOORS[6].pad },

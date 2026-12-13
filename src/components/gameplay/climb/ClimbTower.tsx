@@ -239,18 +239,22 @@ export function createClimb(cfg: ClimbConfig) {
   cfg.floors.forEach((fl, f) => {
     const hs = fl.heights ?? [1, 2, 3, 4];
     fl.kinds.forEach((kind, j) => {
-      const a = th(f) - 0.75 - j * 0.55;
+      // the pads sit between the balconies so that none is tucked under the balcony above
+      // (there your head would bump its underside and push you off the pad)
+      const a = th(f) - 0.62 - j * 0.5;
       const { x, z } = at(a);
-      const r = kind === 'sweep' ? 1.25 : kind === 'roll' || kind === 'slide' ? 1.2 : kind === 'lift' || kind === 'web' ? 1.1 : 1.0;
+      const r = kind === 'sweep' || kind === 'roll' ? 1.2 : kind === 'lift' || kind === 'web' ? 1.1 : 1.0;
       const top = G0 + f * FH + hs[j];
       PADS.push({ kind, floor: f, j, base: a, color: fl.pad, a, x, z, r, top, cur: top, st: 0, tm: 0, dx: 0, dz: 0, dy: 0, boing: 0, plat: { x, z, r, top: kind === 'swing' ? -99 : top, bottom: top - 0.5, ...(kind === 'bounce' ? { bounce: cfg.bounce } : kind === 'web' ? { bounce: cfg.webBounce ?? 10.5 } : {}) } });
     });
   });
   /** balconies: 0 is the clearing, 1..N-1 the balconies, N the summit */
+  /** balcony discs: shifted back from the last pad of the floor below */
+  const BALC_OFFS = [-0.3, -0.05, 0.18];
   const BALCONIES = Array.from({ length: N + 1 }, (_, i) => {
     const a = th(i);
     const top = G0 + i * FH;
-    const discs = i === 0 || i === N ? [] : [-0.32, 0, 0.32].map((d) => ({ ...at(a + d), r: 1.55 }));
+    const discs = i === 0 || i === N ? [] : BALC_OFFS.map((d) => ({ ...at(a + d), r: 1.4 }));
     return { i, a, top, discs };
   });
   const BALC_PLATS: Platform[] = BALCONIES.flatMap((b) => b.discs.map((d) => ({ x: d.x, z: d.z, r: d.r, top: b.top, bottom: b.top - 0.5 })));
@@ -276,8 +280,8 @@ export function createClimb(cfg: ClimbConfig) {
   const SWINGS = PADS.filter((p) => p.kind === 'swing').map((p, i) => {
     const prev = PADS.find((q) => q.floor === p.floor && q.j === p.j - 1);
     const next = PADS.find((q) => q.floor === p.floor && q.j === p.j + 1);
-    const src = prev ? { x: prev.x, z: prev.z, y: prev.top } : { ...at(th(p.floor) - 0.32), y: G0 + p.floor * FH };
-    const dst = next ? { x: next.x, z: next.z, y: next.top } : p.floor + 1 === N ? { ...at(p.base - 0.6, 3.2), y: TOP } : { ...at(th(p.floor + 1) + 0.32), y: G0 + (p.floor + 1) * FH };
+    const src = prev ? { x: prev.x, z: prev.z, y: prev.top } : { ...at(th(p.floor) + BALC_OFFS[0]), y: G0 + p.floor * FH };
+    const dst = next ? { x: next.x, z: next.z, y: next.top } : p.floor + 1 === N ? { ...at(p.base - 0.6, 3.2), y: TOP } : { ...at(th(p.floor + 1) + BALC_OFFS[2]), y: G0 + (p.floor + 1) * FH };
     const l = Math.hypot(dst.x - src.x, dst.z - src.z) || 1;
     const dx = (dst.x - src.x) / l;
     const dz = (dst.z - src.z) / l;
@@ -584,11 +588,11 @@ export function createClimb(cfg: ClimbConfig) {
   }
 
   function Balconies({ flags }: { flags: React.MutableRefObject<(THREE.MeshStandardMaterial | null)[]> }) {
-    const geos = useMemo(() => BALCONIES.slice(1, N).map((b) => sector(b.a - 0.45, b.a + 0.45, CORE - 0.1, 7.0, 0.5)), []);
+    const geos = useMemo(() => BALCONIES.slice(1, N).map((b) => sector(b.a - 0.56, b.a + 0.44, CORE - 0.1, 7.0, 0.5)), []);
     return (
       <group position={[C.x, 0, C.z]}>
         {BALCONIES.slice(1, N).map((b, i) => {
-          const f = { x: Math.cos(b.a + 0.38) * 6.5, z: Math.sin(b.a + 0.38) * 6.5 };
+          const f = { x: Math.cos(b.a + 0.34) * 6.5, z: Math.sin(b.a + 0.34) * 6.5 };
           return (
             <group key={b.i}>
               <mesh geometry={geos[i]} position={[0, b.top - 0.5, 0]} castShadow receiveShadow>
