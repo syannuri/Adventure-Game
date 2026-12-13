@@ -22,6 +22,8 @@ export interface Platform {
   top: number;
   /** bouncy (spring mushroom): landing on it launches Anet up with this speed */
   bounce?: number;
+  /** underside of a floating platform: below this (with room for Anet's height) it does not block walking */
+  bottom?: number;
 }
 
 export interface WorldPhysics {
@@ -90,7 +92,7 @@ export function resolveCollisions(pos: { x: number; y: number; z: number }, radi
     pushOut(pos, c.x, c.z, c.r + radius);
   }
   for (const p of world.platforms) {
-    if (pos.y < p.top - STEP) pushOut(pos, p.x, p.z, p.r + radius * 0.6);
+    if (pos.y < p.top - STEP && (p.bottom === undefined || pos.y + 1.5 > p.bottom)) pushOut(pos, p.x, p.z, p.r + radius * 0.6);
   }
   if (world.clampBounds) {
     world.clampBounds(pos);

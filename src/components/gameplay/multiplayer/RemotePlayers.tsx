@@ -157,7 +157,7 @@ function sampleAt(samples: Sample[], rt: number, out: { a: Sample; b: Sample; k:
 }
 
 /** a friend shown as Anet, in her own outfit, driven by the regular animator */
-function AnetBody({ motion, eq }: { motion: () => BodyMotion; eq: Record<string, string> }) {
+export function AnetBody({ motion, eq }: { motion: () => BodyMotion; eq: Record<string, string> }) {
   const rig = useRef<AnettRig>(null);
   const animator = useMemo(() => new AnettAnimator(), []);
   useFrame((_, rawDt) => {

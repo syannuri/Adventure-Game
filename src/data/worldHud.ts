@@ -125,7 +125,7 @@ export const WORLD_HUD: Record<string, WorldHud> = {
       ground: '#ffd6e8',
       paths: Candy.PATHS,
       pathColor: '#fff3dc',
-      areas: [Candy.ZONE],
+      areas: [Candy.ZONE, Candy.TOWER],
       lines: [
         { pts: Candy.RIVER, color: '#8a5232', width: Candy.RIVER_W * 1.6 },
         { pts: Candy.ZONE_PATH, color: '#ffd6e8', width: 7 },
@@ -137,6 +137,8 @@ export const WORLD_HUD: Record<string, WorldHud> = {
         { x: Candy.QUIZ.x - Candy.QUIZ.w / 4, z: Candy.QUIZ.z, r: 2.6, fill: '#5fd35f' },
         { x: Candy.QUIZ.x + Candy.QUIZ.w / 4, z: Candy.QUIZ.z, r: 2.6, fill: '#ff5a6e' },
         { x: Candy.MOCHI.x, z: Candy.MOCHI.z, r: 1.4, fill: '#e0458f' },
+        { x: Candy.TOWER.x, z: Candy.TOWER.z, r: 4.3, fill: '#ff8fc8' },
+        { x: Candy.TOWER.x, z: Candy.TOWER.z, r: 1.6, fill: '#ffd23f' },
         { x: Candy.BAKERY.x, z: Candy.BAKERY.z, r: 3.2, fill: '#ff8fbf' },
         { x: Candy.SORT.x, z: Candy.SORT.z, r: 1.4, fill: '#5ab8ff' },
         { x: Candy.FIELD.x, z: Candy.FIELD.z, r: Candy.FIELD.r, fill: '#c2f0a8' },

@@ -69,6 +69,8 @@ export interface SaveData {
   quizBest?: number;
   dodgeWon?: boolean;
   dodgeBest?: number;
+  /** the Candy Tower: best climb per hero (score, stars, seconds) */
+  towerBest?: Partial<Record<'anet' | 'kusut', { score: number; stars: number; time: number }>>;
   /** the record board at the jeep race start: fastest finishes (yours and friends') */
   raceRecords?: RaceRecord[];
   /** let all the wish lanterns fly at the night festival (acorns once) */
