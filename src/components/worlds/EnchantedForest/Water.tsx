@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { Sparkles } from '@react-three/drei';
-import { POND, STREAM, STREAM_HALF, STREAM_MOUTH_S, WATER_LEVEL, WATERFALL, terrainHeight } from './layout';
+import { LAKE, POND, STREAM, STREAM_HALF, STREAM_MOUTH_S, WATER_LEVEL, WATERFALL, terrainHeight } from './layout';
 import { lumpy, prep } from './Trees';
 import { mulberry32 } from '../../../utils/math';
 
@@ -146,6 +146,10 @@ export function Water() {
     <group>
       <mesh material={pondMat} position={[POND.x, WATER_LEVEL, POND.z]} rotation={[-Math.PI / 2, 0, 0]}>
         <circleGeometry args={[POND.r + 1.6, 64]} />
+      </mesh>
+      {/* Fern Lake in Taman Rimba */}
+      <mesh material={pondMat} position={[LAKE.x, WATER_LEVEL, LAKE.z]} rotation={[-Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[LAKE.r + 1.6, 64]} />
       </mesh>
       <mesh geometry={cascade} material={fallMat} renderOrder={2} />
       <Stream />

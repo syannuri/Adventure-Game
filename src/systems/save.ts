@@ -56,6 +56,13 @@ export interface SaveData {
   /** the giant spinning rope at the Party Field: best number of jumps, and whether 20 was reached */
   ropeBest?: number;
   ropeWon?: boolean;
+  /** Taman Rimba: the fish album (biggest catch in cm per kind), the bug album (how many of each),
+   *  the best bug-catching round, and the Root Run's best time in seconds */
+  fishAlbum?: Record<string, number>;
+  bugAlbum?: Record<string, number>;
+  bugBest?: number;
+  bugWon?: boolean;
+  runBest?: number;
   /** the record board at the jeep race start: fastest finishes (yours and friends') */
   raceRecords?: RaceRecord[];
   /** let all the wish lanterns fly at the night festival (acorns once) */

@@ -25,6 +25,7 @@ import { festivalFunStatus } from '../components/gameplay/sidequests/FestivalFun
 import { nightFestStatus } from '../components/gameplay/sidequests/NightFestival';
 import { deliveryStatus, deliveryTarget } from '../components/gameplay/sidequests/JeepDelivery';
 import { ropeStatus } from '../components/gameplay/sidequests/PartyRope';
+import { fishStatus } from '../components/gameplay/sidequests/Fishing';
 import type { ForestStage } from '../systems/store';
 
 export interface WorldHud {
@@ -73,10 +74,12 @@ export const WORLD_HUD: Record<string, WorldHud> = {
       paths: Forest.PATHS,
       pathColor: '#e7cd98',
       radius: Forest.MAIN_R + 2,
-      areas: [Forest.VALLEY, { x: Forest.PARK.x - 13, z: Forest.PARK.z, r: 23 }, { x: Forest.PARK.x + 13, z: Forest.PARK.z, r: 23 }],
+      areas: [Forest.WILD, Forest.VALLEY, { x: Forest.PARK.x - 13, z: Forest.PARK.z, r: 23 }, { x: Forest.PARK.x + 13, z: Forest.PARK.z, r: 23 }],
       marker: deliveryTarget,
       lines: [
         { pts: Forest.STREAM.filter((_, i) => i % 4 === 0).map((p) => [p.x, p.z] as [number, number]), color: '#7fd0e0', width: Forest.STREAM_HALF * 2 },
+        { pts: Forest.TRAIL, color: '#bfe6a8', width: 7 },
+        { pts: [[Forest.COURSE_A.x, Forest.COURSE_A.z], [Forest.COURSE_B.x, Forest.COURSE_B.z]], color: '#8a6040', width: Forest.COURSE_HALF * 2 },
         { pts: Forest.ROAD, color: '#bfe6a8', width: 9 },
         { pts: Forest.ROAD, color: '#d9b27a', width: Forest.ROAD_HALF * 2 },
         { pts: Forest.PARK_LANE, color: '#d9b27a', width: Forest.ROAD_HALF * 2 },
@@ -90,6 +93,8 @@ export const WORLD_HUD: Record<string, WorldHud> = {
         { x: Forest.PICNIC.x, z: Forest.PICNIC.z, r: 1.6, fill: '#ff8fb3' },
         { x: Forest.PARTY.x, z: Forest.PARTY.z, r: Forest.PARTY.r, fill: '#f3d79c' },
         { x: Forest.PARTY.x, z: Forest.PARTY.z, r: 1.4, fill: '#ff9f43' },
+        { x: Forest.LAKE.x, z: Forest.LAKE.z, r: Forest.LAKE.r, fill: '#7fd0e0' },
+        { x: Forest.BUG_MEADOW.x, z: Forest.BUG_MEADOW.z, r: Forest.BUG_MEADOW.r * 0.7, fill: '#a6e07a' },
         { x: Forest.PLAZA.x, z: Forest.PLAZA.z, r: Forest.PLAZA.r, fill: '#f1d9a0' },
         { x: Forest.PLAZA.x, z: Forest.PLAZA.z, r: 1.6, fill: '#ff6f91' },
       ],
@@ -103,7 +108,7 @@ export const WORLD_HUD: Record<string, WorldHud> = {
     hint: () => (useGame.getState().kusut ? (['match', 'done'].includes(level().kusutStage) ? '' : tr().kusut.hint) : useGame.getState().night ? (level().nightStage === 'collect' ? tr().night.hint : '') : (FOREST_HINTS()[level().stage as ForestStage] ?? '')),
     side: () => {
       const l = level();
-      const parts = [nightFestStatus(), festivalFunStatus(), deliveryStatus(), jeepStatus(), ropeStatus(), riddleStatus(), duckStatus(), gardenStatus(), treehouseStatus(), picnicStatus(), rainStatus(), l.bunnyQuest === 'active' ? '🐰 ' + tr().hud.bunnies(l.bunnies.length, 3) : null].filter(Boolean);
+      const parts = [nightFestStatus(), festivalFunStatus(), deliveryStatus(), jeepStatus(), ropeStatus(), fishStatus(), riddleStatus(), duckStatus(), gardenStatus(), treehouseStatus(), picnicStatus(), rainStatus(), l.bunnyQuest === 'active' ? '🐰 ' + tr().hud.bunnies(l.bunnies.length, 3) : null].filter(Boolean);
       return parts as string[];
     },
   },

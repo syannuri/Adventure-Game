@@ -8,7 +8,7 @@ export type Screen = 'menu' | 'story' | 'worlds' | 'playing' | 'complete';
 export type Overlay = null | 'settings' | 'about' | 'shop' | 'stickers' | 'garage' | 'passport' | 'together';
 
 export interface DialogueLine {
-  speaker: 'anett' | 'lumi' | 'pip' | 'olli' | 'koko' | 'kiki' | 'duck' | 'dragon' | 'kusut' | 'bruno';
+  speaker: 'anett' | 'lumi' | 'pip' | 'olli' | 'koko' | 'kiki' | 'duck' | 'dragon' | 'kusut' | 'bruno' | 'koro' | 'tita' | 'rio';
   text: string;
 }
 
