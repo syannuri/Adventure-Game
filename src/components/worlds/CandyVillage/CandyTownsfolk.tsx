@@ -634,14 +634,16 @@ export function CandyTownsfolk({ quality }: { quality: 'high' | 'low' }) {
     // ---------------------------------------------------------------- speech bubble
     const tk = talk.current;
     tk.time -= dt;
-    if (tk.time <= 0 && nearest >= 0 && nearest !== tk.who) {
+    const spk = tk.who >= 0 ? parts.current[tk.who]?.root.position : undefined;
+    const spkNear = !!spk && Math.hypot(p.x - spk.x, p.z - spk.z) < 3.6;
+    if ((tk.time <= 0 || !spkNear) && nearest >= 0 && nearest !== tk.who) {
       const f = folk[nearest];
       const L2 = tr().candyLife;
       const text = f.say === 'hello' ? pick(L2.hello, Math.random()).replace('{n}', hero()) : L2[f.say as Exclude<Say, 'hello'>];
       talk.current = { who: nearest, text, time: 3.5 };
     }
     if (tk.time <= 0 && nearest < 0) tk.who = -1;
-    const show = talk.current.who >= 0 && (talk.current.time > 0 || nearest === talk.current.who);
+    const show = talk.current.who >= 0 && (nearest === talk.current.who || (talk.current.time > 0 && spkNear));
     const who = talk.current.who;
     if (show && parts.current[who]) {
       bubble.set(talk.current.text);

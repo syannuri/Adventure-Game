@@ -35,7 +35,7 @@ const ROOM_R = 9.6;
 const DOME_H = 6.6;
 const POOL = { x: 0, z: -5.6, r: 2.4 };
 const GEODE = { x: 0, z: -0.6 };
-const ENTRY = { x: 0, z: 7.4 };
+const ENTRY = { x: 0, z: 5.4 };
 const EXIT = { x: 0, z: 8.7 };
 const CRYSTAL_ANGLES = [15, 55, 160, 205, 330].map((d) => (d * Math.PI) / 180);
 const CRYSTAL_COLORS = ['#ff6fae', '#5ae0ff', '#ffd23f', '#b07bff', '#5affa8'];
