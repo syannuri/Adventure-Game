@@ -824,7 +824,8 @@ export function createClimb(cfg: ClimbConfig) {
     useFrame((_, rawDt) => {
       const dt = Math.min(rawDt, 0.05);
       const p = player.position;
-      const near = Math.hypot(p.x - C.x, p.z - C.z) < C.r + 2 || state.phase === 'run' || state.phase === 'count';
+      // only once she is up on the tower (or racing): walking round its foot keeps the normal camera
+      const near = (Math.hypot(p.x - C.x, p.z - C.z) < R + 2.5 && p.y > G0 + 1.5) || state.phase === 'run' || state.phase === 'count';
       // the camera swings round to look in at the core while the player is at the tower
       if (near && !state.cam) {
         state.cam = { distance: cameraState.distance };
