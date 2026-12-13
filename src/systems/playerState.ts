@@ -23,6 +23,8 @@ export const player = {
   knock: null as null | { vx: number; vy: number; vz: number },
   /** jump pressed while riding (the jeep honks its horn); the ride clears it */
   rideJump: false,
+  /** holding something while standing (the fishing rod): an upper-body pose the controller plays */
+  hold: null as null | AnimState,
   /** reset hook set by the controller */
   teleport: (_x: number, _y: number, _z: number, _facing: number) => {},
 };

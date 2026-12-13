@@ -11,6 +11,8 @@
  *   elbow rotation.x < 0         -> forearm bends forward
  *   shoulderL rotation.z > 0 / shoulderR rotation.z < 0 -> arm raised out to the side
  */
+import { heroHold } from '../../../systems/heroHands';
+
 export type JointName =
   | 'hips'
   | 'spine'
@@ -61,7 +63,8 @@ export type AnimState =
   | 'celebrate'
   | 'surprise'
   | 'collect'
-  | 'talk';
+  | 'talk'
+  | 'fish';
 
 const S = Math.sin;
 const C = Math.cos;
@@ -302,10 +305,12 @@ export const POSES: Record<AnimState, (t: number, phase: number) => Pose> = {
     p.joints.kneeL = [1.15, 0, 0];
     p.joints.legR = [-0.95, 0, -0.62];
     p.joints.kneeR = [1.15, 0, 0];
-    p.joints.shoulderL = [-0.85 + g * 0.08, 0, 0.18];
-    p.joints.shoulderR = [-0.85 + g * 0.08, 0, -0.18];
-    p.joints.elbowL = [-0.85, 0, 0];
-    p.joints.elbowR = [-0.85, 0, 0];
+    // both fists low over the pommel, a hand's width apart, holding the reins (they give with the stride)
+    // (solved on the rig so the fists land just above the pommel, 16 cm apart)
+    p.joints.shoulderL = [-0.57 + g * 0.05, -0.055, -0.415];
+    p.joints.shoulderR = [-0.57 + g * 0.05, 0.055, 0.415];
+    p.joints.elbowL = [-0.87 - g * 0.05, 0, 0];
+    p.joints.elbowR = [-0.87 - g * 0.05, 0, 0];
     p.joints.spine = [lean, 0, S(t * 0.9) * 0.03];
     p.joints.neck = [-lean * 0.8, S(t * 0.6) * 0.12, 0];
     p.bodyY = Math.abs(g) * 0.03;
@@ -457,6 +462,35 @@ export const POSES: Record<AnimState, (t: number, phase: number) => Pose> = {
     p.mouth = 0.8;
     p.brow = 0.6;
     p.squint = 0.25;
+    return p;
+  },
+
+  /**
+   * Fishing: standing square to the water, right fist on the rod's grip at the hip, left hand
+   * forward on the rod, eyes on the float. Reads `heroHold`: the cast swings both arms up and over,
+   * a bite pulls her back, reeling cranks the left hand round, and a catch goes up over her head.
+   */
+  fish: (t) => {
+    const p = emptyPose();
+    const { cast, reel, pull, show } = heroHold;
+    const crank = reel * S(t * 14);
+    const crank2 = reel * C(t * 14);
+    p.joints.legL = [-0.08, 0, 0.06];
+    p.joints.legR = [0.1, 0, -0.06];
+    p.joints.kneeL = [0.12, 0, 0];
+    p.joints.kneeR = [0.06, 0, 0];
+    // shoulders turned a little to the right, over the rod; the arm angles are solved on the rig so
+    // the right fist sits on the grip at the hip and the left one just above it on the rod
+    const hold = 1 - show;
+    p.joints.spine = [0.06 - pull * 0.2 - cast * 0.12 - show * 0.08, -0.3 * hold + crank * 0.03, 0];
+    p.joints.neck = [0.14 - show * 0.35, 0.22 * hold, 0];
+    p.joints.shoulderR = [-0.48 - cast * 1.7 - pull * 0.45 - show * 2.2, 0.095 * hold, 0.69 - show * 0.94 - cast * 0.3];
+    p.joints.elbowR = [-0.86 - cast * 0.5 + show * 0.6, 0, 0];
+    p.joints.shoulderL = [-0.92 - cast * 1.5 - pull * 0.4 - show * 1.8 + crank * 0.14, -0.04 * hold, -0.43 + show * 0.68 + cast * 0.2];
+    p.joints.elbowL = [-0.67 - cast * 0.4 + crank2 * 0.3 + show * 0.4, 0, 0];
+    p.mouth = 0.1 + pull * 0.6 + show * 0.8 + S(t * 0.8) * 0.05;
+    p.brow = 0.15 + pull * 0.5 + show * 0.6;
+    p.squint = 0.1 + reel * 0.3;
     return p;
   },
 

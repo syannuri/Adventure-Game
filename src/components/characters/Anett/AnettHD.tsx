@@ -17,6 +17,7 @@ import { DecalGeometry } from 'three/examples/jsm/geometries/DecalGeometry.js';
 import type { AnettRig } from './AnettModel';
 import RIG from './anetRig.json';
 import { HeadAccessories } from './Accessories';
+import { heroHands } from '../../../systems/heroHands';
 
 export const ANET_HD_URL = `${import.meta.env.BASE_URL}models/anet.glb`;
 export const ANET_HD_ENABLED = typeof location === 'undefined' || !new URLSearchParams(location.search).has('procedural');
@@ -30,9 +31,14 @@ interface Props {
   onReady: (ready: boolean) => void;
   /** the backpack (procedural geometry, fitted to the sculpt's back) */
   backpack?: React.ReactNode;
+  /** this is the player's own body: publish hand anchors (reins, fishing rod) */
+  ownHands?: boolean;
 }
 
-export function AnettHD({ joints, rightHandItem, onReady, backpack }: Props) {
+const HAND_R = RIG.handR.pos as [number, number, number];
+const HAND_L: [number, number, number] = [-HAND_R[0], HAND_R[1], HAND_R[2]];
+
+export function AnettHD({ joints, rightHandItem, onReady, backpack, ownHands }: Props) {
   const gltf = useGLTF(ANET_HD_URL);
 
   const { mesh, bones } = useMemo(() => {
@@ -105,6 +111,8 @@ export function AnettHD({ joints, rightHandItem, onReady, backpack }: Props) {
           <group position={RIG.handR.pos as [number, number, number]}>{rightHandItem}</group>,
           bones.elbowR,
         )}
+      {ownHands && createPortal(<group ref={(g) => void (heroHands.R = g)} position={HAND_R} />, bones.elbowR)}
+      {ownHands && createPortal(<group ref={(g) => void (heroHands.L = g)} position={HAND_L} />, bones.elbowL)}
       {createPortal(
         <>
           <Face joints={joints} mesh={mesh} />
