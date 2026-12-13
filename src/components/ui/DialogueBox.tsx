@@ -6,7 +6,7 @@ import { audio } from '../audio/audioEngine';
 import { input } from '../../systems/input';
 import { playerLook, useNet } from '../../systems/net/session';
 
-const PITCH: Record<string, number> = { anett: 1.25, lumi: 1.6, pip: 1.05, olli: 0.7, koko: 0.9, kiki: 1.45, duck: 1.15, dragon: 1.35, kusut: 0.85, bruno: 0.62 };
+const PITCH: Record<string, number> = { anett: 1.25, lumi: 1.6, pip: 1.05, olli: 0.7, koko: 0.9, kiki: 1.45, duck: 1.15, dragon: 1.35, kusut: 0.85, bruno: 0.62, koro: 0.72, tita: 1.4, rio: 1.1, mochi: 1.5 };
 
 /** Speech bubble with portrait and typewriter text. Click / tap / Space / E advances. */
 export function DialogueBox() {
@@ -31,7 +31,7 @@ export function DialogueBox() {
     const iv = setInterval(() => {
       shownRef.current += 1;
       setShown(shownRef.current);
-      if (shownRef.current % 3 === 0) audio.sfx('talk', { pitch: PITCH[line.speaker] * (0.9 + Math.random() * 0.2), volume: 0.6 });
+      if (shownRef.current % 3 === 0) audio.sfx('talk', { pitch: (PITCH[line.speaker] ?? 1) * (0.9 + Math.random() * 0.2), volume: 0.6 });
       if (shownRef.current >= line.text.length) clearInterval(iv);
     }, 24);
     return () => clearInterval(iv);
