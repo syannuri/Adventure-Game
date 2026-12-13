@@ -15,6 +15,8 @@ export const input = {
   interactPressed: false,
   advancePressed: false,
   emote: null as null | 'wave' | 'dance',
+  /** C key / camera button: swing the camera back behind the hero */
+  recenter: false,
   /** Joystick vector from the touch UI */
   touchMove: { x: 0, y: 0 },
   /** Camera orbit deltas accumulated from mouse / touch drag. */
@@ -105,6 +107,7 @@ export function installKeyboard() {
     if (e.code === 'KeyF') input.emote = 'wave';
     if (e.code === 'KeyR') toggleRun();
     if (e.code === 'KeyG') input.emote = 'dance';
+    if (e.code === 'KeyC') input.recenter = true;
     if (e.code.startsWith('Arrow')) e.preventDefault();
     recompute();
   });

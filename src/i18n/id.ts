@@ -264,7 +264,7 @@ export const id: Dict = {
     ok: 'Oke ✓',
     speakers: { anett: 'Anet', lumi: 'Peri Lumi', pip: 'Kelinci Pip', olli: 'Burung Hantu Olli', koko: 'Koko si Koki', kiki: 'Kiki si Tupai', duck: 'Mama Bebek', dragon: 'Drako si Naga Kecil', kusut: 'Greg', bruno: 'Pak Beruang Bruno', koro: 'Kakek Koro', tita: 'Tita si Landak', rio: 'Pelatih Rio', mochi: 'MC Mochi', dara: 'Kak Dara si Rusa' },
   },
-  touch: { action: 'Aksi', talk: 'Bicara', take: 'Ambil', open: 'Buka', touchFlower: 'Sentuh', drive: 'Jeep', horn: 'Klakson', jump: 'Lompat', wave: 'Lambai', dance: 'Menari', run: '🏃 Lari', runOn: '🏃 Berlari' },
+  touch: { action: 'Aksi', talk: 'Bicara', take: 'Ambil', open: 'Buka', touchFlower: 'Sentuh', drive: 'Jeep', horn: 'Klakson', jump: 'Lompat', wave: 'Lambai', dance: 'Menari', run: '🏃 Lari', runOn: '🏃 Berlari', camera: 'Kamera' },
   controls: {
     title: 'Cara bergerak',
     close: 'Mengerti!',
@@ -278,6 +278,7 @@ export const id: Dict = {
       ['F', 'Melambai'],
       ['G', 'Menari'],
       ['Geser mouse', 'Melihat sekitar'],
+      ['C', 'Kamera ke belakang'],
     ],
     touchKeys: [
       ['Joystick (sedikit)', 'Berjalan'],
@@ -287,6 +288,7 @@ export const id: Dict = {
       ['wave', 'Melambai'],
       ['music', 'Menari'],
       ['Geser layar', 'Melihat sekitar'],
+      ['🎥', 'Kamera ke belakang'],
     ],
   },
   story: {

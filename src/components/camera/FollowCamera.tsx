@@ -23,7 +23,7 @@ const cinePos = new THREE.Vector3();
 
 export function FollowCamera({ introCenter = new THREE.Vector3(0, 1, -2) }: { introCenter?: THREE.Vector3 }) {
   const { camera, gl } = useThree();
-  const st = useRef({ init: false, snapped: false, frames: 0, idle: 0, target: new THREE.Vector3(), look: new THREE.Vector3() });
+  const st = useRef({ init: false, snapped: false, frames: 0, idle: 0, groundY: 0, groundInit: false, recenter: 0, dist: 6, target: new THREE.Vector3(), look: new THREE.Vector3() });
 
   // ---- pointer orbit & zoom (attached to the canvas only, so UI buttons never rotate the camera)
   useEffect(() => {
@@ -99,29 +99,48 @@ export function FollowCamera({ introCenter = new THREE.Vector3(0, 1, -2) }: { in
       // climbing round a tower: stay outside it, looking in past Anet
       const ox = player.position.x - cameraState.orbit.x;
       const oz = player.position.z - cameraState.orbit.z;
-      if (Math.hypot(ox, oz) > 0.5 && sinceLook > 1200) cameraState.yaw += angleDelta(cameraState.yaw, Math.atan2(ox, oz)) * damp(3, dt);
-    } else if (sinceLook > 1800 && player.speed > 1 && !g.dialogue) {
-      const side = angleDelta(player.facing + Math.PI, cameraState.yaw) >= 0 ? 1 : -1;
-      const threeQuarter = player.facing + Math.PI + 0.42 * side;
-      const d = angleDelta(cameraState.yaw, threeQuarter);
-      if (Math.abs(d) < 2.4) cameraState.yaw += d * damp(0.55 * Math.min(1, player.speed / 4), dt);
-    } else if (sinceLook > 3000 && s.idle > 2.5 && !g.dialogue && !g.cinematic) {
-      // standing still: drift round to a front 3/4 view to show her face
-      const side = angleDelta(player.facing, cameraState.yaw) >= 0 ? 1 : -1;
-      const portrait = player.facing + 1.15 * side;
-      const d = angleDelta(cameraState.yaw, portrait);
-      cameraState.yaw += d * damp(0.35, dt);
+      if (Math.hypot(ox, oz) > 0.5 && sinceLook > 1200) cameraState.yaw += angleDelta(cameraState.yaw, Math.atan2(ox, oz)) * damp(2, dt);
+    } else if (sinceLook > 1800 && player.speed > 1 && !g.dialogue && player.grounded) {
+      // Ease in behind her only while she runs mostly *forward*. Moving is camera-relative, so
+      // turning the camera while she walks sideways or backwards would change what "left" means
+      // and send her (and the camera) running in circles.
+      const fwd = input.move.y > 0.55 && Math.abs(input.move.x) < 0.45 * input.move.y;
+      if (fwd) {
+        const side = angleDelta(player.facing + Math.PI, cameraState.yaw) >= 0 ? 1 : -1;
+        const threeQuarter = player.facing + Math.PI + 0.3 * side;
+        const d = angleDelta(cameraState.yaw, threeQuarter);
+        if (Math.abs(d) < 0.9) cameraState.yaw += d * damp(0.45 * Math.min(1, player.speed / 4), dt);
+      }
+    }
+
+    // C key / camera button: glide back behind her (and to a comfy height)
+    if (input.recenter) {
+      input.recenter = false;
+      s.recenter = 0.6;
+    }
+    if (s.recenter > 0) {
+      s.recenter -= dt;
+      cameraState.yaw += angleDelta(cameraState.yaw, player.facing + Math.PI) * damp(8, dt);
+      cameraState.pitch += (0.32 - cameraState.pitch) * damp(6, dt);
     }
 
     // ---- follow target
     tmpTarget.set(player.position.x, player.position.y + 1.05, player.position.z);
     if (!s.init) {
       s.target.copy(tmpTarget);
+      s.dist = cameraState.distance;
       s.init = true;
     }
     s.target.x += (tmpTarget.x - s.target.x) * damp(12, dt);
     s.target.z += (tmpTarget.z - s.target.z) * damp(12, dt);
-    s.target.y += (tmpTarget.y - s.target.y) * damp(player.grounded ? 7 : 3, dt);
+    // vertical dead-zone: a hop does not bob the camera; it only follows once she climbs well above
+    // where she took off from, or drops below it
+    if (player.grounded || !s.groundInit) {
+      s.groundY = tmpTarget.y;
+      s.groundInit = true;
+    }
+    const wantY = player.grounded ? tmpTarget.y : clamp(s.groundY, tmpTarget.y - 1.3, tmpTarget.y);
+    s.target.y += (wantY - s.target.y) * damp(player.grounded ? 6 : 4, dt);
 
     const cp = Math.cos(cameraState.pitch);
     let dist = cameraState.distance;
@@ -132,7 +151,10 @@ export function FollowCamera({ introCenter = new THREE.Vector3(0, 1, -2) }: { in
     // the ferris wheel for one, there is nothing to bump into)
     const high = s.target.y - world.height(s.target.x, s.target.z) > 3;
     const frac = high ? 1 : segmentHitFraction(s.target.x, s.target.z, s.target.x + ox * dist, s.target.z + oz * dist);
-    dist *= frac;
+    // pull in fast when something is in the way, ease back out slowly (no popping past trees)
+    const want = dist * frac;
+    s.dist = want < s.dist ? s.dist + (want - s.dist) * damp(18, dt) : s.dist + (want - s.dist) * damp(2.5, dt);
+    dist = s.dist;
     desired.set(s.target.x + ox * dist, s.target.y + oy * dist + 0.35, s.target.z + oz * dist);
     const gh = world.height(desired.x, desired.z) + 0.45;
     if (desired.y < gh) desired.y = gh;
