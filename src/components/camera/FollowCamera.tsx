@@ -102,9 +102,16 @@ export function FollowCamera({ introCenter = new THREE.Vector3(0, 1, -2) }: { in
       // fixed camera: it never turns by itself
     } else if (cameraState.orbit && !g.dialogue) {
       // climbing round a tower: stay outside it, looking in past Anet
+      // Only while she stands still on a pad, and only gently: moving is camera-relative, so a camera
+      // that keeps swinging round mid-jump changes where "forward" is and makes her miss the pad
+      // (and the view feels like it runs away). Small differences are left alone.
       const ox = player.position.x - cameraState.orbit.x;
       const oz = player.position.z - cameraState.orbit.z;
-      if (Math.hypot(ox, oz) > 0.5 && sinceLook > 1200) cameraState.yaw += angleDelta(cameraState.yaw, Math.atan2(ox, oz)) * damp(2 * turn, dt);
+      if (Math.hypot(ox, oz) > 0.5 && sinceLook > 1200 && player.grounded) {
+        const d = angleDelta(cameraState.yaw, Math.atan2(ox, oz));
+        const over = Math.sign(d) * Math.max(0, Math.abs(d) - 0.45);
+        if (over !== 0) cameraState.yaw += over * damp((player.speed < 0.5 ? 1.6 : 0.7) * turn, dt);
+      }
     } else if (sinceLook > 1800 && player.speed > 1 && !g.dialogue && player.grounded) {
       // Ease in behind her only while she runs mostly *forward*. Moving is camera-relative, so
       // turning the camera while she walks sideways or backwards would change what "left" means

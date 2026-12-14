@@ -243,7 +243,9 @@ export function createClimb(cfg: ClimbConfig) {
       // (there your head would bump its underside and push you off the pad)
       const a = th(f) - 0.62 - j * 0.5;
       const { x, z } = at(a);
-      const r = kind === 'sweep' || kind === 'roll' ? 1.2 : kind === 'lift' || kind === 'web' ? 1.1 : 1.0;
+      // generous pads (the gap to the next one is short, so a small hop is enough)
+      // (the first pad of a floor keeps its old size: it sits right beside the balcony below it)
+      const r = j === 0 ? (kind === 'sweep' || kind === 'roll' ? 1.2 : kind === 'lift' || kind === 'web' ? 1.1 : 1.0) : kind === 'step' || kind === 'crumble' || kind === 'bounce' || kind === 'slide' ? 1.25 : 1.3;
       const top = G0 + f * FH + hs[j];
       PADS.push({ kind, floor: f, j, base: a, color: fl.pad, a, x, z, r, top, cur: top, st: 0, tm: 0, dx: 0, dz: 0, dy: 0, boing: 0, plat: { x, z, r, top: kind === 'swing' ? -99 : top, bottom: top - 0.5, ...(kind === 'bounce' ? { bounce: cfg.bounce } : kind === 'web' ? { bounce: cfg.webBounce ?? 10.5 } : {}) } });
     });
@@ -261,7 +263,7 @@ export function createClimb(cfg: ClimbConfig) {
   const CORE_PLAT: Platform = { x: C.x, z: C.z, r: CORE, top: TOP };
   const SUMMIT_PLAT: Platform = { x: C.x, z: C.z, r: SUMMIT_R, top: TOP, bottom: TOP - 0.6 };
   const MINTS = PADS.filter((p) => p.j < 3).map((p) => ({ ...at(p.a - 0.27), y: p.top + 1.3 }));
-  const BARS = PADS.filter((p) => p.kind === 'sweep').map((p) => ({ p, ang: p.j, sp: (p.j % 2 ? -1 : 1) * (1.25 + p.j * 0.12), L: 1.65 }));
+  const BARS = PADS.filter((p) => p.kind === 'sweep').map((p) => ({ p, ang: p.j, sp: (p.j % 2 ? -1 : 1) * (0.85 + p.j * 0.08), L: 1.65 }));
   const EMITTERS = PADS.filter((p) => p.kind === 'roll').map((p) => ({ p, t: 0.5 + p.j * 0.8 }));
   /** the route the rivals hop along: the start, every pad, each balcony, the summit */
   const ROUTE = (() => {
@@ -328,6 +330,8 @@ export function createClimb(cfg: ClimbConfig) {
     night: false,
     riding: null as null | { i: number; s: number },
     swingS: SWINGS.map(() => 0),
+    /** the last steady pad she stood on: a fall brings her back there, not all the way to the balcony */
+    safe: null as null | { x: number; y: number; z: number; face: number },
   };
   const T = (): ClimbTexts => (isNight() ? { ...cfg.texts(), ...cfg.night!.texts() } : cfg.texts());
   const score = () => {
@@ -373,7 +377,7 @@ export function createClimb(cfg: ClimbConfig) {
     resetCourse();
     climbersHome();
     const night = isNight();
-    Object.assign(state, { phase: 'count', t: 0, floor: 0, ck: 0, got: 0, hits: 0, falls: 0, hitCool: 0, finished: 0, night, hz: night ? cfg.night!.hazard : 1, rz: night ? cfg.night!.rivals : 1 });
+    Object.assign(state, { safe: null, phase: 'count', t: 0, floor: 0, ck: 0, got: 0, hits: 0, falls: 0, hitCool: 0, finished: 0, night, hz: night ? cfg.night!.hazard : 1, rz: night ? cfg.night!.rivals : 1 });
     state.mints = MINTS.map(() => false);
     const s = at(th(0) + 0.05, 6.4);
     const first = PADS[0];
@@ -390,6 +394,15 @@ export function createClimb(cfg: ClimbConfig) {
   };
 
   const back = () => {
+    const sf = state.safe;
+    if (sf && sf.y > BALCONIES[state.ck].top - 0.5) {
+      player.teleport(sf.x, sf.y + 0.05, sf.z, sf.face);
+      state.falls++;
+      state.hitCool = 1.2;
+      audio.sfx('pop', { pitch: 0.8 });
+      toast('🍃', T().towerFall, '💫', 1400);
+      return;
+    }
     const b = BALCONIES[state.ck];
     const s = state.ck === 0 ? at(th(0) + 0.05, 6.4) : at(b.a);
     const next = PADS.find((p) => p.floor === state.ck) ?? PADS[PADS.length - 1];
@@ -404,7 +417,7 @@ export function createClimb(cfg: ClimbConfig) {
     if (state.hitCool > 0 || state.invul || state.riding) return;
     state.hitCool = 1;
     state.hits++;
-    player.knock = { vx: dx * 3.2, vy: 4, vz: dz * 3.2 };
+    player.knock = { vx: dx * 1.6, vy: 3, vz: dz * 1.6 };
     audio.sfx('pop', { pitch: 1.3, volume: 0.9 });
     spawnBurst(player.position.x, player.position.y + 1, player.position.z, '#ffffff', 10, { speed: 2 });
   };
@@ -834,7 +847,9 @@ export function createClimb(cfg: ClimbConfig) {
       if (near && !state.cam) {
         state.cam = { distance: cameraState.distance };
         cameraState.orbit = { x: C.x, z: C.z };
-        cameraState.distance = Math.max(cameraState.distance, 6.5);
+        cameraState.distance = Math.max(cameraState.distance, 7);
+        // a little higher, so the next pad shows over her shoulder
+        cameraState.pitch = Math.max(cameraState.pitch, 0.42);
       } else if (!near && state.cam) {
         cameraState.orbit = null;
         cameraState.distance = state.cam.distance;
@@ -866,7 +881,7 @@ export function createClimb(cfg: ClimbConfig) {
             p.z += pad.dz;
           }
         } else if (pad.kind === 'lift') {
-          const ny = pad.top + Math.sin(state.htime * 1.3 + pad.j * 1.9 + pad.floor) * 0.75;
+          const ny = pad.top + Math.sin(state.htime * 1.0 + pad.j * 1.9 + pad.floor) * 0.45;
           pad.dy = ny - pad.cur;
           pad.cur = pad.plat.top = ny;
           pad.plat.bottom = ny - 0.5;
@@ -878,7 +893,7 @@ export function createClimb(cfg: ClimbConfig) {
             audio.sfx('tap', { pitch: 0.6, volume: 0.6 });
           } else if (pad.st === 1) {
             pad.tm += hdt;
-            if (pad.tm > 0.7) {
+            if (pad.tm > 1.5) {
               pad.st = 2;
               pad.tm = 0;
               pad.plat.top = -99;
@@ -886,7 +901,7 @@ export function createClimb(cfg: ClimbConfig) {
             }
           } else if (pad.st === 2) {
             pad.tm += dt;
-            if (pad.tm > 2.6) {
+            if (pad.tm > 1.8) {
               pad.st = 0;
               pad.tm = 0;
               pad.plat.top = pad.top;
@@ -903,13 +918,13 @@ export function createClimb(cfg: ClimbConfig) {
       for (const e of EMITTERS) {
         e.t -= dt;
         if (e.t <= 0 && (state.phase === 'run' || state.phase === 'count')) {
-          e.t = (2.3 + Math.random() * 0.6) / hz;
+          e.t = (3.3 + Math.random() * 0.8) / hz;
           const ball = state.balls.find((b) => !b.live);
           if (ball) {
             const tx = -Math.sin(e.p.a);
             const tz = Math.cos(e.p.a);
             const dir = e.p.j % 2 ? 1 : -1;
-            Object.assign(ball, { live: true, p: e.p, x: e.p.x - tx * dir * 1.2, z: e.p.z - tz * dir * 1.2, y: e.p.top + 0.42, vx: tx * dir * 2.6 * hz, vz: tz * dir * 2.6 * hz, vy: 0, y0: e.p.top, color: Math.floor(Math.random() * cfg.ballColors) });
+            Object.assign(ball, { live: true, p: e.p, x: e.p.x - tx * dir * 1.2, z: e.p.z - tz * dir * 1.2, y: e.p.top + 0.42, vx: tx * dir * 1.9 * hz, vz: tz * dir * 1.9 * hz, vy: 0, y0: e.p.top, color: Math.floor(Math.random() * cfg.ballColors) });
           }
         }
       }
@@ -946,9 +961,9 @@ export function createClimb(cfg: ClimbConfig) {
         for (let i = 0; i < SWINGS.length; i++) {
           const w = SWINGS[i];
           const sNow = state.swingS[i];
-          if (sNow > 0.7) continue;
+          if (sNow > 0.85) continue;
           const e = ropeEnd(w, sNow);
-          if (Math.hypot(p.x - e.x, p.y + 1.15 - e.y, p.z - e.z) > 0.95) continue;
+          if (Math.hypot(p.x - e.x, p.y + 1.15 - e.y, p.z - e.z) > 1.5) continue;
           state.riding = { i, s: sNow };
           audio.sfx('whoosh', { pitch: 1.3 });
           spawnBurst(e.x, e.y, e.z, '#ffffff', 8, { speed: 1.4 });
@@ -995,7 +1010,21 @@ export function createClimb(cfg: ClimbConfig) {
           }
         }
         if (state.phase === 'run') {
-          if (p.y < BALCONIES[state.ck].top - 3.5) back();
+          // remember the last steady pad (not one that falls, slides or bobs) as her checkpoint
+          if (player.grounded) {
+            for (const pad of PADS) {
+              if (pad.kind === 'crumble' || pad.kind === 'lift' || pad.kind === 'slide' || pad.kind === 'swing') continue;
+              if (Math.abs(p.y - pad.top) > 0.08 || Math.hypot(p.x - pad.x, p.z - pad.z) > pad.r - 0.2) continue;
+              if (pad.top < BALCONIES[state.ck].top - 0.5) continue;
+              if (!state.safe || state.safe.y !== pad.top || Math.hypot(state.safe.x - pad.x, state.safe.z - pad.z) > 0.01) {
+                const next = PADS.find((q) => q.floor === pad.floor && q.j === pad.j + 1);
+                const to = next ?? { x: C.x + Math.cos(th(pad.floor + 1)) * R, z: C.z + Math.sin(th(pad.floor + 1)) * R };
+                state.safe = { x: pad.x, y: pad.top, z: pad.z, face: Math.atan2(to.x - pad.x, to.z - pad.z) };
+              }
+              break;
+            }
+          }
+          if (p.y < Math.max(BALCONIES[state.ck].top, (state.safe?.y ?? -99)) - 3.5) back();
           for (const b of BARS) {
             const by = b.p.top + 0.55;
             if (p.y > by + 0.25 || p.y + 1.4 < by) continue;
@@ -1004,19 +1033,19 @@ export function createClimb(cfg: ClimbConfig) {
             const u = Math.max(-1, Math.min(1, ((p.x - b.p.x) * ex + (p.z - b.p.z) * ez) / (b.L * b.L)));
             const cx = b.p.x + ex * u;
             const cz = b.p.z + ez * u;
-            if (Math.hypot(p.x - cx, p.z - cz) < 0.5) {
+            if (Math.hypot(p.x - cx, p.z - cz) < 0.4) {
               const s = Math.sign(b.sp) * (u >= 0 ? 1 : -1);
               hit((-ez / b.L) * s, (ex / b.L) * s);
             }
           }
           for (const b of state.balls)
-            if (b.live && Math.hypot(p.x - b.x, p.z - b.z) < 0.8 && p.y < b.y + 0.25 && p.y + 1.2 > b.y - 0.4) {
+            if (b.live && Math.hypot(p.x - b.x, p.z - b.z) < 0.65 && p.y < b.y + 0.25 && p.y + 1.2 > b.y - 0.4) {
               const l = Math.hypot(b.vx, b.vz) || 1;
               hit(b.vx / l, b.vz / l);
             }
           SPIDERS.forEach((sp, k) => {
             const sy = spiderY(k, state.htime);
-            if (Math.hypot(p.x - sp.x, p.z - sp.z) < 0.45 && p.y < sy && p.y + 1.4 > sy) hit(Math.cos(sp.p.base), Math.sin(sp.p.base));
+            if (Math.hypot(p.x - sp.x, p.z - sp.z) < 0.35 && p.y < sy && p.y + 1.4 > sy) hit(Math.cos(sp.p.base), Math.sin(sp.p.base));
           });
           MINTS.forEach((m, i) => {
             if (state.mints[i] || Math.hypot(p.x - m.x, p.z - m.z) > 0.8 || Math.abs(p.y + 0.6 - m.y) > 1) return;
