@@ -3,7 +3,7 @@ import { useGame } from '../../systems/store';
 import { useT } from '../../i18n/useT';
 import { audio } from '../audio/audioEngine';
 import { sparkleBurst } from './sparkleBurst';
-import { CARE_KINDS, CLOTHS, doCare, kilauStyleOf, RIBBONS, setStyle, useKilauCare, type CareKind } from '../gameplay/sidequests/horse/KilauCare';
+import { CARE_KINDS, CLOTHS, doCare, kilauStyleOf, RIBBONS, setStyle, startLead, useKilauCare, type CareKind } from '../gameplay/sidequests/horse/KilauCare';
 
 const ICON: Record<CareKind, string> = { brush: '🪮', feed: '🥕', braid: '🎀', bath: '🫧' };
 
@@ -49,6 +49,20 @@ export function KilauPanel({ onClose }: { onClose: () => void }) {
           </button>
         ))}
       </div>
+      <button
+        className="kilau-act kilau-walk"
+        disabled={!!busy}
+        onClick={() => {
+          audio.sfx('click');
+          startLead();
+          onClose();
+        }}
+      >
+        <span className="kilau-act-icon" aria-hidden>
+          🌼
+        </span>
+        {t.walk}
+      </button>
       <h3 className="kilau-sub">🎀 {t.ribbon}</h3>
       <div className="kilau-swatches">
         {RIBBONS.map((c) => (

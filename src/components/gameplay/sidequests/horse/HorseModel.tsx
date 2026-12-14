@@ -920,6 +920,8 @@ export interface HorseAct {
   rollSide?: number;
   /** shaking the water off (a quick wobble from nose to tail) */
   shake?: number;
+  /** stretching her neck right up (into an apple tree), tugging at a branch */
+  reach?: number;
 }
 const NO_ACT: HorseAct = {};
 const smooth = (a: number, b: number, x: number) => {
@@ -991,11 +993,13 @@ export function poseHorse(rig: HorseRig, phase: number, speed: number, air: bool
   const munch = act.munch ?? 0;
   const lower = act.lower ?? 0;
   const happy = act.happy ?? 0;
-  const busy = Math.min(1, lower + munch + (act.nod ?? 0) + neigh + down);
+  const reach = act.reach ?? 0;
+  const tug = reach * Math.sin(t * 9) * 0.06;
+  const busy = Math.min(1, lower + munch + (act.nod ?? 0) + neigh + down + reach);
   const graze = idle * (1 - busy);
-  rig.neck.rotation.x = 0.62 + amp * (0.2 * g) + Math.sin(phase + 0.6) * 0.1 * amp + (1 - amp) * Math.sin(t * 0.8) * 0.05 + graze * 0.55 + nod * 0.08 - neigh * 0.42 + lower * 0.45 + munch * 0.15 + down * 0.5;
+  rig.neck.rotation.x = 0.62 + amp * (0.2 * g) + Math.sin(phase + 0.6) * 0.1 * amp + (1 - amp) * Math.sin(t * 0.8) * 0.05 + graze * 0.55 + nod * 0.08 - neigh * 0.42 + lower * 0.45 + munch * 0.15 + down * 0.5 - reach * 0.62 + tug;
   rig.neck.rotation.y = (act.turn ?? 0) * (1 - down) + Math.sin(t * 26 + 1) * 0.28 * shake;
-  rig.head.rotation.x = -0.05 - amp * 0.1 * g + (1 - amp) * Math.sin(t * 0.8 + 1) * 0.05 + graze * 0.5 + nod * 0.26 - neigh * 0.45 + munch * Math.sin(t * 9) * 0.04 + down * 0.4;
+  rig.head.rotation.x = -0.05 - amp * 0.1 * g + (1 - amp) * Math.sin(t * 0.8 + 1) * 0.05 + graze * 0.5 + nod * 0.26 - neigh * 0.45 + munch * Math.sin(t * 9) * 0.04 + down * 0.4 - reach * 0.25 - tug;
   rig.head.rotation.y = (1 - amp) * Math.sin(t * 0.45) * 0.12 * (1 - busy);
   rig.head.rotation.z = neigh * Math.sin(t * 17) * 0.07;
   // the jaw drops to neigh and works round a carrot

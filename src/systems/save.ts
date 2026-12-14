@@ -72,6 +72,10 @@ export interface SaveData {
   /** Kilau's ribbons, saddle cloth and braids, and which kinds of care she has had (brush / feed / braid) */
   kilauStyle?: { ribbon: string; cloth: string; braid: boolean };
   kilauCared?: string[];
+  /** apples picked with Kilau (all time); the riding-skills contest: best time (s) and best medal (3 gold .. 1 bronze) */
+  apples?: number;
+  agilityBest?: number;
+  agilityMedal?: 'gold' | 'silver' | 'bronze';
   /** the Candy Slide Park: which slides Anet has been down */
   slidesDone?: string[];
   /** the giant spinning rope at the Party Field: best number of jumps, and whether 20 was reached */

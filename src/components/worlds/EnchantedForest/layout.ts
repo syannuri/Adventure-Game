@@ -556,7 +556,29 @@ export function brookDist(x: number, z: number) {
   for (let i = 0; i < BROOK.length - 1; i++) d = Math.min(d, distToSegment(x, z, BROOK[i][0], BROOK[i][1], BROOK[i + 1][0], BROOK[i + 1][1]));
   return d;
 }
-const gladeE = (x: number, z: number) => Math.hypot((x - BROOK_GLADE.x) / BROOK_GLADE.rx, (z - BROOK_GLADE.z) / BROOK_GLADE.rz);
+/** the flower meadow with the apple trees, east of the stable (Anet walks Kilau here) */
+export const APPLE_MEADOW = { x: 50, z: -80, rx: 14, rz: 11 };
+export const APPLE_TREES = [
+  { x: 57, z: -74.5 },
+  { x: 60, z: -80.5 },
+  { x: 56.5, z: -86 },
+  { x: 52, z: -72 },
+];
+/** the riding-skills arena south-east of the oval: slalom poles, a barrel to turn round, jumps */
+export const AGILITY = { x: 48, z: -110, rx: 12, rz: 13 };
+/** the course: start line, slalom poles (pass them on alternate sides), the barrel, the jump bars, the finish line */
+export const AG_START = { x: 44, z: -100, half: 2.4 };
+export const AG_POLES = [-103, -105.8, -108.6, -111.4, -114.2].map((z, i) => ({ x: 44, z, side: i % 2 ? -1 : 1 }));
+export const AG_BARREL = { x: 47.5, z: -118.6 };
+export const AG_BARS = [-114, -109, -104].map((z) => ({ x: 51, z, half: 1.6 }));
+export const AG_FINISH = { x: 51, z: -100, half: 2.4 };
+/** small glades joined to the racecourse clearing: the brook, the meadow, the arena */
+const GLADES = [BROOK_GLADE, APPLE_MEADOW, AGILITY];
+function gladeE(x: number, z: number) {
+  let e = Infinity;
+  for (const g of GLADES) e = Math.min(e, Math.hypot((x - g.x) / g.rx, (z - g.z) / g.rz));
+  return e;
+}
 /** 0 outside the racecourse clearing (and the brook's glade) .. 1 inside it */
 export function hippoMask(x: number, z: number) {
   const e = Math.min(Math.hypot((x - HIPPO.x) / HIPPO.rx, (z - HIPPO.z) / HIPPO.rz), gladeE(x, z));
@@ -636,10 +658,7 @@ export function clampForestBounds(pos: { x: number; z: number }) {
   const hz = (pos.z - HIPPO.z) / HIPPO.rz;
   const he = Math.hypot(hx, hz);
   if (he <= 1) return;
-  const bx = (pos.x - BROOK_GLADE.x) / BROOK_GLADE.rx;
-  const bz = (pos.z - BROOK_GLADE.z) / BROOK_GLADE.rz;
-  const be = Math.hypot(bx, bz);
-  if (be <= 1) return;
+  if (gladeE(pos.x, pos.z) <= 1) return;
   const dw = Math.hypot(pos.x - WILD.x, pos.z - WILD.z);
   const wr = WILD.r - 1;
   if (dw <= wr) return;
@@ -658,7 +677,12 @@ export function clampForestBounds(pos: { x: number; z: number }) {
     { x: n.x + ((pos.x - n.x) * ROAD_ROOM) / n.d, z: n.z + ((pos.z - n.z) * ROAD_ROOM) / n.d },
     { x: PARK.x + (ex / e) * PARK.rx, z: PARK.z + (ez / e) * PARK.rz },
     { x: HIPPO.x + (hx / he) * HIPPO.rx, z: HIPPO.z + (hz / he) * HIPPO.rz },
-    { x: BROOK_GLADE.x + (bx / be) * BROOK_GLADE.rx, z: BROOK_GLADE.z + (bz / be) * BROOK_GLADE.rz },
+    ...GLADES.map((g) => {
+      const gx = (pos.x - g.x) / g.rx;
+      const gz = (pos.z - g.z) / g.rz;
+      const ge = Math.hypot(gx, gz);
+      return { x: g.x + (gx / ge) * g.rx, z: g.z + (gz / ge) * g.rz };
+    }),
   ];
   let best = opts[0];
   let bd = Infinity;

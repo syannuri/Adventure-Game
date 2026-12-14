@@ -33,8 +33,10 @@ import { angleDelta, clamp, damp } from '../../../../utils/math';
 import { HorseModel, poseHorse, SADDLE, type HorseRig } from './HorseModel';
 import { kilau, LAPS, loopGap, loopS, ME_STALL, race, RACE_LEN, RAIL, RIVAL_STALL, RIVALS, SHOE_BACK, SHOES, STALLS, START_S } from './horseState';
 import { Racecourse } from './Racecourse';
-import { care, KilauCare, kilauLook, kilauMood, kilauRig, kilauStyleOf } from './KilauCare';
+import { care, KilauCare, kilauLook, kilauMood, kilauRig, kilauStyleOf, leadStep, stopLead } from './KilauCare';
 import { Brook } from './Brook';
+import { Meadow } from './Meadow';
+import { Agility, agility, agilityActive, nearAgilityStart, startAgility, stopAgility } from './Agility';
 
 const G = 16;
 const JUMP_V = 5.4;
@@ -72,7 +74,7 @@ const kilauCols = [
   { x: 1e4, z: 0, r: 0.5 },
 ];
 function placeCols() {
-  const far = kilau.riding ? 1e4 : 0;
+  const far = kilau.riding || care.lead ? 1e4 : 0;
   kilauCols[0].x = kilau.x + Math.sin(kilau.heading) * 0.45 + far;
   kilauCols[0].z = kilau.z + Math.cos(kilau.heading) * 0.45;
   kilauCols[1].x = kilau.x - Math.sin(kilau.heading) * 0.45 + far;
@@ -80,17 +82,29 @@ function placeCols() {
 }
 
 function mount() {
+  stopLead();
   kilau.riding = true;
   placeCols();
   kilau.speed = 0;
   audio.sfx('neigh', { pitch: 1.15 });
   spawnBurst(kilau.x, kilau.y + 1.6, kilau.z, '#ffd6f5', 26, { speed: 2 });
   rideAction.current = {
-    label: () => (race.phase === 'count' || race.phase === 'race' ? tr().horse.quit : nearSena() ? tr().horse.startRace : tr().horse.dismount),
+    label: () =>
+      race.phase === 'count' || race.phase === 'race'
+        ? tr().horse.quit
+        : agilityActive()
+          ? tr().agility.stop
+          : nearSena()
+            ? tr().horse.startRace
+            : nearAgilityStart()
+              ? tr().agility.start
+              : tr().horse.dismount,
     verb: 'drive',
     onPress: () => {
       if (race.phase === 'count' || race.phase === 'race') stop();
+      else if (agilityActive()) stopAgility();
       else if (nearSena()) askRace();
+      else if (nearAgilityStart()) startAgility();
       else dismount();
     },
   };
@@ -102,6 +116,7 @@ function mount() {
 
 function dismount() {
   if (race.phase === 'count' || race.phase === 'race') stop();
+  if (agilityActive()) stopAgility();
   kilau.riding = false;
   kilau.speed = 0;
   placeCols();
@@ -302,7 +317,7 @@ function Kilau() {
     const locked = gs.paused || !!gs.dialogue || !!gs.cinematic || gs.screen !== 'playing';
     const world = getWorldPhysics();
     const racing = race.phase === 'race';
-    const holding = race.phase === 'count' || race.phase === 'done';
+    const holding = race.phase === 'count' || race.phase === 'done' || agility.phase === 'count';
 
     // ------------------------------------------------ input -> speed and heading
     let target = 0;
@@ -364,6 +379,8 @@ function Kilau() {
         kilau.z = pos.z;
       }
     }
+    // out for a walk on the lead rope
+    if (!kilau.riding && care.lead && !locked) leadStep(dt, (p) => resolveCollisions(p, 0.6));
     const ground = world.height(kilau.x, kilau.z);
     if (kilau.air) {
       kilau.vy -= G * dt;
@@ -648,6 +665,8 @@ export function HorseRace() {
       <group ref={vis}>
         <Racecourse />
         <Brook />
+        <Meadow />
+        <Agility />
         {RIVALS.map((_, i) => (
           <RivalHorse key={i} i={i} />
         ))}
