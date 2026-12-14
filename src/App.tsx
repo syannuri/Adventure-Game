@@ -11,6 +11,7 @@ import { MenuBackdrop } from './components/ui/MenuBackdrop';
 import { ShopPanel } from './components/ui/ShopPanel';
 import { GaragePanel } from './components/ui/GaragePanel';
 import { KilauPanel } from './components/ui/KilauPanel';
+const WorldMapPanel = lazy(() => import('./components/ui/WorldMap').then((m) => ({ default: m.WorldMapPanel })));
 import { PassportPanel } from './components/ui/PassportPanel';
 import { TogetherPanel } from './components/ui/TogetherPanel';
 import { StickerBook } from './components/ui/StickerBook';
@@ -130,6 +131,16 @@ export default function App() {
           {overlay === 'together' && <TogetherPanel onClose={() => setOverlay(null)} />}
           {overlay === 'garage' && <GaragePanel onClose={() => setOverlay(null)} />}
           {overlay === 'kilau' && <KilauPanel onClose={() => setOverlay(null)} />}
+          {overlay === 'map' && (
+            <Suspense fallback={null}>
+              <WorldMapPanel
+                onClose={() => {
+                  setOverlay(null);
+                  useGame.getState().setPaused(false);
+                }}
+              />
+            </Suspense>
+          )}
           {overlay === 'shop' && (
             <ShopPanel
               onClose={() => {

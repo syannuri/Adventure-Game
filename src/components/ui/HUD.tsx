@@ -9,6 +9,9 @@ import { worldHud, type WorldHud } from '../../data/worldHud';
 import { Icon } from './Icons';
 import { useRaceHud } from '../../systems/raceHud';
 import { useMatchHud } from '../../systems/matchHud';
+import { waypoint } from '../../systems/mapWaypoint';
+import { tr } from '../../i18n';
+import { audio } from '../audio/audioEngine';
 
 function Counter({ ico, color, value, total, extra }: { ico: string; color: string; value: number; total: number; extra?: string }) {
   const [bump, setBump] = useState(false);
@@ -40,6 +43,8 @@ function Minimap({ hud }: { hud: WorldHud }) {
   const playerG = useRef<SVGGElement>(null);
   const target = useRef<SVGCircleElement>(null);
   const marker = useRef<SVGCircleElement>(null);
+  const flag = useRef<SVGGElement>(null);
+  const t = useT().hud;
   const world = useRef<SVGGElement>(null);
   useEffect(() => {
     let raf = 0;
@@ -58,6 +63,25 @@ function Minimap({ hud }: { hud: WorldHud }) {
           marker.current.style.display = '';
         } else marker.current.style.display = 'none';
       }
+      if (flag.current) {
+        const w = waypoint.cur;
+        if (w && w.world === useGame.getState().worldId) {
+          // far away: the flag waits at the edge of the minimap, in the direction to go
+          const dx = w.x - player.position.x;
+          const dz = w.z - player.position.z;
+          const d = Math.hypot(dx, dz);
+          const k = d > 17 ? 17 / d : 1;
+          flag.current.setAttribute('transform', `translate(${player.position.x + dx * k} ${player.position.z + dz * k}) rotate(${-rot})`);
+          flag.current.style.display = '';
+          // there! a cheer, and the flag goes away
+          if (Math.hypot(w.x - player.position.x, w.z - player.position.z) < 7) {
+            waypoint.cur = null;
+            const id = Date.now() + Math.random();
+            useGame.setState((s) => ({ toasts: [...s.toasts, { id, title: '🗺️', text: tr().hud.mapArrived(w.name()), icon: w.icon }] }));
+            audio.sfx('cheer', { volume: 0.6 });
+          }
+        } else flag.current.style.display = 'none';
+      }
       if (target.current) {
         if (obj.target) {
           target.current.setAttribute('cx', String(obj.target.x));
@@ -70,7 +94,18 @@ function Minimap({ hud }: { hud: WorldHud }) {
     return () => cancelAnimationFrame(raf);
   }, [hud]);
   return (
-    <div className="minimap" aria-label="map">
+    <div
+      className="minimap clickable"
+      role="button"
+      aria-label={t.map}
+      onClick={() => {
+        const g = useGame.getState();
+        if (g.dialogue || g.cinematic) return;
+        audio.sfx('pop');
+        g.setPaused(true);
+        g.setOverlay('map');
+      }}
+    >
       <svg ref={svg} viewBox={`${-22} ${-22} 44 44`} width="100%" height="100%">
         <g ref={world}>
           {hud.map.rect && <rect x={hud.map.rect.x0} y={hud.map.rect.z0} width={hud.map.rect.x1 - hud.map.rect.x0} height={hud.map.rect.z1 - hud.map.rect.z0} fill={hud.map.rect.fill} />}
@@ -90,6 +125,12 @@ function Minimap({ hud }: { hud: WorldHud }) {
           <circle ref={marker} r={2} fill="#ffc23d" stroke="white" strokeWidth={0.8} style={{ display: 'none' }}>
             <animate attributeName="r" values="1.6;2.6;1.6" dur="1.4s" repeatCount="indefinite" />
           </circle>
+          <g ref={flag} style={{ display: 'none' }}>
+            <circle r={3.2} fill="rgba(255,95,168,0.35)">
+              <animate attributeName="r" values="2.4;4.2;2.4" dur="1.3s" repeatCount="indefinite" />
+            </circle>
+            <path d="M-0.4 1.6 L-0.4 -5 L3.6 -3.6 L-0.4 -2.2" fill="#ff5fa8" stroke="white" strokeWidth={0.6} strokeLinejoin="round" />
+          </g>
           <circle ref={target} r={2.2} fill="#ff5fa8" stroke="white" strokeWidth={0.8}>
             <animate attributeName="r" values="1.8;3;1.8" dur="1.2s" repeatCount="indefinite" />
           </circle>
@@ -98,6 +139,9 @@ function Minimap({ hud }: { hud: WorldHud }) {
           <path d="M0 -3.2 L2.4 2.4 L0 1.2 L-2.4 2.4 Z" fill="#f7a800" stroke="white" strokeWidth={0.7} />
         </g>
       </svg>
+      <span className="minimap-badge" aria-hidden>
+        🗺️
+      </span>
     </div>
   );
 }

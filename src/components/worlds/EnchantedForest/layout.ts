@@ -1769,6 +1769,152 @@ export const MEADOW = { x: ARENA.x, z: ARENA.z, r: 6 };
 /** Hollow log at the wand position (blocks walking through). */
 export const LOG = { x: WAND_POS.x + 0.6, z: WAND_POS.z - 1.2 };
 
+// --------------------------------------------------------------------- places and signposts
+
+/** the places of the Enchanted Forest (names and icons live in places.ts) */
+export const PLACE_POS = {
+  heart: { x: FAIRY_POS.x, z: FAIRY_POS.z },
+  shop: { x: SHOP.x, z: SHOP.z },
+  garden: { x: GARDEN.x, z: GARDEN.z },
+  pond: { x: POND.x, z: POND.z },
+  treehouse: { x: TREEHOUSE.x, z: TREEHOUSE.z },
+  garage: { x: GARAGE.x + 2.5, z: GARAGE.z - 2.5 },
+  picnic: { x: PICNIC.x, z: PICNIC.z },
+  party: { x: PARTY.x, z: PARTY.z },
+  wild: { x: -80, z: -4.2 },
+  lake: { x: LAKE.x, z: LAKE.z },
+  bugs: { x: BUG_MEADOW.x, z: BUG_MEADOW.z },
+  roots: { x: (COURSE_A.x + COURSE_B.x) / 2, z: COURSE_A.z },
+  giant: { x: GIANT.x, z: GIANT.z },
+  valley: { x: PLAZA.x, z: PLAZA.z },
+  circuit: { x: PARK.x, z: PARK.z - 10 },
+  racecourse: { x: HIPPO.x, z: HIPPO.z },
+  stable: { x: STABLE.x, z: STABLE.z },
+  bath: { x: BATH_POOL.x, z: BATH_POOL.z },
+  apples: { x: APPLE_MEADOW.x, z: APPLE_MEADOW.z },
+  agility: { x: AGILITY.x, z: AGILITY.z },
+  camp: { x: CAMPFIRE.x, z: CAMPFIRE.z },
+  canoe: { x: CAMP_POND.x, z: CAMP_POND.z },
+  hill: { x: CAMP_HILL.x, z: CAMP_HILL.z },
+  lowlake: { x: LOW_POOL.x, z: LOW_POOL.z },
+};
+export type PlaceId = keyof typeof PLACE_POS;
+/**
+ * A signpost at each fork of the paths: arrows to the places down each way. `ax, az` is a point on
+ * the way there (the next bend of the path), which is where that arrow points.
+ */
+export interface Signpost {
+  x: number;
+  z: number;
+  arrows: { to: PlaceId[]; ax: number; az: number }[];
+}
+export const SIGNPOSTS: Signpost[] = [
+  // the glade, where all the paths start
+  {
+    x: 3.4,
+    z: -3.8,
+    arrows: [
+      { to: ['treehouse', 'party'], ax: 0, az: 9.4 },
+      { to: ['garden', 'picnic'], ax: 10.8, az: 5.4 },
+      { to: ['pond'], ax: 12.2, az: -13.5 },
+      { to: ['racecourse', 'stable'], ax: 3, az: -44 },
+      { to: ['wild', 'giant'], ax: -10.8, az: -8.1 },
+    ],
+  },
+  // the fork to the Party Field
+  {
+    x: -3.0,
+    z: 10.8,
+    arrows: [
+      { to: ['party', 'camp'], ax: -6, az: 16.5 },
+      { to: ['treehouse', 'valley'], ax: 0.7, az: 18.9 },
+      { to: ['heart', 'shop'], ax: -0.8, az: 9.4 },
+    ],
+  },
+  // where the jeep road leaves the path
+  {
+    x: -2.9,
+    z: 23.2,
+    arrows: [
+      { to: ['valley', 'circuit'], ax: 12.2, az: 28.4 },
+      { to: ['treehouse'], ax: 0.5, az: 33 },
+      { to: ['heart'], ax: 0.7, az: 18.9 },
+    ],
+  },
+  // the lane down to the Mud Circuit
+  {
+    x: 49.6,
+    z: 24.2,
+    arrows: [
+      { to: ['circuit'], ax: 53.5, az: 38 },
+      { to: ['valley'], ax: 67.5, az: 31.1 },
+      { to: ['heart'], ax: 35.1, az: 28.6 },
+    ],
+  },
+  // the owl's fork: the trail west to Taman Rimba
+  {
+    x: -15.4,
+    z: -6.4,
+    arrows: [
+      { to: ['wild', 'lake', 'giant'], ax: -26, az: -8.5 },
+      { to: ['heart'], ax: -10.8, az: -8.1 },
+    ],
+  },
+  // the end of the trail, at Taman Rimba
+  {
+    x: -77.8,
+    z: -1.2,
+    arrows: [
+      { to: ['lake', 'bugs'], ax: -92, az: -14 },
+      { to: ['roots'], ax: -85.5, az: 8.4 },
+      { to: ['giant'], ax: -92, az: 18 },
+      { to: ['heart'], ax: -72, az: -4.5 },
+    ],
+  },
+  // the Party Field: the trail to the camp
+  {
+    x: -35.6,
+    z: 36.6,
+    arrows: [
+      { to: ['camp', 'canoe'], ax: -42, az: 49 },
+      { to: ['party'], ax: -27, az: 33 },
+      { to: ['heart'], ax: -19.5, az: 26.5 },
+    ],
+  },
+  // in the camp, by the campfire
+  {
+    x: -79.2,
+    z: 88.4,
+    arrows: [
+      { to: ['canoe'], ax: -78, az: 98 },
+      { to: ['hill'], ax: -91, az: 95 },
+      { to: ['lowlake'], ax: -100, az: 80 },
+      { to: ['party', 'heart'], ax: -73.6, az: 80.8 },
+    ],
+  },
+  // the start of the lane to the racecourse (south of the stream)
+  {
+    x: 6.2,
+    z: -42.6,
+    arrows: [
+      { to: ['racecourse', 'stable'], ax: 4.5, az: -56 },
+      { to: ['pond'], ax: 22.9, az: -22.9 },
+      { to: ['heart'], ax: 1, az: -10 },
+    ],
+  },
+  // the end of the lane: the racecourse, the stable and the meadows
+  {
+    x: 9.8,
+    z: -71.4,
+    arrows: [
+      { to: ['racecourse'], ax: -6, az: -86 },
+      { to: ['stable', 'bath'], ax: 21, az: -74.5 },
+      { to: ['apples', 'agility'], ax: 40, az: -84 },
+      { to: ['heart'], ax: 6, az: -66 },
+    ],
+  },
+];
+
 export function buildForestPhysics(): WorldPhysics {
   const colliders: CircleCollider[] = [
     ...TREES.map((t) => ({ x: t.x, z: t.z, r: 0.42 * t.s + 0.15 })),
@@ -1802,6 +1948,7 @@ export function buildForestPhysics(): WorldPhysics {
     { x: CAMP_ROCK.x, z: CAMP_ROCK.z, r: CAMP_ROCK.r - 0.4 },
     { x: CAMP_POND.x, z: CAMP_POND.z, r: CAMP_POND.r - 1.0, water: true },
     { x: TELESCOPE.x, z: TELESCOPE.z, r: 0.35 },
+    ...SIGNPOSTS.map((s) => ({ x: s.x, z: s.z, r: 0.22 })),
   ];
   return { height: terrainHeight, colliders, platforms: [...PLATFORMS, ...LILY_PLATFORMS, ...SPRING_PLATFORMS, ...PIER_PLATFORMS, ...COURSE_PLATFORMS, ...BRIDGE_PLATFORMS], boundaryRadius: MAIN_R, clampBounds: clampForestBounds, surfaceAt: (x, z) => (player_onBridge(x, z) ? 'wood' : distToPath(x, z) < 1.6 || distToCampPath(x, z) < CAMP_PATH_HALF || distToCourse(x, z) < COURSE_HALF || distToRoad(x, z) < ROAD_HALF || (trackQuery(x, z, 1)?.d ?? 99) < TRACK_HALF ? 'dirt' : 'grass') };
 }
