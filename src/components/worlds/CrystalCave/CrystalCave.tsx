@@ -72,7 +72,7 @@ export function CrystalCave() {
       <CaveLights />
       <RimLight color="#b9c8ff" />
       <ambientLight intensity={0.3} />
-      <SunLight shadows size={high ? 2048 : 1024} color="#cfe0ff" intensity={1.3} />
+      <SunLight shadows={high} size={2048} color="#cfe0ff" intensity={1.3} />
       <Environment resolution={64} frames={1} environmentIntensity={0.45}>
         <Lightformer form="rect" intensity={2} color="#b9a6ff" position={[5, 8, -5]} scale={[10, 10, 1]} />
         <Lightformer form="rect" intensity={1.2} color="#8ff3ff" position={[-6, 4, 6]} scale={[10, 6, 1]} />

@@ -162,7 +162,7 @@ export function KikiShop({ x, y, z, rot }: { x: number; y: number; z: number; ro
       <group position={[0.5, 0.89, 0.3]}>
         <mesh position={[0, 0.15, 0]}>
           <cylinderGeometry args={[0.12, 0.11, 0.3, 18, 1, true]} />
-          <meshPhysicalMaterial color="#ffffff" transmission={0.8} roughness={0.05} transparent opacity={0.4} side={THREE.DoubleSide} depthWrite={false} />
+          <meshPhysicalMaterial color="#ffffff" roughness={0.05} transparent opacity={0.4} side={THREE.DoubleSide} depthWrite={false} />
         </mesh>
         {[0, 1, 2, 3, 4].map((k) => (
           <mesh key={k} position={[Math.sin(k * 2.3) * 0.05, 0.05 + (k % 3) * 0.06, Math.cos(k * 2.3) * 0.05]}>

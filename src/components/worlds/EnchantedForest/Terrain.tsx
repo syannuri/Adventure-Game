@@ -35,12 +35,14 @@ function groundDetailShader(shader: { vertexShader: string; fragmentShader: stri
 }
 
 /** Height-mapped ground with painted vertex colours: grass variation, dirt path, shore, meadow. */
-export function Terrain() {
+/** `low`: a coarser grid for the fast graphics mode (the ground's height comes from terrainHeight, not this mesh) */
+export function Terrain({ low = false }: { low?: boolean }) {
   const geo = useMemo(() => {
     // the forest (-100..100) plus the road and Happy Valley to the east (up to x = 140) and the Mud
     // Circuit to the south-east (up to z = 150), and Taman Rimba to the west (from x = -150)
     // and the racecourse to the north (from z = -150)
-    const g = new THREE.PlaneGeometry(290, 300, 319, 330);
+    const k = low ? 0.62 : 1;
+    const g = new THREE.PlaneGeometry(290, 300, Math.round(319 * k), Math.round(330 * k));
     g.rotateX(-Math.PI / 2);
     g.translate(-5, 0, 0);
     const pos = g.attributes.position as THREE.BufferAttribute;
@@ -166,7 +168,7 @@ export function Terrain() {
     g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     g.computeVertexNormals();
     return g;
-  }, []);
+  }, [low]);
 
   return (
     <mesh geometry={geo} receiveShadow>

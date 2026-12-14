@@ -9,6 +9,9 @@ import { BUSHES, FERNS, LEAVES, LOGS, PEBBLES, terrainHeight } from './layout';
 import { lumpy, prep } from './Trees';
 import { windify } from '../../effects/wind';
 
+/** drawn only near and in front of the camera (see InstanceCuller) */
+const CULL = { cull: true };
+
 type Item = { x: number; z: number; s: number; r: number; c: number };
 
 function useInstances(ref: React.RefObject<THREE.InstancedMesh | null>, items: Item[], color: (it: Item, c: THREE.Color) => void, scale = 1, yOff = 0, tilt = 0) {
@@ -117,11 +120,11 @@ export function GroundDetail({ quality }: { quality: 'high' | 'low' }) {
 
   return (
     <group>
-      <instancedMesh ref={bushRef} args={[geos.bush, mats.bush, BUSHES.length]} castShadow receiveShadow />
-      <instancedMesh ref={blossomRef} args={[geos.blossoms, mats.blossom, BUSHES.length]} />
-      <instancedMesh ref={pebbleRef} args={[geos.pebble, mats.pebble, pebbles.length]} receiveShadow />
-      <instancedMesh ref={fernRef} args={[geos.fern, mats.fern, FERNS.length]} receiveShadow />
-      <instancedMesh ref={leafRef} args={[geos.leaf, mats.leaf, leaves.length]} receiveShadow />
+      <instancedMesh userData={CULL} ref={bushRef} args={[geos.bush, mats.bush, BUSHES.length]} castShadow receiveShadow />
+      <instancedMesh userData={CULL} ref={blossomRef} args={[geos.blossoms, mats.blossom, BUSHES.length]} />
+      <instancedMesh userData={CULL} ref={pebbleRef} args={[geos.pebble, mats.pebble, pebbles.length]} receiveShadow />
+      <instancedMesh userData={CULL} ref={fernRef} args={[geos.fern, mats.fern, FERNS.length]} receiveShadow />
+      <instancedMesh userData={CULL} ref={leafRef} args={[geos.leaf, mats.leaf, leaves.length]} receiveShadow />
       {LOGS.map((l, i) => (
         <FallenLog key={i} {...l} />
       ))}

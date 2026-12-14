@@ -75,7 +75,7 @@ export default function GameView({ review = false }: { review?: boolean }) {
     <>
       <Canvas
         shadows={{ type: THREE.PCFShadowMap }}
-        dpr={quality === 'high' ? [1, 1.75] : [0.75, 1.25]}
+        dpr={quality === 'high' ? [1, 1.75] : [0.7, 1]}
         gl={{ antialias: quality === 'low', powerPreference: 'high-performance', preserveDrawingBuffer: CAPTURE }}
         camera={{ fov: 55, near: 0.1, far: 900, position: [0, 3, 8] }}
         className="game-canvas"

@@ -47,6 +47,8 @@ import { windUniforms } from '../../effects/wind';
 import { player } from '../../../systems/playerState';
 import { audio } from '../../audio/audioEngine';
 import { useGame } from '../../../systems/store';
+import { FollowCameraGroup, ViewDistance } from '../../effects/ViewDistance';
+import { InstanceCuller } from '../../effects/InstanceCuller';
 
 const FOG = '#dfe4c6';
 const NIGHT_FOG = '#18214a';
@@ -88,7 +90,7 @@ export function EnchantedForest() {
       <hemisphereLight args={night ? ['#6d82c4', '#1f2e2a', 0.6] : ['#cfe2ff', '#6b8a45', 0.95]} />
       <RimLight color={night ? '#a9c4ff' : undefined} />
       <ambientLight intensity={night ? 0.14 : 0.18} />
-      <SunLight shadows size={high ? 2048 : 1024} color={night ? '#9fb8ff' : '#ffdcae'} intensity={night ? 1.25 : 2.9} />
+      <SunLight shadows={high} size={2048} color={night ? '#9fb8ff' : '#ffdcae'} intensity={night ? 1.25 : 2.9} />
       <Environment resolution={64} frames={1} environmentIntensity={night ? 0.3 : 0.55}>
         <Lightformer form="rect" intensity={2} color={night ? '#8ea6ff' : '#fff2d8'} position={[5, 8, -5]} scale={[10, 10, 1]} />
         <Lightformer form="rect" intensity={1} color="#bfe3ff" position={[-6, 4, 6]} scale={[10, 6, 1]} />
@@ -96,8 +98,14 @@ export function EnchantedForest() {
       </Environment>
 
       {night ? <Sky top="#0b1534" horizon="#3b3f7e" night /> : <Sky top="#5c9fe0" horizon="#ffd8a8" />}
-      {night && <Stars radius={260} depth={80} count={high ? 2600 : 1200} factor={7} saturation={0.3} fade speed={0.6} />}
-      <Terrain />
+      {night && (
+        <FollowCameraGroup>
+          <Stars radius={70} depth={30} count={high ? 2600 : 1200} factor={4} saturation={0.3} fade speed={0.6} />
+        </FollowCameraGroup>
+      )}
+      <ViewDistance />
+      <InstanceCuller />
+      <Terrain low={!high} />
       <Trees shadows={high} />
       <Vegetation quality={quality} />
       <GroundDetail quality={quality} />

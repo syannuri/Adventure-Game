@@ -100,7 +100,7 @@ export function CandyVillage() {
       <hemisphereLight args={['#ffe3f2', '#b48fd0', 1.0]} />
       <RimLight color="#fff0f6" />
       <ambientLight intensity={0.22} />
-      <SunLight shadows size={high ? 2048 : 1024} color="#fff0dc" intensity={2.7} />
+      <SunLight shadows={high} size={2048} color="#fff0dc" intensity={2.7} />
       <Environment resolution={64} frames={1} environmentIntensity={0.6}>
         <Lightformer form="rect" intensity={2} color="#fff4fa" position={[5, 8, -5]} scale={[10, 10, 1]} />
         <Lightformer form="rect" intensity={1.1} color="#c9e9ff" position={[-6, 4, 6]} scale={[10, 6, 1]} />

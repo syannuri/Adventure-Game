@@ -2,6 +2,7 @@ import { useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { mulberry32 } from '../../../utils/math';
+import { FAR_VERTEX, onFarPlane } from '../../effects/farSky';
 
 /** Stylized gradient sky dome with sun glow and slowly drifting puffy clouds. */
 /** Golden-hour sun direction (shared by the sky glow and the sun light). */
@@ -19,7 +20,7 @@ export function Sky({ top = '#4f9fe0', horizon = '#ffe6c4', sunDir = SUN_DIR, ni
           uHorizon: { value: new THREE.Color(horizon) },
           uSun: { value: sunDir.clone().normalize() },
         },
-        vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+        vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); ${FAR_VERTEX} }`,
         fragmentShader: `
           uniform vec3 uTop; uniform vec3 uHorizon; uniform vec3 uSun; varying vec3 vDir;
           void main(){
@@ -35,7 +36,7 @@ export function Sky({ top = '#4f9fe0', horizon = '#ffe6c4', sunDir = SUN_DIR, ni
   );
   return (
     <>
-      <mesh material={mat} renderOrder={-10}>
+      <mesh material={mat} renderOrder={-10} frustumCulled={false}>
         <sphereGeometry args={[420, 32, 16]} />
       </mesh>
       <Clouds night={night} />
@@ -70,7 +71,7 @@ function Clouds({ night = false }: { night?: boolean }) {
     }
     return out;
   }, []);
-  const mat = useMemo(() => new THREE.MeshStandardMaterial({ color: night ? '#3a4676' : '#ffffff', emissive: night ? '#27325c' : '#e9f1ff', emissiveIntensity: night ? 0.35 : 0.55, roughness: 1, fog: false }), [night]);
+  const mat = useMemo(() => onFarPlane(new THREE.MeshStandardMaterial({ color: night ? '#3a4676' : '#ffffff', emissive: night ? '#27325c' : '#e9f1ff', emissiveIntensity: night ? 0.35 : 0.55, roughness: 1, fog: false })), [night]);
   const geo = useMemo(() => new THREE.SphereGeometry(1, 14, 10), []);
   useLayoutEffect(() => {
     puffs.forEach((m, i) => ref.current.setMatrixAt(i, m));

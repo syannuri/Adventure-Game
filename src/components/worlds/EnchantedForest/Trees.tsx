@@ -11,6 +11,9 @@ import { HERO_TREES, TREES, terrainHeight } from './layout';
 import { windify } from '../../effects/wind';
 import { mulberry32 } from '../../../utils/math';
 
+/** drawn only near and in front of the camera (see InstanceCuller) */
+const CULL = { cull: true };
+
 /** Strip uv/normals and weld vertices so displaced shapes stay watertight and shade smoothly. */
 export function prep(g: THREE.BufferGeometry) {
   g.deleteAttribute('uv');
@@ -151,9 +154,9 @@ export function Trees({ shadows }: { shadows: boolean }) {
 
   return (
     <group>
-      <instancedMesh ref={trunkRef} args={[trunk, trunkMat, TREES.length]} castShadow={shadows} receiveShadow />
+      <instancedMesh ref={trunkRef} args={[trunk, trunkMat, TREES.length]} userData={CULL} castShadow={shadows} receiveShadow />
       {canopies.map((g, v) => (
-        <instancedMesh key={v} ref={canopyRefs[v]} args={[g, canopyMat, byVariant[v].length]} castShadow={shadows} receiveShadow />
+        <instancedMesh key={v} ref={canopyRefs[v]} args={[g, canopyMat, byVariant[v].length]} userData={CULL} castShadow={shadows} receiveShadow />
       ))}
       {HERO_TREES.map((t, i) => (
         <HeroTree key={i} x={t.x} z={t.z} s={t.s} seed={i} shadows={shadows} />
