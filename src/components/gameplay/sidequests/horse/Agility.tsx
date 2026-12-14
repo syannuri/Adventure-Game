@@ -181,12 +181,14 @@ function runStep(dt: number, now: number) {
     const inside = Math.abs(x - b.x) < b.half + 0.3;
     // Kilau hops it by herself when she is close and on the ground
     const ahead = b.z - z;
-    if (inside && ahead > 0 && ahead < 2 && !kilau.air && !agility.jumped[k] && kilau.speed > 1.5) {
+    // (timed so she is near the top of her hop when she reaches the bar, at any speed)
+    if (inside && ahead > 0 && ahead < Math.min(2, Math.max(0.5, kilau.speed * 0.27)) && !kilau.air && kilau.speed > 1.5) {
+      const again = agility.jumped[k];
       agility.jumped[k] = true;
       kilau.vy = JUMP_V;
       kilau.air = true;
       audio.sfx('jump', { pitch: 0.8 });
-      if (now - kilau.jumpAtT < PERFECT) {
+      if (!again && now - kilau.jumpAtT < PERFECT) {
         agility.penalty -= 0.5;
         toast('✨', tr().agility.perfect, '🌈', 1500);
         audio.sfx('magic', { volume: 0.6 });
