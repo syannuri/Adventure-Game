@@ -65,6 +65,14 @@ function mat(color: string, rough = 0.8, emissive = 0) {
   return m;
 }
 const WOOD = '#9a6a3f';
+const _up = new THREE.Vector3(0, 1, 0);
+/** a straight leg from the ground at (x, 0, z) up to (tx, ty, tz) */
+function Leg({ x, z, top, r, color }: { x: number; z: number; top: [number, number, number]; r: number; color: string }) {
+  const d = new THREE.Vector3(top[0] - x, top[1], top[2] - z);
+  const len = d.length();
+  const q = new THREE.Quaternion().setFromUnitVectors(_up, d.normalize());
+  return <mesh geometry={CYL} material={mat(color, 0.4)} position={[(x + top[0]) / 2, top[1] / 2, (z + top[2]) / 2]} quaternion={q} scale={[r, len, r]} />;
+}
 const WOOD_DARK = '#6e4a2b';
 
 /** the activities: which one is running and since when */
@@ -84,9 +92,11 @@ function waterMat() {
     depthWrite: false,
     fog: true,
     uniforms: { uTime: { value: 0 }, ...THREE.UniformsLib.fog },
-    vertexShader: `varying vec2 vUv; varying float vFogDepth;
+    vertexShader: `varying vec2 vUv;
       #include <fog_pars_vertex>
-      void main(){ vUv = uv; vec4 mv = modelViewMatrix * vec4(position,1.0); gl_Position = projectionMatrix * mv; vFogDepth = -mv.z; }`,
+      void main(){ vUv = uv; vec4 mvPosition = modelViewMatrix * vec4(position,1.0); gl_Position = projectionMatrix * mvPosition;
+        #include <fog_vertex>
+      }`,
     fragmentShader: `uniform float uTime; varying vec2 vUv;
       #include <fog_pars_fragment>
       void main(){
@@ -263,7 +273,7 @@ function Tent({ i }: { i: number }) {
         <>
           {/* a ridge tent: two sloping sides, a closed back, an open door with tied-back flaps */}
           {[-1, 1].map((sx) => (
-            <mesh key={sx} geometry={BOX} material={cloth} position={[sx * 0.52, 0.62, 0]} rotation-z={sx * -0.72} scale={[0.04, 1.55, 2.4]} castShadow receiveShadow />
+            <mesh key={sx} geometry={BOX} material={cloth} position={[sx * 0.52, 0.62, 0]} rotation-z={sx * 0.72} scale={[0.04, 1.55, 2.4]} castShadow receiveShadow />
           ))}
           <mesh position={[0, 0, -1.18]} material={cloth} castShadow>
             <shapeGeometry args={[TRI]} />
@@ -305,6 +315,8 @@ function Tent({ i }: { i: number }) {
           <mesh position={[0, 1.07, 0]} geometry={BALL} material={mat('#ffffff', 0.5)} scale={[0.5, 0.06, 0.5]} />
         </>
       )}
+      {/* a little stool in the doorway */}
+      <mesh geometry={CYL} material={mat('#8a5a33', 0.9)} position={[0, 0.19 / t.s, 1.45]} scale={[0.2 / t.s, 0.38 / t.s, 0.2 / t.s]} castShadow />
       {/* pegs and guy lines */}
       {pegs.map(([px, pz], k) => (
         <group key={k}>
@@ -349,8 +361,8 @@ function Campfire() {
     smoke.current.children.forEach((c, i) => {
       const k = (t * 0.25 + i / 5) % 1;
       c.position.set(Math.sin(t * 0.7 + i) * 0.25 * k, 1.2 + k * 3.2, Math.cos(t * 0.5 + i) * 0.2 * k);
-      c.scale.setScalar(0.25 + k * 0.7);
-      ((c as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = 0.28 * (1 - k) * Math.min(1, k * 5);
+      c.scale.setScalar(0.2 + k * 0.45);
+      ((c as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = 0.18 * (1 - k) * Math.min(1, k * 5);
     });
   });
   return (
@@ -384,9 +396,9 @@ function Campfire() {
       <group position={[0, 0, 0]}>
         {[0, 1, 2].map((k) => {
           const a = (k / 3) * Math.PI * 2 + 0.4;
-          return <mesh key={k} geometry={CYL} material={mat('#4a4a4a', 0.5)} position={[Math.cos(a) * 0.55, 0.75, Math.sin(a) * 0.55]} rotation={[Math.sin(a) * 0.55, 0, -Math.cos(a) * 0.55]} scale={[0.025, 1.75, 0.025]} />;
+          return <Leg key={k} x={Math.cos(a) * 0.95} z={Math.sin(a) * 0.95} top={[0, 1.45, 0]} r={0.025} color="#4a4a4a" />;
         })}
-        <mesh geometry={CYL} material={mat('#3a3a3a', 0.4)} position={[0, 1.08, 0]} scale={[0.008, 0.45, 0.008]} />
+        <mesh geometry={CYL} material={mat('#3a3a3a', 0.4)} position={[0, 1.22, 0]} scale={[0.008, 0.45, 0.008]} />
         <mesh position={[0, 0.78, 0]} material={mat('#2f2f35', 0.35)} castShadow>
           <cylinderGeometry args={[0.24, 0.2, 0.3, 14]} />
         </mesh>
@@ -613,7 +625,7 @@ function HillTop() {
       <group position={[TELESCOPE.x, ty, TELESCOPE.z]} rotation-y={TELESCOPE.rot} name="camp-telescope">
         {[0, 1, 2].map((k) => {
           const a = (k / 3) * Math.PI * 2;
-          return <mesh key={k} geometry={CYL} material={mat('#3a3a3a', 0.4)} position={[Math.cos(a) * 0.22, 0.5, Math.sin(a) * 0.22]} rotation={[Math.sin(a) * 0.4, 0, -Math.cos(a) * 0.4]} scale={[0.02, 1.05, 0.02]} />;
+          return <Leg key={k} x={Math.cos(a) * 0.4} z={Math.sin(a) * 0.4} top={[0, 1.0, 0]} r={0.02} color="#3a3a3a" />;
         })}
         <group position={[0, 1.02, 0]} rotation-x={-0.35}>
           <mesh geometry={CYL} material={mat('#2f5fa8', 0.35)} rotation-x={Math.PI / 2} scale={[0.07, 0.8, 0.07]} castShadow />
@@ -670,15 +682,16 @@ function CliffRocks() {
     const rnd = mulberry32(77);
     const p: Piece[] = [];
     const put = (x: number, z: number) => {
-      const s = 1.2 + rnd() * 2.6;
-      const y = ground(x, z) - s * 0.35;
+      const s = 1.0 + rnd() * 2.0;
+      // the lowest ground under the boulder, so it never hangs off the steep face
+      const y = Math.min(ground(x, z), ground(x - s, z), ground(x + s, z), ground(x, z - s), ground(x, z + s)) - s * 0.25;
       const c = ['#8f8a80', '#a49e92', '#7d776c', '#9a9488'][Math.floor(rnd() * 4)];
       p.push({ geo: SLAB, color: c, pos: [x, y, z], scale: [s * (1 + rnd() * 0.6), s * (0.7 + rnd() * 0.5), s * (0.9 + rnd() * 0.5)], rot: [rnd() * 0.5, rnd() * Math.PI, rnd() * 0.4] });
     };
     // the west cliff face, beside the camp
-    for (let i = 0; i < 70; i++) put(WORLD_BOX.x0 - 0.5 - rnd() * 9, CAMP.z - CAMP.rz * 1.2 + rnd() * CAMP.rz * 2.4);
+    for (let i = 0; i < 45; i++) put(WORLD_BOX.x0 + 1 - rnd() * 4, CAMP.z - CAMP.rz * 1.2 + rnd() * CAMP.rz * 2.4);
     // the south cliff face
-    for (let i = 0; i < 70; i++) put(CAMP.x - CAMP.rx * 1.2 + rnd() * CAMP.rx * 2.4, WORLD_BOX.z1 + 0.5 + rnd() * 9);
+    for (let i = 0; i < 45; i++) put(CAMP.x - CAMP.rx * 1.2 + rnd() * CAMP.rx * 2.4, WORLD_BOX.z1 - 1 + rnd() * 4);
     return mergeColored(p);
   }, []);
   return <mesh geometry={geo} material={VC_MAT} castShadow receiveShadow />;
@@ -798,9 +811,9 @@ function stand(kind: 'marsh' | 'rest' | 'scope', i = 0) {
   }
   if (kind === 'rest') {
     const t0 = TENTS[i];
-    // just inside the door
-    const x = t0.x + Math.sin(t0.rot) * 0.55 * t0.s;
-    const z = t0.z + Math.cos(t0.rot) * 0.55 * t0.s;
+    // sitting in the doorway
+    const x = t0.x + Math.sin(t0.rot) * 1.45 * t0.s;
+    const z = t0.z + Math.cos(t0.rot) * 1.45 * t0.s;
     return { x, z, facing: t0.rot };
   }
   const x = TELESCOPE.x - Math.sin(TELESCOPE.rot) * 0.7;
