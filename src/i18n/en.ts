@@ -420,7 +420,7 @@ export const en = {
     scope: 'Wow! From the hill you can see the waterfall, the bridge and the whole forest!',
     canoe: 'Get in the canoe 🛶',
     canoeOut: 'Get out of the canoe',
-    canoeStart: 'Paddle anywhere on the pond and the river! Glide through the glowing lotus flowers 🪷',
+    canoeStart: 'Kwek the duckling hops aboard! 🐥 Paddle anywhere on the pond and the river, through the glowing lotus flowers 🪷',
     lotus: (n: number, total: number) => `Lotus ${n}/${total}`,
     lotusAll: 'You found every lotus! What a great paddler!',
     rapidsTitle: 'Rapids run done! 🌊',
