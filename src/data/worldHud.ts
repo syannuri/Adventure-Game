@@ -28,6 +28,17 @@ import { deliveryStatus, deliveryTarget } from '../components/gameplay/sidequest
 import { ropeStatus } from '../components/gameplay/sidequests/PartyRope';
 import { fishStatus } from '../components/gameplay/sidequests/Fishing';
 import type { ForestStage } from '../systems/store';
+import { FOREST_PLACES } from '../components/worlds/EnchantedForest/places';
+
+export interface MapPlace {
+  id: string;
+  x: number;
+  z: number;
+  icon: string;
+  color: string;
+  name: () => string;
+  desc: () => string;
+}
 
 export interface WorldHud {
   index: number;
@@ -53,6 +64,8 @@ export interface WorldHud {
     /** a second, side-activity target (e.g. where the jeep delivery goes next) */
     marker?: () => { x: number; z: number } | null;
     landmarks: { x: number; z: number; r: number; fill: string }[];
+    /** named places, shown (and tappable) on the big map */
+    places?: MapPlace[];
   };
   objective: () => Objective;
   hint: () => string;
@@ -80,6 +93,7 @@ export const WORLD_HUD: Record<string, WorldHud> = {
       rect: { x0: Forest.WORLD_BOX.x0 - 2, x1: Forest.WORLD_BOX.x1 + 2, z0: Forest.WORLD_BOX.z0 - 2, z1: Forest.WORLD_BOX.z1 + 2, fill: '#a9d995' },
       areas: [Forest.WILD, Forest.GIANT, Forest.VALLEY, { x: Forest.PARK.x - 14, z: Forest.PARK.z - 6, r: 30 }, { x: Forest.PARK.x + 14, z: Forest.PARK.z - 6, r: 30 }, { x: Forest.PARK.x, z: Forest.PARK.z + 10, r: 30 }, { x: Forest.HIPPO.x - 20, z: Forest.HIPPO.z, r: 30 }, { x: Forest.HIPPO.x + 20, z: Forest.HIPPO.z, r: 30 }, { x: Forest.CAMP.x, z: Forest.CAMP.z, r: Forest.CAMP.rx }],
       marker: deliveryTarget,
+      places: FOREST_PLACES,
       lines: [
         { pts: Forest.STREAM.filter((_, i) => i % 4 === 0).map((p) => [p.x, p.z] as [number, number]), color: '#7fd0e0', width: Forest.STREAM_HALF * 2 },
         { pts: Forest.TRAIL, color: '#bfe6a8', width: 7 },

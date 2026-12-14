@@ -30,6 +30,7 @@ import { BugCatch } from '../../gameplay/sidequests/BugCatch';
 import { RootRun } from '../../gameplay/sidequests/RootRun';
 import { Circuit } from './Circuit';
 import { Camp } from './Camp';
+import { Signposts } from './Signposts';
 import { HorseRace } from '../../gameplay/sidequests/horse/HorseRace';
 import { NightFestival } from '../../gameplay/sidequests/NightFestival';
 import { KikiGarage } from '../../gameplay/sidequests/KikiGarage';
@@ -108,6 +109,7 @@ export function EnchantedForest() {
       <InstanceCuller />
       <Terrain low={!high} />
       <Camp />
+      <Signposts />
       <Trees shadows={high} />
       <Vegetation quality={quality} />
       <GroundDetail quality={quality} />
