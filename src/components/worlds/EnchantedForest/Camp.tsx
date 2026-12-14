@@ -24,8 +24,11 @@ import { rewardAcorns } from '../../gameplay/shop/KikiShopQuest';
 import { mergeColored, type Piece } from '../../../utils/mergeColored';
 import { mulberry32 } from '../../../utils/math';
 import { Canoe } from './Canoe';
+import { Rapids } from './Rapids';
 import {
+  campWaterDist,
   BRIDGE,
+  BRIDGE2,
   bridgeDeck,
   CAMP,
   CAMP_FALL,
@@ -88,7 +91,7 @@ export const camp = {
 
 // ------------------------------------------------------------------ river, waterfall and pond
 
-function waterMat() {
+export function waterMat() {
   return new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -210,25 +213,25 @@ function Waterfall() {
 
 // ------------------------------------------------------------------ the bridge
 
-function Bridge() {
+function Bridge({ b = BRIDGE, name = 'camp-bridge' }: { b?: typeof BRIDGE; name?: string }) {
   const planks = useMemo(() => {
-    const n = 22;
+    const n = Math.round(b.len * 3);
     return Array.from({ length: n }, (_, i) => {
       const f = -1 + (i / (n - 1)) * 2;
-      const d = bridgeDeck(f);
-      const d2 = bridgeDeck(Math.min(1, f + 0.05));
-      const d1 = bridgeDeck(Math.max(-1, f - 0.05));
+      const d = bridgeDeck(f, b);
+      const d2 = bridgeDeck(Math.min(1, f + 0.05), b);
+      const d1 = bridgeDeck(Math.max(-1, f - 0.05), b);
       const tilt = Math.atan2(d2.y - d1.y, Math.hypot(d2.x - d1.x, d2.z - d1.z));
-      return { ...d, tilt, i };
+      return { ...d, tilt, i, n };
     });
-  }, []);
-  const posts = useMemo(() => [-1, -0.5, 0, 0.5, 1].map((f) => bridgeDeck(f)), []);
-  const h = BRIDGE.heading;
-  const side = (s: number, d: { x: number; z: number }) => ({ x: d.x + Math.cos(h) * s * (BRIDGE.half + 0.05), z: d.z - Math.sin(h) * s * (BRIDGE.half + 0.05) });
+  }, [b]);
+  const posts = useMemo(() => [-1, -0.5, 0, 0.5, 1].map((f) => bridgeDeck(f, b)), [b]);
+  const h = b.heading;
+  const side = (s: number, d: { x: number; z: number }) => ({ x: d.x + Math.cos(h) * s * (b.half + 0.05), z: d.z - Math.sin(h) * s * (b.half + 0.05) });
   return (
-    <group name="camp-bridge">
+    <group name={name}>
       {planks.map((p) => (
-        <mesh key={'b' + p.i} geometry={BOX} material={mat(p.i % 2 ? WOOD : '#a8774a', 0.85)} position={[p.x, p.y - 0.05, p.z]} rotation={new THREE.Euler(-p.tilt, h, 0, 'YXZ')} scale={[BRIDGE.half * 2.1, 0.1, ((BRIDGE.len / 21) * 1.04) / Math.cos(p.tilt)]} castShadow />
+        <mesh key={'b' + p.i} geometry={BOX} material={mat(p.i % 2 ? WOOD : '#a8774a', 0.85)} position={[p.x, p.y - 0.05, p.z]} rotation={new THREE.Euler(-p.tilt, h, 0, 'YXZ')} scale={[b.half * 2.1, 0.1, ((b.len / (p.n - 1)) * 1.04) / Math.cos(p.tilt)]} castShadow />
       ))}
       {[-1, 1].map((s) =>
         posts.map((d, k) => {
@@ -245,12 +248,12 @@ function Bridge() {
       {[-1, 1].map((s) =>
         posts.slice(0, -1).map((d, k) => {
           const a = side(s, d);
-          const b = side(s, posts[k + 1]);
+          const c = side(s, posts[k + 1]);
           const ya = d.y + 0.82;
           const yb = posts[k + 1].y + 0.82;
-          const len = Math.hypot(b.x - a.x, yb - ya, b.z - a.z);
-          const mid = new THREE.Vector3((a.x + b.x) / 2, (ya + yb) / 2, (a.z + b.z) / 2);
-          const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(b.x - a.x, yb - ya, b.z - a.z).normalize());
+          const len = Math.hypot(c.x - a.x, yb - ya, c.z - a.z);
+          const mid = new THREE.Vector3((a.x + c.x) / 2, (ya + yb) / 2, (a.z + c.z) / 2);
+          const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(c.x - a.x, yb - ya, c.z - a.z).normalize());
           return <mesh key={'r' + s + k} geometry={CYL} material={mat(WOOD)} position={mid} quaternion={q} scale={[0.05, len, 0.05]} />;
         }),
       )}
@@ -534,6 +537,10 @@ function PathLanterns() {
         if (l < 6) continue;
         const nx = -(bz - az) / l;
         const nz = (bx - ax) / l;
+        const lx = (ax + bx) / 2 + nx * 1.7 * (i % 2 ? 1 : -1);
+        const lz = (az + bz) / 2 + nz * 1.7 * (i % 2 ? 1 : -1);
+        // not on a bridge or in the water
+        if (campWaterDist(lx, lz) < RIVER_HALF + 1) continue;
         out.push({ x: (ax + bx) / 2 + nx * 1.7 * (i % 2 ? 1 : -1), z: (az + bz) / 2 + nz * 1.7 * (i % 2 ? 1 : -1) });
       }
     }
@@ -871,7 +878,7 @@ export function Camp() {
         onInteract: () => start('scope'),
       }),
     ];
-    (window as unknown as { __anettCamp: unknown }).__anettCamp = { camp, start, TENTS, CAMPFIRE, TELESCOPE, BRIDGE, CAMP };
+    (window as unknown as { __anettCamp: unknown }).__anettCamp = { camp, start, TENTS, CAMPFIRE, TELESCOPE, BRIDGE, BRIDGE2, CAMP };
     return () => {
       offs.forEach((o) => o());
       if (camp.act) {
@@ -903,6 +910,8 @@ export function Camp() {
         <River />
         <Waterfall />
         <Bridge />
+        <Bridge b={BRIDGE2} name="camp-bridge-2" />
+        <Rapids />
         {TENTS.map((_, i) => (
           <Tent key={i} i={i} />
         ))}

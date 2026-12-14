@@ -589,16 +589,19 @@ export const POND_Y = -0.55;
 /** a tall rock outcrop at the camp's north-west corner */
 export const CAMP_ROCK = { x: -124, z: 74, r: 6, h: 8 };
 /** the trail from the Party Field to the camp's gate, and the camp's own footpaths */
-export const CAMP_GATE = { x: -66, z: 72, rot: -0.75 };
+export const CAMP_GATE = { x: -57, z: 63, rot: -0.75 };
 export const CAMP_PATHS: [number, number][][] = [
   [
     [-33, 39],
     [-42, 49],
     [-52, 58],
-    [-60, 66],
-    [-66, 72],
-    [-76, 79],
-    [-84, 83],
+    [-60, 65.5],
+    [-66.1, 69.2],
+    // over the second bridge (the rapids river)
+    [-67.6, 71.6],
+    [-73.6, 80.8],
+    [-76.5, 84],
+    [-83.5, 85.5],
   ],
   // campfire -> over the bridge -> up the hill
   [
@@ -668,6 +671,106 @@ export const BRIDGE = (() => {
   const q = riverQuery(-97.8, 102.4);
   return { x: q.x, z: q.z, heading: Math.atan2(q.dz, -q.dx), len: 7.4, half: 0.95, rise: 1.25 };
 })();
+
+// --------------------------------------------------------------------- the rapids river
+/**
+ * Sungai Jeram: out of the pond, north along the camp's east side, under the trail's second bridge
+ * and west past the tents to the lower lake by the rock. It drops a little over two metres on the
+ * way, at four rapids with white water and boulders.
+ */
+export const RAPIDS_RIVER: [number, number][] = chaikin(
+  [
+    [-66, 114],
+    [-62, 109],
+    [-61, 101],
+    [-61.5, 93],
+    [-63, 86],
+    [-65.5, 80.5],
+    [-70.5, 76],
+    [-77, 73],
+    [-86, 71.5],
+    [-95, 71],
+    [-103, 71.5],
+    [-110.5, 72.5],
+  ],
+  3,
+);
+const RAPIDS_S: number[] = RAPIDS_RIVER.map(() => 0);
+for (let i = 0; i < RAPIDS_RIVER.length; i++) RAPIDS_S[i] = i === 0 ? 0 : RAPIDS_S[i - 1] + Math.hypot(RAPIDS_RIVER[i][0] - RAPIDS_RIVER[i - 1][0], RAPIDS_RIVER[i][1] - RAPIDS_RIVER[i - 1][1]);
+export const RAPIDS_LEN = RAPIDS_S[RAPIDS_S.length - 1];
+/** the four rapids (from .. to, metres along the river) and how far the water drops at each */
+export const RAPIDS = [
+  [0.15, 0.24, 0.45],
+  [0.33, 0.42, 0.5],
+  [0.62, 0.71, 0.6],
+  [0.8, 0.89, 0.65],
+].map(([a, b, drop]) => ({ s0: a * RAPIDS_LEN, s1: b * RAPIDS_LEN, drop }));
+/** the lower lake where the rapids river ends */
+export const LOW_POOL = { x: -112.5, z: 73, r: 5.5 };
+export const LOW_POOL_Y = POND_Y - RAPIDS.reduce((a, r) => a + r.drop, 0);
+/** the rapids river's water surface, s metres down from the pond */
+export function rapidsLevel(s: number) {
+  let y = POND_Y;
+  for (const r of RAPIDS) y -= r.drop * smoothstep(r.s0, r.s1, s);
+  return y;
+}
+/** 0..1: how wild the water is (in a rapid) */
+export function rapidsWild(s: number) {
+  let w = 0;
+  for (const r of RAPIDS) w = Math.max(w, smoothstep(r.s0 - 1.5, r.s0 + 1, s) * (1 - smoothstep(r.s1 - 1, r.s1 + 2, s)));
+  return w;
+}
+export function rapidsQuery(x: number, z: number) {
+  let best = { d: Infinity, x: 0, z: 0, dx: 1, dz: 0, s: 0 };
+  for (let i = 0; i < RAPIDS_RIVER.length - 1; i++) {
+    const [ax, az] = RAPIDS_RIVER[i];
+    const [bx, bz] = RAPIDS_RIVER[i + 1];
+    const dx = bx - ax;
+    const dz = bz - az;
+    const l2 = dx * dx + dz * dz;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2));
+    const px = ax + dx * t;
+    const pz = az + dz * t;
+    const d = Math.hypot(x - px, z - pz);
+    if (d < best.d) {
+      const l = Math.sqrt(l2);
+      best = { d, x: px, z: pz, dx: dx / l, dz: dz / l, s: RAPIDS_S[i] + l * t };
+    }
+  }
+  return best;
+}
+/** boulders in the rapids (the canoe bumps off them), staggered so there is always a way through */
+export const RAPID_ROCKS = (() => {
+  const out: { x: number; z: number; r: number; y: number }[] = [];
+  RAPIDS.forEach((rp, k) => {
+    for (let j = 0; j < 4; j++) {
+      const s = rp.s0 + ((j + 0.5) / 4) * (rp.s1 - rp.s0);
+      let i = RAPIDS_S.findIndex((v) => v >= s);
+      if (i < 1) i = 1;
+      const [ax, az] = RAPIDS_RIVER[i - 1];
+      const [bx, bz] = RAPIDS_RIVER[i];
+      const l = Math.hypot(bx - ax, bz - az);
+      const t = (s - RAPIDS_S[i - 1]) / l;
+      const side = (j + k) % 2 ? 1 : -1;
+      const off = side * (0.75 + ((j * 7 + k * 3) % 3) * 0.12);
+      const x = ax + (bx - ax) * t + (-(bz - az) / l) * off;
+      const z = az + (bz - az) * t + ((bx - ax) / l) * off;
+      out.push({ x, z, r: 0.38 + ((j + k) % 3) * 0.08, y: rapidsLevel(s) });
+    }
+  });
+  return out;
+})();
+/** the second bridge, where the trail crosses the rapids river */
+export const BRIDGE2 = (() => {
+  const q = rapidsQuery(-70.5, 76);
+  return { x: q.x, z: q.z, heading: Math.atan2(q.dz, -q.dx), len: 11, half: 0.95, rise: 1.0 };
+})();
+export const BRIDGES = [BRIDGE, BRIDGE2];
+/** how near (x, z) is to the water of either camp river (for keeping trees and tents off the banks) */
+export function campWaterDist(x: number, z: number) {
+  return Math.min(riverQuery(x, z).d, rapidsQuery(x, z).d, Math.hypot(x - LOW_POOL.x, z - LOW_POOL.z) - LOW_POOL.r + RIVER_HALF);
+}
+
 export const TENTS = [
   { x: -96, z: 80, color: '#ff8a3d', kind: 'a' as const, s: 1 },
   { x: -82.5, z: 79, color: '#4fb06a', kind: 'a' as const, s: 1 },
@@ -781,24 +884,31 @@ function nearestOnTrail(x: number, z: number) {
 export const inWild = (x: number, z: number, pad = 0) => Math.hypot(x - WILD.x, z - WILD.z) < WILD.r + pad;
 export const inValley = (x: number, z: number, pad = 0) => Math.hypot(x - VALLEY.x, z - VALLEY.z) < VALLEY.r + pad;
 
-/** the bridge's deck: a gentle arch of overlapping platforms */
-export function bridgeDeck(f: number) {
+/** a bridge's deck: a gentle arch of overlapping platforms */
+export function bridgeDeck(f: number, b: { x: number; z: number; heading: number; len: number; rise: number } = BRIDGE) {
   // f: -1 .. 1 along the bridge
-  const x = BRIDGE.x + Math.sin(BRIDGE.heading) * f * BRIDGE.len * 0.5;
-  const z = BRIDGE.z + Math.cos(BRIDGE.heading) * f * BRIDGE.len * 0.5;
-  const ends = Math.max(baseHeight(BRIDGE.x + Math.sin(BRIDGE.heading) * BRIDGE.len * 0.5, BRIDGE.z + Math.cos(BRIDGE.heading) * BRIDGE.len * 0.5), baseHeight(BRIDGE.x - Math.sin(BRIDGE.heading) * BRIDGE.len * 0.5, BRIDGE.z - Math.cos(BRIDGE.heading) * BRIDGE.len * 0.5));
-  return { x, z, y: ends + 0.12 + BRIDGE.rise * (1 - f * f) };
+  const sx = Math.sin(b.heading) * b.len * 0.5;
+  const sz = Math.cos(b.heading) * b.len * 0.5;
+  // the deck leans from one bank's height to the other's
+  const ends = lerp(baseHeight(b.x - sx, b.z - sz), baseHeight(b.x + sx, b.z + sz), (f + 1) / 2);
+  return { x: b.x + sx * f, z: b.z + sz * f, y: ends + 0.12 + b.rise * (1 - f * f) };
 }
-export const BRIDGE_PLATFORMS: Platform[] = Array.from({ length: 15 }, (_, i) => {
-  const d = bridgeDeck(-1 + (i / 14) * 2);
-  return { x: d.x, z: d.z, r: BRIDGE.half, top: d.y };
+export const BRIDGE_PLATFORMS: Platform[] = BRIDGES.flatMap((b) => {
+  const n = Math.round(b.len * 2);
+  return Array.from({ length: n + 1 }, (_, i) => {
+    const d = bridgeDeck(-1 + (i / n) * 2, b);
+    return { x: d.x, z: d.z, r: b.half, top: d.y };
+  });
 });
 function player_onBridge(x: number, z: number) {
-  const dx = x - BRIDGE.x;
-  const dz = z - BRIDGE.z;
-  const along = dx * Math.sin(BRIDGE.heading) + dz * Math.cos(BRIDGE.heading);
-  const across = dx * Math.cos(BRIDGE.heading) - dz * Math.sin(BRIDGE.heading);
-  return Math.abs(along) < BRIDGE.len * 0.5 && Math.abs(across) < BRIDGE.half;
+  return BRIDGES.some((b) => {
+    const dx = x - b.x;
+    const dz = z - b.z;
+    if (Math.abs(dx) > 6 || Math.abs(dz) > 6) return false;
+    const along = dx * Math.sin(b.heading) + dz * Math.cos(b.heading);
+    const across = dx * Math.cos(b.heading) - dz * Math.sin(b.heading);
+    return Math.abs(along) < b.len * 0.5 && Math.abs(across) < b.half;
+  });
 }
 export const MAIN_R = S(40);
 const ROAD_ROOM = 3.6;
@@ -1040,6 +1150,12 @@ export function streamAt(s: number) {
 export function brookLevel(x: number, z: number) {
   return baseHeight(x, z) - 0.1;
 }
+/** a water channel at `level`, `half` wide, `deep` deep in the middle, with banks up to the ground */
+function carveChannel(h: number, level: number, d: number, half: number, deep: number) {
+  if (d <= half) return Math.min(h, level - 0.15 - deep * (1 - (d / half) ** 2));
+  const bank = 1.4 + Math.max(0, h - level) * 1.1;
+  return Math.min(h, lerp(level - 0.15, h, smoothstep(half, half + bank, d)));
+}
 export function terrainHeight(x: number, z: number) {
   let h = baseHeight(x, z);
   // the brook by the stable: a shallow channel with soft banks, a little deeper in the pool
@@ -1060,6 +1176,11 @@ export function terrainHeight(x: number, z: number) {
       const bed = h - 0.15 - 0.45 * (1 - k * k);
       h = rq.d <= RIVER_HALF ? bed : lerp(h - 0.15, h, smoothstep(RIVER_HALF, RIVER_HALF + 1.4, rq.d));
     }
+    // the rapids river cuts down into the ground as it drops (wider banks where it is deeper)
+    const pq = rapidsQuery(x, z);
+    if (pq.d < RIVER_HALF + 6) h = carveChannel(h, rapidsLevel(pq.s), pq.d, RIVER_HALF, 0.5);
+    const lp = Math.hypot(x - LOW_POOL.x, z - LOW_POOL.z);
+    if (lp < LOW_POOL.r + 7) h = carveChannel(h, LOW_POOL_Y, lp, LOW_POOL.r, 0.7);
   }
   const q = streamQuery(x, z);
   if (!q || q.d > STREAM_HALF + 1.8) return h;
@@ -1413,7 +1534,7 @@ export const WILD_TREES = genWildTrees();
 /** is (x, z) clear of the camp's paths, river, tents, campfire, hill top, pond and rock (by r)? */
 const clearInCamp = (x: number, z: number, r: number) =>
   distToCampPath(x, z) > CAMP_PATH_HALF + 1.4 + r &&
-  riverQuery(x, z).d > RIVER_HALF + 1.2 + r &&
+  campWaterDist(x, z) > RIVER_HALF + 1.2 + r &&
   Math.hypot(x - CAMPFIRE.x, z - CAMPFIRE.z) > CAMPFIRE.r + 6 + r &&
   Math.hypot(x - CAMP_HILL.x, z - CAMP_HILL.z) > 7 + r &&
   Math.hypot(x - CAMP_POND.x, z - CAMP_POND.z) > CAMP_POND.r + 2.5 + r &&
@@ -1521,7 +1642,7 @@ function campScatter(seed: number, count: number, gap = 0, rocky = false) {
     }
     if (x < WORLD_BOX.x0 || z > WORLD_BOX.z1) continue;
     if (distToCampPath(x, z) < CAMP_PATH_HALF + 0.2 + gap) continue;
-    if (riverQuery(x, z).d < RIVER_HALF + 0.3 + gap) continue;
+    if (campWaterDist(x, z) < RIVER_HALF + 0.3 + gap) continue;
     if (Math.hypot(x - CAMPFIRE.x, z - CAMPFIRE.z) < CAMPFIRE.r + 1 + gap) continue;
     if (Math.hypot(x - CAMP_POND.x, z - CAMP_POND.z) < CAMP_POND.r + 0.5 + gap) continue;
     if (TENTS.some((t) => Math.hypot(x - t.x, z - t.z) < 2.6 * t.s + gap)) continue;
@@ -1682,5 +1803,5 @@ export function buildForestPhysics(): WorldPhysics {
     { x: CAMP_POND.x, z: CAMP_POND.z, r: CAMP_POND.r - 1.0, water: true },
     { x: TELESCOPE.x, z: TELESCOPE.z, r: 0.35 },
   ];
-  return { height: terrainHeight, colliders, platforms: [...PLATFORMS, ...LILY_PLATFORMS, ...SPRING_PLATFORMS, ...PIER_PLATFORMS, ...COURSE_PLATFORMS, ...BRIDGE_PLATFORMS], boundaryRadius: MAIN_R, clampBounds: clampForestBounds, surfaceAt: (x, z) => (Math.abs(x - BRIDGE.x) < 5 && Math.abs(z - BRIDGE.z) < 5 && player_onBridge(x, z) ? 'wood' : distToPath(x, z) < 1.6 || distToCampPath(x, z) < CAMP_PATH_HALF || distToCourse(x, z) < COURSE_HALF || distToRoad(x, z) < ROAD_HALF || (trackQuery(x, z, 1)?.d ?? 99) < TRACK_HALF ? 'dirt' : 'grass') };
+  return { height: terrainHeight, colliders, platforms: [...PLATFORMS, ...LILY_PLATFORMS, ...SPRING_PLATFORMS, ...PIER_PLATFORMS, ...COURSE_PLATFORMS, ...BRIDGE_PLATFORMS], boundaryRadius: MAIN_R, clampBounds: clampForestBounds, surfaceAt: (x, z) => (player_onBridge(x, z) ? 'wood' : distToPath(x, z) < 1.6 || distToCampPath(x, z) < CAMP_PATH_HALF || distToCourse(x, z) < COURSE_HALF || distToRoad(x, z) < ROAD_HALF || (trackQuery(x, z, 1)?.d ?? 99) < TRACK_HALF ? 'dirt' : 'grass') };
 }

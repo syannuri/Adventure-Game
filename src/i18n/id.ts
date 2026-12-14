@@ -227,6 +227,7 @@ export const id: Dict = {
     agility_star: { title: 'Bintang Ketangkasan', description: 'Menyelesaikan Lomba Ketangkasan bersama Kilau.' },
     happy_camper: { title: 'Anak Perkemahan', description: 'Memanggang marshmallow di api unggun perkemahan.' },
     river_paddler: { title: 'Pendayung Sungai', description: 'Mendayung kano melewati semua teratai bercahaya di kolam dan sungai.' },
+    rapids_rider: { title: 'Jagoan Jeram', description: 'Mendayung kano melewati keempat jeram sampai ke Telaga Bawah.' },
     kilau_bestie: { title: 'Sahabat Terbaik Kilau', description: 'Menyikat, memberi wortel, mengepang, dan memandikan Kilau.' },
     unicorn_champion: { title: 'Juara Pacuan Kuda', description: 'Menang Pacuan Kuda Pelangi bersama Kilau.' },
     slide_master: { title: 'Raja Seluncuran', description: 'Meluncur di ketiga seluncuran Taman Seluncur Permen.' },
@@ -423,6 +424,8 @@ export const id: Dict = {
     canoeStart: 'Dayung ke mana saja di kolam dan sungai! Lewati teratai yang bercahaya 🪷',
     lotus: (n: number, total: number) => `Teratai ${n}/${total}`,
     lotusAll: 'Semua teratai terkumpul! Kamu pendayung hebat!',
+    rapidsTitle: 'Arung jeram selesai! 🌊',
+    rapidsDone: (time: string, record: boolean) => `Dari kolam ke Telaga Bawah dalam ${time} detik${record ? ' — rekor baru!' : '!'}`,
   },
   agility: {
     title: 'Lomba Ketangkasan',
