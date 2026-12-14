@@ -53,6 +53,7 @@ export function TogetherPanel({ onClose }: { onClose: () => void }) {
           ★
         </div>
         <p>{tt.connecting}</p>
+        {net.role === 'guest' && <p className="tg-hint">{tt.connectingHint}</p>}
         <button className="btn ghost" onClick={() => leaveRoom()}>
           {tt.back}
         </button>

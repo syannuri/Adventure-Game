@@ -235,6 +235,11 @@ function hostOnLink(l: Link) {
     const m = raw as Msg;
     if (!m || typeof m !== 'object') return;
     if (m.k === 'hi') {
+      // the friend asks again (its first hello may have been lost): just welcome it again
+      if (id) {
+        l.send({ k: 'welcome', id, friends: roster() } satisfies Msg);
+        return;
+      }
       if (m.v !== PROTOCOL) {
         l.send({ k: 'old' } satisfies Msg);
         return;
@@ -411,11 +416,12 @@ function fail(why: NetError) {
 }
 
 // ------------------------------------------------------------------ public
-export async function hostRoom() {
+/** make a room (`fixed` picks the code: tests only) */
+export async function hostRoom(fixed?: string) {
   leaveRoom();
   useNet.setState({ status: 'connecting', error: null, role: 'host', friends: {}, code: null });
   for (let attempt = 0; attempt < 4; attempt++) {
-    const code = String(1000 + Math.floor(Math.random() * 9000));
+    const code = fixed ?? String(1000 + Math.floor(Math.random() * 9000));
     const t = makeTransport();
     transport = t;
     try {
@@ -453,12 +459,19 @@ export async function joinRoom(code: string) {
     l.onClose = () => {
       if (useNet.getState().status !== 'idle') fail('lost');
     };
-    l.send({ k: 'hi', v: PROTOCOL, ...profile() } satisfies Msg);
+    // say hello (again every second until the host answers: the first may arrive before it listens)
+    const hello = () => l.send({ k: 'hi', v: PROTOCOL, ...profile() } satisfies Msg);
+    hello();
+    const helloTimer = window.setInterval(() => {
+      if (transport !== t || useNet.getState().myId) return window.clearInterval(helloTimer);
+      hello();
+    }, 1000);
     startLoops();
-    // the host answers right away; no answer means something went wrong
+    // no answer at all means something went wrong
     window.setTimeout(() => {
+      window.clearInterval(helloTimer);
       if (transport === t && !useNet.getState().myId) fail('network');
-    }, 8000);
+    }, 12000);
   } catch (e) {
     if (transport !== t) return;
     transport = null;
