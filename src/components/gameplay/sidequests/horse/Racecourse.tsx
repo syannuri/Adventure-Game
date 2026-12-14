@@ -8,6 +8,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { mergeColored } from '../../../../utils/mergeColored';
 import { HEDGES, HIPPO_LANE, OVAL, OVAL_LEN, ovalAt, PADDOCK, SENA, STABLE, STAND, terrainHeight } from '../../../worlds/EnchantedForest/layout';
 import { CLOTHES, SPECIES, VillagerModel, type Parts, type Species } from '../../../worlds/EnchantedForest/Festival';
 import { getWorldPhysics, type CircleCollider } from '../../../../systems/physics';
@@ -21,6 +22,10 @@ const BOX = new THREE.BoxGeometry(1, 1, 1);
 const CYL = new THREE.CylinderGeometry(1, 1, 1, 12);
 const BALL = new THREE.SphereGeometry(1, 14, 10);
 const CONE = new THREE.ConeGeometry(1, 1, 12);
+/** little flowers, merged into one mesh per hedge / bed */
+const SMALL_BALL = new THREE.SphereGeometry(1, 6, 4);
+const STEM = new THREE.CylinderGeometry(1, 1, 1, 4);
+const FLOWER_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, emissive: '#ffffff', emissiveIntensity: 0.06 });
 const cache = new Map<string, THREE.MeshStandardMaterial>();
 function mat(color: string, rough = 0.6, emissive = 0, metal = 0) {
   const k = `${color}|${rough}|${emissive}|${metal}`;
@@ -119,7 +124,9 @@ function Hedge({ s }: { s: number }) {
   const w = OVAL.half * 2 + 0.4;
   const flowers = useMemo(() => {
     const rnd = mulberry32(Math.round(s * 7));
-    return Array.from({ length: 22 }, () => ({ x: (rnd() - 0.5) * (w - 0.3), z: (rnd() - 0.5) * 0.5, y: 0.5 + rnd() * 0.18, c: ['#ff8fc8', '#ffffff', '#ffd23f', '#c9a7ff'][Math.floor(rnd() * 4)] }));
+    return mergeColored(
+      Array.from({ length: 22 }, () => ({ geo: SMALL_BALL, pos: [(rnd() - 0.5) * (w - 0.3), 0.5 + rnd() * 0.18, (rnd() - 0.5) * 0.5] as [number, number, number], scale: 0.06, color: ['#ff8fc8', '#ffffff', '#ffd23f', '#c9a7ff'][Math.floor(rnd() * 4)] })),
+    );
   }, [s, w]);
   return (
     <group position={[p.x, y, p.z]} rotation-y={Math.atan2(p.dx, p.dz)} name="hedge">
@@ -128,9 +135,7 @@ function Hedge({ s }: { s: number }) {
       <mesh geometry={CYL} material={mat('#4fae4a', 0.9)} position={[0, 0.53, 0]} rotation-z={Math.PI / 2} scale={[0.3, w, 0.3]} castShadow />
       <mesh geometry={BOX} material={mat('#ffffff', 0.4)} position={[0, 0.06, 0.34]} scale={[w, 0.12, 0.06]} />
       <mesh geometry={BOX} material={mat('#ffffff', 0.4)} position={[0, 0.06, -0.34]} scale={[w, 0.12, 0.06]} />
-      {flowers.map((f, i) => (
-        <mesh key={i} geometry={BALL} material={mat(f.c, 0.6, 0.1)} position={[f.x, f.y, f.z]} scale={0.06} />
-      ))}
+      <mesh geometry={flowers} material={FLOWER_MAT} />
       {/* white wings at both ends guide the horses in */}
       {[1, -1].map((sx) => (
         <group key={sx} position={[sx * (w / 2 + 0.15), 0, 0]}>
@@ -768,7 +773,12 @@ function Infield() {
     return [-14, -2, 10].map((dx) => ({
       x: OVAL.cx + dx,
       z: OVAL.cz,
-      flowers: Array.from({ length: 26 }, () => ({ x: (rnd() - 0.5) * 6, z: (rnd() - 0.5) * 2.2, c: RAINBOW[Math.floor(rnd() * 7)] })),
+      flowers: mergeColored(
+        Array.from({ length: 26 }, () => ({ x: (rnd() - 0.5) * 6, z: (rnd() - 0.5) * 2.2, c: RAINBOW[Math.floor(rnd() * 7)] })).flatMap((f) => [
+          { geo: STEM, color: '#3f8f3a', pos: [f.x, 0.31, f.z] as [number, number, number], scale: [0.02, 0.3, 0.02] as [number, number, number] },
+          { geo: SMALL_BALL, color: f.c, pos: [f.x, 0.48, f.z] as [number, number, number], scale: 0.09 },
+        ]),
+      ),
     }));
   }, []);
   return (
@@ -776,12 +786,7 @@ function Infield() {
       {beds.map((b, i) => (
         <group key={i} position={[b.x, ground(b.x, b.z), b.z]}>
           <mesh geometry={BOX} material={mat('#7a5232', 0.95)} position={[0, 0.08, 0]} scale={[6.6, 0.16, 2.8]} receiveShadow />
-          {b.flowers.map((f, k) => (
-            <group key={k} position={[f.x, 0.16, f.z]}>
-              <mesh geometry={CYL} material={mat('#3f8f3a', 0.8)} position={[0, 0.15, 0]} scale={[0.02, 0.3, 0.02]} />
-              <mesh geometry={BALL} material={mat(f.c, 0.6, 0.08)} position={[0, 0.32, 0]} scale={0.09} />
-            </group>
-          ))}
+          <mesh geometry={b.flowers} material={FLOWER_MAT} />
         </group>
       ))}
       {/* a fountain with a little rainbow in the middle of the infield */}

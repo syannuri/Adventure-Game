@@ -80,13 +80,13 @@ export function Vegetation({ quality }: { quality: 'high' | 'low' }) {
     stem.translate(0, 0.17, 0);
     const petals: THREE.BufferGeometry[] = [];
     for (let i = 0; i < 5; i++) {
-      const p = new THREE.SphereGeometry(0.045, 6, 4);
+      const p = new THREE.SphereGeometry(0.045, 5, 2);
       p.scale(1, 0.35, 0.6);
       p.translate(0.05, 0, 0);
       p.rotateY((i / 5) * Math.PI * 2);
       petals.push(p);
     }
-    const center = new THREE.SphereGeometry(0.025, 5, 4);
+    const center = new THREE.SphereGeometry(0.025, 5, 2);
     petals.push(center);
     const petal = mergeGeometries(petals)!;
     petal.translate(0, 0.36, 0);

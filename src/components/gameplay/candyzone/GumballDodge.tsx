@@ -186,7 +186,7 @@ function Fence() {
         </mesh>
         <mesh position={[0, 1.45, 0]} castShadow>
           <sphereGeometry args={[0.7, 22, 16]} />
-          <meshPhysicalMaterial color="#ffffff" transmission={0.6} roughness={0.05} thickness={0.3} transparent opacity={0.55} />
+          <meshPhysicalMaterial color="#ffffff" roughness={0.05} clearcoat={1} transparent opacity={0.45} />
         </mesh>
         {Array.from({ length: 14 }, (_, k) => (
           <mesh key={k} position={[Math.cos(k * 2.4) * 0.35 * ((k % 3) / 3 + 0.4), 1.15 + (k % 4) * 0.15, Math.sin(k * 2.4) * 0.35 * ((k % 3) / 3 + 0.4)]}>

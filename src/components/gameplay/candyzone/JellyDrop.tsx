@@ -239,7 +239,7 @@ function fallRival(r: Racer, i: number) {
 function Tiles() {
   const refs = useRef<(THREE.Group | null)[]>([]);
   const geo = useMemo(() => new THREE.CylinderGeometry(TILE_R, TILE_R * 0.92, 0.5, 6), []);
-  const mats = useMemo(() => TILES.map((t) => new THREE.MeshPhysicalMaterial({ color: t.color, roughness: 0.15, transmission: 0.25, thickness: 0.5, clearcoat: 1, emissive: t.color, emissiveIntensity: 0.12 })), []);
+  const mats = useMemo(() => TILES.map((t) => new THREE.MeshPhysicalMaterial({ color: t.color, roughness: 0.15, clearcoat: 1, emissive: t.color, emissiveIntensity: 0.12 })), []);
   useFrame(({ clock }) => {
     const time = clock.elapsedTime;
     TILES.forEach((t, i) => {

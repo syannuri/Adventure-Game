@@ -72,7 +72,7 @@ function HoneyJar() {
     <group>
       <mesh castShadow>
         <cylinderGeometry args={[0.15, 0.13, 0.3, 24]} />
-        <meshPhysicalMaterial color="#ffb21f" roughness={0.15} transmission={0.4} thickness={0.3} emissive="#ff9a00" emissiveIntensity={0.25} />
+        <meshPhysicalMaterial color="#ffb21f" roughness={0.15} clearcoat={1} emissive="#ff9a00" emissiveIntensity={0.25} />
       </mesh>
       <mesh position={[0, 0.17, 0]}>
         <cylinderGeometry args={[0.165, 0.165, 0.06, 24]} />
@@ -111,7 +111,7 @@ function SugarCrystals() {
       {bits.map(([x, y, z, r, a], i) => (
         <mesh key={i} position={[x, y, z]} rotation={[a, a * 1.7, a * 0.5]} castShadow>
           <octahedronGeometry args={[r]} />
-          <meshPhysicalMaterial color={i % 2 ? '#ffd6ea' : '#ffffff'} roughness={0.05} transmission={0.3} thickness={0.2} emissive="#ffffff" emissiveIntensity={0.25} />
+          <meshPhysicalMaterial color={i % 2 ? '#ffd6ea' : '#ffffff'} roughness={0.05} clearcoat={1} emissive="#ffffff" emissiveIntensity={0.25} />
         </mesh>
       ))}
     </group>

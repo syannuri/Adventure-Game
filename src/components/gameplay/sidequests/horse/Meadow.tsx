@@ -286,7 +286,7 @@ function Flowers() {
   return (
     <>
       <instancedMesh ref={heads} args={[undefined, undefined, FLOWERS]} frustumCulled={false}>
-        <sphereGeometry args={[1, 8, 6]} />
+        <sphereGeometry args={[1, 6, 3]} />
         <meshStandardMaterial roughness={0.6} />
       </instancedMesh>
       <instancedMesh ref={stems} args={[undefined, undefined, FLOWERS]} frustumCulled={false}>

@@ -111,7 +111,7 @@ function Jar({ k }: { k: number }) {
     <group position={[jar.x, y, jar.z]}>
       <mesh position={[0, JAR_H / 2, 0]}>
         <cylinderGeometry args={[0.36, 0.33, JAR_H, 32, 1, true]} />
-        <meshPhysicalMaterial color="#ffffff" roughness={0.05} transmission={0.85} thickness={0.05} transparent opacity={0.45} side={THREE.DoubleSide} depthWrite={false} />
+        <meshPhysicalMaterial color="#ffffff" roughness={0.05} clearcoat={1} transparent opacity={0.3} side={THREE.DoubleSide} depthWrite={false} />
       </mesh>
       <mesh position={[0, 0.02, 0]}>
         <cylinderGeometry args={[0.33, 0.33, 0.04, 32]} />
@@ -194,7 +194,7 @@ function Furniture({ solved }: { solved: boolean }) {
         <group position={[0, 1.9, 0]}>
           <mesh position={[0, 0.55, 0]}>
             <sphereGeometry args={[0.85, 32, 20, 0, Math.PI * 2, 0, Math.PI * 0.62]} />
-            <meshPhysicalMaterial color="#ffffff" roughness={0.05} transmission={0.9} transparent opacity={0.35} depthWrite={false} />
+            <meshPhysicalMaterial color="#ffffff" roughness={0.05} clearcoat={1} transparent opacity={0.25} depthWrite={false} />
           </mesh>
           {gumballs.map((b, i) => (
             <mesh key={i} position={b.p}>

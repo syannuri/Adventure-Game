@@ -20,6 +20,7 @@ import { ACHIEVEMENTS } from '../../../data/achievements';
 import { tr } from '../../../i18n';
 import { rewardAcorns } from '../shop/KikiShopQuest';
 import { writeSave } from '../../../systems/save';
+import { FAR_VERTEX, onFarPlane } from '../../effects/farSky';
 
 export const RAINBOW = [
   { id: 'red', color: '#ff3b3b', x: 19.58, z: -5.4 },
@@ -255,14 +256,14 @@ function Rain() {
 /** a grey veil over the sky while it rains */
 function Clouds() {
   // drawn right after the sky dome and before everything else (opaque list, own blending), so it greys only the sky
-  const mat = useMemo(() => skyLayer(new THREE.MeshBasicMaterial({ color: '#8d98a6', opacity: 0, side: THREE.BackSide, fog: false })), []);
+  const mat = useMemo(() => skyLayer(onFarPlane(new THREE.MeshBasicMaterial({ color: '#8d98a6', opacity: 0, side: THREE.BackSide, fog: false }))), []);
   const ref = useRef<THREE.Mesh>(null!);
   useFrame(() => {
     mat.opacity = 0.7 * weather.amount;
     ref.current.visible = weather.amount > 0.01;
   });
   return (
-    <mesh ref={ref} material={mat} renderOrder={-4}>
+    <mesh ref={ref} material={mat} renderOrder={-4} frustumCulled={false}>
       <sphereGeometry args={[300, 24, 12]} />
     </mesh>
   );
@@ -324,7 +325,7 @@ function Rainbow({ lit }: { lit: string[] }) {
           uInner: { value: R - T },
           uWidth: { value: 2 * T },
         },
-        vertexShader: `varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+        vertexShader: `varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); ${FAR_VERTEX} }`,
         fragmentShader: `
           uniform vec3 uColors[7]; uniform float uLit[7]; uniform float uFade, uInner, uWidth; varying vec2 vP;
           void main(){
