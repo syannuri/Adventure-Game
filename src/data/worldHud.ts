@@ -46,6 +46,8 @@ export interface WorldHud {
     lines?: { pts: [number, number][]; color: string; width: number }[];
     /** radius of the main ground circle (default 42) */
     radius?: number;
+    /** the whole explorable world, drawn under everything (a slightly darker green) */
+    rect?: { x0: number; z0: number; x1: number; z1: number; fill: string };
     /** extra ground beyond the main circle (e.g. the festival valley) */
     areas?: { x: number; z: number; r: number }[];
     /** a second, side-activity target (e.g. where the jeep delivery goes next) */
@@ -75,12 +77,15 @@ export const WORLD_HUD: Record<string, WorldHud> = {
       paths: Forest.PATHS,
       pathColor: '#e7cd98',
       radius: Forest.MAIN_R + 2,
-      areas: [Forest.WILD, Forest.GIANT, Forest.VALLEY, { x: Forest.PARK.x - 14, z: Forest.PARK.z - 6, r: 30 }, { x: Forest.PARK.x + 14, z: Forest.PARK.z - 6, r: 30 }, { x: Forest.PARK.x, z: Forest.PARK.z + 10, r: 30 }, { x: Forest.HIPPO.x - 20, z: Forest.HIPPO.z, r: 30 }, { x: Forest.HIPPO.x + 20, z: Forest.HIPPO.z, r: 30 }],
+      rect: { x0: Forest.WORLD_BOX.x0 - 2, x1: Forest.WORLD_BOX.x1 + 2, z0: Forest.WORLD_BOX.z0 - 2, z1: Forest.WORLD_BOX.z1 + 2, fill: '#a9d995' },
+      areas: [Forest.WILD, Forest.GIANT, Forest.VALLEY, { x: Forest.PARK.x - 14, z: Forest.PARK.z - 6, r: 30 }, { x: Forest.PARK.x + 14, z: Forest.PARK.z - 6, r: 30 }, { x: Forest.PARK.x, z: Forest.PARK.z + 10, r: 30 }, { x: Forest.HIPPO.x - 20, z: Forest.HIPPO.z, r: 30 }, { x: Forest.HIPPO.x + 20, z: Forest.HIPPO.z, r: 30 }, { x: Forest.CAMP.x, z: Forest.CAMP.z, r: Forest.CAMP.rx }],
       marker: deliveryTarget,
       lines: [
         { pts: Forest.STREAM.filter((_, i) => i % 4 === 0).map((p) => [p.x, p.z] as [number, number]), color: '#7fd0e0', width: Forest.STREAM_HALF * 2 },
         { pts: Forest.TRAIL, color: '#bfe6a8', width: 7 },
         { pts: [[Forest.COURSE_A.x, Forest.COURSE_A.z], [Forest.COURSE_B.x, Forest.COURSE_B.z]], color: '#8a6040', width: Forest.COURSE_HALF * 2 },
+        ...Forest.CAMP_PATHS.map((p) => ({ pts: p, color: '#e7cd98', width: Forest.CAMP_PATH_HALF * 2.4 })),
+        { pts: Forest.CAMP_RIVER.filter((_, i) => i % 3 === 0), color: '#7fd0e0', width: Forest.RIVER_HALF * 2 },
         { pts: Forest.ROAD, color: '#bfe6a8', width: 9 },
         { pts: Forest.ROAD, color: '#d9b27a', width: Forest.ROAD_HALF * 2 },
         { pts: Forest.PARK_LANE, color: '#d9b27a', width: Forest.ROAD_HALF * 2 },
@@ -105,6 +110,11 @@ export const WORLD_HUD: Record<string, WorldHud> = {
         { x: Forest.PLAZA.x, z: Forest.PLAZA.z, r: 1.6, fill: '#ff6f91' },
         { x: Forest.STABLE.x, z: Forest.STABLE.z, r: 2.2, fill: '#c0563f' },
         { x: Forest.STAND.x, z: Forest.STAND.z, r: 3, fill: '#ffffff' },
+        { x: Forest.CAMP_POND.x, z: Forest.CAMP_POND.z, r: Forest.CAMP_POND.r, fill: '#7fd0e0' },
+        { x: Forest.CAMP_HILL.x, z: Forest.CAMP_HILL.z, r: 6, fill: '#8fcf62' },
+        { x: Forest.CAMP_ROCK.x, z: Forest.CAMP_ROCK.z, r: Forest.CAMP_ROCK.r, fill: '#9a9488' },
+        { x: Forest.CAMPFIRE.x, z: Forest.CAMPFIRE.z, r: 1.8, fill: '#ff7a2f' },
+        ...Forest.TENTS.map((t) => ({ x: t.x, z: t.z, r: 1.3 * t.s, fill: t.color })),
       ],
     },
     objective: () => {

@@ -73,6 +73,7 @@ function Minimap({ hud }: { hud: WorldHud }) {
     <div className="minimap" aria-label="map">
       <svg ref={svg} viewBox={`${-22} ${-22} 44 44`} width="100%" height="100%">
         <g ref={world}>
+          {hud.map.rect && <rect x={hud.map.rect.x0} y={hud.map.rect.z0} width={hud.map.rect.x1 - hud.map.rect.x0} height={hud.map.rect.z1 - hud.map.rect.z0} fill={hud.map.rect.fill} />}
           <circle cx={0} cy={0} r={hud.map.radius ?? MAP_R} fill={hud.map.ground} />
           {hud.map.areas?.map((a, i) => (
             <circle key={'a' + i} cx={a.x} cy={a.z} r={a.r} fill={hud.map.ground} />
