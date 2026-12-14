@@ -40,9 +40,6 @@ const SPEED = 2.4;
 const FAST = 3.4;
 /** the river's current (m/s, towards the pond) */
 const CURRENT = 0.45;
-/** Anet's hips above the seat for the seated pose */
-const HIP = 0.5;
-const SEAT_Y = 0.14;
 
 const inPond = (x: number, z: number) => Math.hypot(x - CAMP_POND.x, z - CAMP_POND.z) < CAMP_POND.r + 1.5;
 const inLowPool = (x: number, z: number) => Math.hypot(x - LOW_POOL.x, z - LOW_POOL.z) < LOW_POOL.r + 1.5;
@@ -193,79 +190,186 @@ function finishRun(time: number) {
 
 // ------------------------------------------------------------------ the boat
 
-const WOOD = new THREE.MeshStandardMaterial({ color: '#b07a48', roughness: 0.8 });
+const RED = new THREE.MeshStandardMaterial({ color: '#e8584f', roughness: 0.5 });
+const LINING = new THREE.MeshStandardMaterial({ color: '#c99561', roughness: 0.8 });
+const WOOD = new THREE.MeshStandardMaterial({ color: '#b07a48', roughness: 0.75 });
 const DARK = new THREE.MeshStandardMaterial({ color: '#6e4a2b', roughness: 0.85 });
-const HULL = new THREE.MeshStandardMaterial({ color: '#e8584f', roughness: 0.55, side: THREE.DoubleSide });
-const STRIPE = new THREE.MeshStandardMaterial({ color: '#fff4dc', roughness: 0.6 });
+const CREAM = new THREE.MeshStandardMaterial({ color: '#fff4dc', roughness: 0.6 });
 const BLADE = new THREE.MeshStandardMaterial({ color: '#ffd23f', roughness: 0.6 });
 
-/** a canoe hull: pointed at both ends, round underneath, open on top */
-function hullGeometry(len: number, beam: number, depth: number) {
-  const segL = 20;
-  const segR = 10;
+/**
+ * The canoe's shape. f runs 0 (stern) .. 1 (bow); a runs round the hull from the left gunwale
+ * (0) under the keel (pi/2) to the right gunwale (pi). The hull is a solid shell: a red outside,
+ * a wooden lining inside THICK further in, and the top edge closed between them.
+ */
+const LEN = 2.9;
+const BEAM = 0.5;
+const DEPTH = 0.48;
+const THICK = 0.03;
+const halfW = (f: number) => BEAM * Math.pow(Math.max(0, Math.sin(Math.PI * f)), 0.6);
+const depthAt = (f: number) => DEPTH * (0.62 + 0.38 * Math.sin(Math.PI * f));
+const sheer = (f: number) => 0.17 * Math.pow(Math.abs(2 * f - 1), 2.4);
+function hullPoint(f: number, a: number, inset: number, out = new THREE.Vector3()) {
+  const w = Math.max(0, halfW(f) - inset);
+  const d = Math.max(0, depthAt(f) - inset);
+  return out.set(-Math.cos(a) * w, sheer(f) - Math.pow(Math.sin(a), 0.75) * d, (f - 0.5) * LEN);
+}
+/** a grid surface over (f, a), facing outwards (or inwards for the lining) */
+function surface(f0: number, f1: number, a0: number, a1: number, inset: number, inward: boolean, nf = 28, na = 14) {
   const pos: number[] = [];
   const idx: number[] = [];
-  for (let i = 0; i <= segL; i++) {
-    const f = i / segL;
-    const z = (f - 0.5) * len;
-    const w = Math.pow(Math.sin(f * Math.PI), 0.7) * beam;
-    // the ends sweep up a little
-    const sheer = Math.pow(Math.abs(f - 0.5) * 2, 3) * 0.14;
-    const d = depth * (0.35 + 0.65 * Math.sin(f * Math.PI));
-    for (let j = 0; j <= segR; j++) {
-      const a = (j / segR) * Math.PI;
-      pos.push(-Math.cos(a) * w, sheer - Math.sin(a) * d, z);
+  const v = new THREE.Vector3();
+  for (let i = 0; i <= nf; i++)
+    for (let j = 0; j <= na; j++) {
+      hullPoint(f0 + ((f1 - f0) * i) / nf, a0 + ((a1 - a0) * j) / na, inset, v);
+      pos.push(v.x, v.y, v.z);
     }
+  for (let i = 0; i < nf; i++)
+    for (let j = 0; j < na; j++) {
+      const p = i * (na + 1) + j;
+      const q = p + na + 1;
+      idx.push(p, q, p + 1, p + 1, q, q + 1);
+    }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  // make sure it faces the right way: the outside's normal under the keel points down, the lining's up
+  const mid = Math.floor(nf / 2) * (na + 1) + Math.floor(na / 2);
+  const ny = g.attributes.normal.getY(mid);
+  if ((ny > 0) !== inward) {
+    for (let k = 0; k < idx.length; k += 3) [idx[k + 1], idx[k + 2]] = [idx[k + 2], idx[k + 1]];
+    g.setIndex(idx);
+    g.computeVertexNormals();
   }
-  for (let i = 0; i < segL; i++)
-    for (let j = 0; j < segR; j++) {
-      const a = i * (segR + 1) + j;
-      const b = a + segR + 1;
-      idx.push(a, b, a + 1, a + 1, b, b + 1);
-    }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setIndex(idx);
-  geo.computeVertexNormals();
-  return geo;
+  return g;
+}
+/** the flat strip along the top edge between the outside and the lining (one side) */
+function rimStrip(a: number) {
+  const pos: number[] = [];
+  const idx: number[] = [];
+  const v = new THREE.Vector3();
+  const n = 40;
+  for (let i = 0; i <= n; i++) {
+    const f = i / n;
+    hullPoint(f, a, 0, v);
+    pos.push(v.x, v.y, v.z);
+    hullPoint(f, a, THICK, v);
+    pos.push(v.x, v.y, v.z);
+    if (i < n) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+/** a tube along a curve of hull points */
+function hullTube(pts: THREE.Vector3[], r: number, closed = false) {
+  return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, closed), pts.length * 3, r, 6, closed);
+}
+/** the floor boards: a flat strip that follows the lining's width at that height */
+function floorGeometry(y: number) {
+  const pos: number[] = [];
+  const idx: number[] = [];
+  const n = 30;
+  let k = 0;
+  for (let i = 0; i <= n; i++) {
+    const f = 0.12 + (0.76 * i) / n;
+    const d = depthAt(f) - THICK;
+    const r = (sheer(f) - y) / d;
+    if (r >= 1) continue;
+    const a = Math.asin(Math.pow(Math.max(0, r), 1 / 0.75));
+    const w = Math.cos(a) * (halfW(f) - THICK) * 0.92;
+    const z = (f - 0.5) * LEN;
+    pos.push(-w, y, z, w, y, z);
+    if (k > 0) idx.push((k - 1) * 2, k * 2, (k - 1) * 2 + 1, (k - 1) * 2 + 1, k * 2, k * 2 + 1);
+    k++;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  if (g.attributes.normal.getY(0) < 0) {
+    for (let q = 0; q < idx.length; q += 3) [idx[q + 1], idx[q + 2]] = [idx[q + 2], idx[q + 1]];
+    g.setIndex(idx);
+    g.computeVertexNormals();
+  }
+  return g;
+}
+/** the little decks that close the hull at bow and stern */
+function deckGeometry(bow: boolean) {
+  const f0 = bow ? 1 : 0;
+  const f1 = bow ? 0.9 : 0.1;
+  const tip = hullPoint(f0, Math.PI / 2, 0);
+  const l = hullPoint(f1, 0, 0);
+  const r = hullPoint(f1, Math.PI, 0);
+  const lift = 0.006;
+  const pts = [new THREE.Vector3(0, sheer(f0) + lift, tip.z), new THREE.Vector3(l.x, l.y + lift, l.z), new THREE.Vector3(r.x, r.y + lift, r.z)];
+  const g = new THREE.BufferGeometry().setFromPoints(pts);
+  g.setIndex(bow ? [0, 2, 1] : [0, 1, 2]);
+  g.computeVertexNormals();
+  if (g.attributes.normal.getY(0) < 0) g.setIndex(bow ? [0, 1, 2] : [0, 2, 1]);
+  g.computeVertexNormals();
+  return g;
 }
 
+/** where Anet sits: the middle seat's top, and how far her hips are above her feet */
+const SEAT_TOP = 0.035;
+const SEAT_Z = -0.1;
+const HIP = 0.5;
+
 function Boat({ paddle }: { paddle: React.RefObject<THREE.Group | null> }) {
-  const hull = useMemo(() => hullGeometry(2.9, 0.48, 0.36), []);
-  const rim = useMemo(() => {
-    // the gunwale: a thin band following the top edge
-    const pts: THREE.Vector3[] = [];
-    for (let i = 0; i <= 40; i++) {
-      const f = i / 40;
-      const side = f < 0.5 ? 1 : -1;
-      const ff = f < 0.5 ? f * 2 : (1 - f) * 2;
-      const w = Math.pow(Math.sin(ff * Math.PI), 0.7) * 0.48;
-      pts.push(new THREE.Vector3(side * w, Math.pow(Math.abs(ff - 0.5) * 2, 3) * 0.14, (ff - 0.5) * 2.9));
-    }
-    return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 60, 0.028, 5, true);
+  const parts = useMemo(() => {
+    const outer = surface(0, 1, 0, Math.PI, 0, false);
+    const lining = surface(0, 1, 0, Math.PI, THICK, true);
+    const rims = [rimStrip(0), rimStrip(Math.PI)];
+    // the gunwale: a rounded wooden rail all along the top edge
+    const top: THREE.Vector3[] = [];
+    for (let i = 0; i <= 24; i++) top.push(hullPoint(i / 24, 0, THICK * 0.5).add(new THREE.Vector3(0, 0.012, 0)));
+    for (let i = 23; i >= 1; i--) top.push(hullPoint(i / 24, Math.PI, THICK * 0.5).add(new THREE.Vector3(0, 0.012, 0)));
+    const gunwale = hullTube(top, 0.026, true);
+    // the keel strip under the hull
+    const keel = hullTube(Array.from({ length: 21 }, (_, i) => hullPoint(0.02 + (0.96 * i) / 20, Math.PI / 2, -0.012)), 0.02);
+    // ribs inside the lining
+    const ribs = [0.22, 0.32, 0.42, 0.58, 0.68, 0.78].map((f) => hullTube(Array.from({ length: 13 }, (_, j) => hullPoint(f, 0.12 + ((Math.PI - 0.24) * j) / 12, THICK + 0.01)), 0.012));
+    // a cream band near the top of each side (painted on, just proud of the hull)
+    const bands = [surface(0.03, 0.97, 0.16, 0.3, -0.003, false, 40, 2), surface(0.03, 0.97, Math.PI - 0.3, Math.PI - 0.16, -0.003, false, 40, 2)];
+    const floor = floorGeometry(-DEPTH + 0.06);
+    const decks = [deckGeometry(true), deckGeometry(false)];
+    // seats: planks resting across the gunwales, exactly as wide as the hull there
+    const seats = [SEAT_Z, 0.9].map((z) => {
+      const f = z / LEN + 0.5;
+      return { z, w: halfW(f) * 2 - 0.02, y: sheer(f) + SEAT_TOP - 0.02 };
+    });
+    return { outer, lining, rims, gunwale, keel, ribs, bands, floor, decks, seats };
   }, []);
   return (
     <>
-      <mesh geometry={hull} material={HULL} castShadow />
-      <mesh geometry={rim} material={WOOD} />
-      {/* a white stripe on each side of the bow */}
-      {[1, -1].map((s) => (
-        <mesh key={s} position={[0, -0.08, 1.05 * s]} rotation-y={s > 0 ? 0 : Math.PI} material={STRIPE}>
-          <boxGeometry args={[0.7, 0.05, 0.05]} />
+      <mesh geometry={parts.outer} material={RED} castShadow />
+      <mesh geometry={parts.lining} material={LINING} />
+      {parts.rims.map((g, i) => (
+        <mesh key={'rim' + i} geometry={g} material={WOOD} />
+      ))}
+      <mesh geometry={parts.gunwale} material={WOOD} castShadow />
+      <mesh geometry={parts.keel} material={DARK} />
+      {parts.ribs.map((g, i) => (
+        <mesh key={'rib' + i} geometry={g} material={WOOD} />
+      ))}
+      {parts.bands.map((g, i) => (
+        <mesh key={'band' + i} geometry={g} material={CREAM} />
+      ))}
+      <mesh geometry={parts.floor} material={DARK} />
+      {parts.decks.map((g, i) => (
+        <mesh key={'deck' + i} geometry={g} material={WOOD} />
+      ))}
+      {parts.seats.map((st) => (
+        <mesh key={st.z} position={[0, st.y, st.z]} material={WOOD} castShadow>
+          <boxGeometry args={[st.w, 0.035, 0.24]} />
         </mesh>
       ))}
-      {/* the seats */}
-      {[-0.05, 0.85].map((z) => (
-        <mesh key={z} position={[0, SEAT_Y - 0.03, z]} material={WOOD}>
-          <boxGeometry args={[0.86, 0.04, 0.22]} />
-        </mesh>
-      ))}
-      {/* the floor boards */}
-      <mesh position={[0, -0.24, 0]} material={DARK}>
-        <boxGeometry args={[0.36, 0.02, 1.9]} />
-      </mesh>
       {/* the double paddle (it rolls from side to side as Anet paddles) */}
-      <group ref={paddle} position={[0, SEAT_Y + 0.5, 0.36]}>
+      <group ref={paddle} position={[0, SEAT_TOP + 0.48, SEAT_Z + 0.4]}>
         <mesh rotation-z={Math.PI / 2} material={DARK}>
           <cylinderGeometry args={[0.022, 0.022, 2.1, 6]} />
         </mesh>
@@ -541,7 +645,7 @@ export function Canoe() {
     // ------------------------------------------------ place the boat (bobbing, leaning into turns)
     // in the rapids she bucks over the waves (nose down the slope)
     const w = canoe.on ? canoe.wild : 0;
-    const y = waterY(canoe.x, canoe.z) + 0.18 + Math.sin(t * 1.6) * 0.025 + w * (Math.sin(t * 9) * 0.05 + Math.sin(t * 13.7) * 0.03);
+    const y = waterY(canoe.x, canoe.z) + 0.27 + Math.sin(t * 1.6) * 0.025 + w * (Math.sin(t * 9) * 0.05 + Math.sin(t * 13.7) * 0.03);
     boat.current.position.set(canoe.x, y, canoe.z);
     boat.current.rotation.set(Math.sin(t * 1.1) * 0.02 - canoe.speed * 0.012 + w * (0.08 + Math.sin(t * 8.3) * 0.07), canoe.heading, Math.sin(t * 1.3) * 0.025 - canoe.turn * 0.06 + w * Math.sin(t * 6.1) * 0.08 + canoe.bump * Math.sin(t * 30) * 0.15, 'YXZ');
     if (paddle.current) {
@@ -555,7 +659,7 @@ export function Canoe() {
     }
     if (canoe.on) {
       boat.current.updateMatrixWorld();
-      const seat = new THREE.Vector3(0, SEAT_Y, -0.05).applyMatrix4(boat.current.matrixWorld);
+      const seat = new THREE.Vector3(0, SEAT_TOP + 0.03, SEAT_Z).applyMatrix4(boat.current.matrixWorld);
       player.ride = { x: seat.x, y: seat.y - HIP, z: seat.z, facing: canoe.heading, pose: 'drive', phase: Math.sin(canoe.stroke) * 0.8 };
     }
   });
