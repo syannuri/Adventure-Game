@@ -24,6 +24,7 @@ import { ACHIEVEMENTS } from '../../../data/achievements';
 import { rewardAcorns } from '../../gameplay/shop/KikiShopQuest';
 import { angleDelta, damp } from '../../../utils/math';
 import { writeSave } from '../../../systems/save';
+import { Fish, Kwek, Wake } from './CanoeLife';
 import { CAMP_FALL, CAMP_POND, CAMP_RIVER, LOW_POOL, LOW_POOL_Y, POND_Y, RAPID_ROCKS, RAPIDS, RAPIDS_LEN, RAPIDS_RIVER, RIVER_HALF, rapidsLevel, rapidsQuery, rapidsWild, riverLevel, riverQuery, terrainHeight } from './layout';
 
 const g = () => useGame.getState();
@@ -318,6 +319,7 @@ function deckGeometry(bow: boolean) {
 const SEAT_TOP = 0.035;
 const SEAT_Z = -0.1;
 const HIP = 0.5;
+const FRONT_SEAT = 0.9;
 
 function Boat({ paddle }: { paddle: React.RefObject<THREE.Group | null> }) {
   const parts = useMemo(() => {
@@ -338,7 +340,7 @@ function Boat({ paddle }: { paddle: React.RefObject<THREE.Group | null> }) {
     const floor = floorGeometry(-DEPTH + 0.06);
     const decks = [deckGeometry(true), deckGeometry(false)];
     // seats: planks resting across the gunwales, exactly as wide as the hull there
-    const seats = [SEAT_Z, 0.9].map((z) => {
+    const seats = [SEAT_Z, FRONT_SEAT].map((z) => {
       const f = z / LEN + 0.5;
       return { z, w: halfW(f) * 2 - 0.02, y: sheer(f) + SEAT_TOP - 0.02 };
     });
@@ -498,6 +500,11 @@ export function Canoe() {
     };
   }, []);
   const tmp = useMemo(() => ({ x: 0, z: 0 }), []);
+  // Kwek sits on the front seat; it watches the leaping fish
+  const kwek = useMemo(() => {
+    const f = FRONT_SEAT / LEN + 0.5;
+    return { y: sheer(f) + SEAT_TOP - 0.02 + 0.0175, fish: { t: 0, x: 0, z: 0 } };
+  }, []);
   useFrame(({ clock }, raw) => {
     const dt = Math.min(raw, 1 / 20);
     const t = clock.elapsedTime;
@@ -667,7 +674,10 @@ export function Canoe() {
     <>
       <group ref={boat} name="camp-canoe">
         <Boat paddle={paddle} />
+        <Kwek c={canoe} y={kwek.y} z={FRONT_SEAT} fishNear={kwek.fish} />
       </group>
+      <Wake c={canoe} waterY={waterY} />
+      <Fish c={canoe} waterY={waterY} onLeap={(x, z) => Object.assign(kwek.fish, { t: performance.now(), x, z })} />
       {LOTUS.map((_, i) => (
         <Lotus key={i} i={i} />
       ))}

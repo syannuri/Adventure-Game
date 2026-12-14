@@ -421,7 +421,7 @@ export const id: Dict = {
     scope: 'Wah! Dari bukit kelihatan air terjun, jembatan, dan seluruh hutan!',
     canoe: 'Naik kano 🛶',
     canoeOut: 'Turun dari kano',
-    canoeStart: 'Dayung ke mana saja di kolam dan sungai! Lewati teratai yang bercahaya 🪷',
+    canoeStart: 'Kwek si bebek kecil ikut naik! 🐥 Dayung ke mana saja di kolam dan sungai, lewati teratai yang bercahaya 🪷',
     lotus: (n: number, total: number) => `Teratai ${n}/${total}`,
     lotusAll: 'Semua teratai terkumpul! Kamu pendayung hebat!',
     rapidsTitle: 'Arung jeram selesai! 🌊',
