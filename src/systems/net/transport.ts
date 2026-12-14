@@ -29,6 +29,14 @@ export interface Transport {
 
 const PREFIX = 'anet-magical-adventure-room-';
 
+/** a short diary of the last connection steps (window.__anettNetLog), to see why a join failed */
+export const netLog: string[] = [];
+function note(t: string) {
+  netLog.push(`${(performance.now() / 1000).toFixed(1)} ${t}`);
+  if (netLog.length > 60) netLog.shift();
+}
+if (typeof window !== 'undefined') (window as unknown as { __anettNetLog: string[] }).__anettNetLog = netLog;
+
 export function makeTransport(): Transport {
   const local = typeof location !== 'undefined' && new URLSearchParams(location.search).get('mp') === 'local';
   return local ? localTransport() : peerTransport();
@@ -37,6 +45,7 @@ export function makeTransport(): Transport {
 // ------------------------------------------------------------------ PeerJS (WebRTC)
 interface PjsConn {
   open: boolean;
+  peerConnection?: RTCPeerConnection | null;
   send(d: unknown): void;
   close(): void;
   on(ev: string, fn: (...a: unknown[]) => void): void;
@@ -47,6 +56,37 @@ interface PjsPeer {
   destroy(): void;
   reconnect(): void;
   destroyed: boolean;
+  disconnected: boolean;
+  open?: boolean;
+}
+
+/**
+ * Where the browsers meet, and how they reach each other. Several STUN servers find each player's
+ * public address; the TURN relays (also over TCP, which gets through stricter networks such as
+ * mobile data or school wifi) carry the game when the two cannot connect directly.
+ * `?mpserver=host:port` points at a private PeerJS broker (used by the tests).
+ */
+function peerOptions(): Record<string, unknown> {
+  const o: Record<string, unknown> = {
+    debug: 0,
+    config: {
+      iceServers: [
+        { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] },
+        {
+          urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478', 'turn:eu-0.turn.peerjs.com:3478?transport=tcp', 'turn:us-0.turn.peerjs.com:3478?transport=tcp'],
+          username: 'peerjs',
+          credential: 'peerjsp',
+        },
+      ],
+      sdpSemantics: 'unified-plan',
+    },
+  };
+  const srv = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('mpserver') : null;
+  if (srv) {
+    const [host, port] = srv.split(':');
+    Object.assign(o, { host, port: Number(port) || 9000, path: '/', secure: false, config: { iceServers: [] } });
+  }
+  return o;
 }
 
 function wrapConn(c: PjsConn): Link {
@@ -70,17 +110,24 @@ function wrapConn(c: PjsConn): Link {
   return l;
 }
 
+/** how long a friend keeps looking for a room before giving up (the host may be in another app, sharing the code) */
+const JOIN_TOTAL_MS = 35000;
+/** one try at opening the connection to the host */
+const ATTEMPT_MS = 12000;
+
 function peerTransport(): Transport {
   let peer: PjsPeer | null = null;
+  let onVisible: (() => void) | null = null;
   const load = async () => (await import('peerjs')).Peer as unknown as new (...a: unknown[]) => PjsPeer;
   return {
     async host(code, onLink) {
       const Peer = await load();
       return new Promise<void>((resolve, reject) => {
-        const p = new Peer(PREFIX + code, { debug: 0 });
+        const p = new Peer(PREFIX + code, peerOptions());
         peer = p;
         let opened = false;
         p.on('open', () => {
+          note('host: broker open');
           opened = true;
           resolve();
         });
@@ -89,40 +136,135 @@ function peerTransport(): Transport {
           p.destroy();
           reject(e?.type === 'unavailable-id' ? 'taken' : 'network');
         });
-        p.on('connection', (c: PjsConn) => c.on('open', () => onLink(wrapConn(c))));
-        // losing the broker only stops new friends from joining; reconnect quietly
-        p.on('disconnected', () => {
-          if (!p.destroyed) window.setTimeout(() => !p.destroyed && p.reconnect(), 1500);
+        p.on('connection', (c: PjsConn) => {
+          note('host: friend knocking');
+          let linked = false;
+          const go = () => {
+            if (linked) return;
+            linked = true;
+            onLink(wrapConn(c));
+          };
+          c.on('open', go);
+          if (c.open) go();
         });
+        // losing the broker (the phone locked, the tab in the background while the code is shared)
+        // only stops new friends from joining: keep reconnecting until it is back
+        const retry = () => {
+          if (p.destroyed || !p.disconnected) return;
+          try {
+            p.reconnect();
+          } catch {
+            /* not ready to reconnect yet */
+          }
+        };
+        p.on('disconnected', () => {
+          const tick = () => {
+            if (p.destroyed || !p.disconnected) return;
+            retry();
+            window.setTimeout(tick, 3000);
+          };
+          window.setTimeout(tick, 800);
+        });
+        onVisible = () => document.visibilityState === 'visible' && retry();
+        document.addEventListener('visibilitychange', onVisible);
       });
     },
     async join(code) {
       const Peer = await load();
       return new Promise<Link>((resolve, reject) => {
-        const p = new Peer({ debug: 0 });
+        const p = new Peer(peerOptions());
         peer = p;
         let done = false;
+        let missing = false;
+        let attempt: { c: PjsConn; timer: number } | null = null;
+        const t0 = performance.now();
         const fail = (why: NetError) => {
           if (done) return;
           done = true;
-          window.clearTimeout(timer);
+          window.clearTimeout(overall);
+          if (attempt) window.clearTimeout(attempt.timer);
           p.destroy();
           reject(why);
         };
-        const timer = window.setTimeout(() => fail('notfound'), 15000);
-        p.on('open', () => {
+        // keep trying until time runs out: a room that is "not found" may just have its host
+        // away for a moment, and a connection that stalls often works on the next try
+        const overall = window.setTimeout(() => fail(missing ? 'notfound' : 'network'), JOIN_TOTAL_MS);
+        const again = (wait: number) => {
+          if (done) return;
+          if (attempt) {
+            window.clearTimeout(attempt.timer);
+            try {
+              attempt.c.close();
+            } catch {
+              /* already closed */
+            }
+            attempt = null;
+          }
+          if (performance.now() - t0 + wait > JOIN_TOTAL_MS) return fail(missing ? 'notfound' : 'network');
+          window.setTimeout(tryOnce, wait);
+        };
+        const tryOnce = () => {
+          if (done || p.destroyed) return;
+          if (p.disconnected) {
+            try {
+              p.reconnect();
+            } catch {
+              /* try again below */
+            }
+            return again(1500);
+          }
+          note('join: connect');
           const c = p.connect(PREFIX + code, { serialization: 'json', reliable: true });
+          const me = {
+            c,
+            timer: window.setTimeout(() => {
+              note('join: attempt timed out');
+              again(0);
+            }, ATTEMPT_MS),
+          };
+          attempt = me;
           c.on('open', () => {
-            if (done) return;
+            if (done || attempt !== me) return;
+            note('join: open');
             done = true;
-            window.clearTimeout(timer);
+            window.clearTimeout(overall);
+            window.clearTimeout(me.timer);
             resolve(wrapConn(c));
           });
+          c.on('error', (e) => {
+            note('join: conn error ' + String((e as { type?: string })?.type ?? e));
+            if (attempt === me) again(1000);
+          });
+          // the browsers could not find a way to each other: try again (perhaps through a relay)
+          window.setTimeout(() => {
+            const pc = c.peerConnection;
+            if (!pc) return;
+            pc.addEventListener('iceconnectionstatechange', () => {
+              note('join: ice ' + pc.iceConnectionState);
+              if (attempt === me && pc.iceConnectionState === 'failed') again(500);
+            });
+          }, 0);
+        };
+        p.on('open', () => {
+          note('join: broker open');
+          tryOnce();
         });
-        p.on('error', (e: { type?: string }) => fail(e?.type === 'peer-unavailable' ? 'notfound' : 'network'));
+        p.on('error', (e: { type?: string }) => {
+          note('join: peer error ' + e?.type);
+          if (done) return;
+          if (e?.type === 'peer-unavailable') {
+            // no room with that code (yet): look again in a moment
+            missing = true;
+            again(2500);
+          } else if (e?.type === 'network' || e?.type === 'server-error' || e?.type === 'socket-error' || e?.type === 'socket-closed') {
+            again(2000);
+          } else fail('network');
+        });
       });
     },
     destroy() {
+      if (onVisible) document.removeEventListener('visibilitychange', onVisible);
+      onVisible = null;
       peer?.destroy();
       peer = null;
     },
