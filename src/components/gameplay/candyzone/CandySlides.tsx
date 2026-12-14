@@ -575,8 +575,13 @@ export function CandySlides() {
       const dz = p.z - T.z;
       const d = Math.hypot(dx, dz);
       const a = Math.atan2(dz, dx);
-      const atGap = SLIDE_PATHS.some((s) => Math.abs(angleDelta(a, Math.atan2(s.def.pts[0][2] - T.z, s.def.pts[0][0] - T.x))) < 0.22);
-      if (d > T.deck - 0.45 && !atGap) {
+      const gap = SLIDE_PATHS.find((s) => Math.abs(angleDelta(a, Math.atan2(s.def.pts[0][2] - T.z, s.def.pts[0][0] - T.x))) < 0.22);
+      // walking into a slide's mouth sits her down and off she goes (no button needed, no tumbling off)
+      if (gap && d > T.deck - 0.5 && !paused && !gs.dialogue) {
+        startSlide(gap);
+        return;
+      }
+      if (d > T.deck - 0.45 && !gap) {
         p.x = T.x + (dx / d) * (T.deck - 0.45);
         p.z = T.z + (dz / d) * (T.deck - 0.45);
       }

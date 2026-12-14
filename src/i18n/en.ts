@@ -792,7 +792,7 @@ export const en = {
     down: 'Take the lift down',
     ride: (name: string) => `Slide: ${name}`,
     names: { spiral: 'Rainbow Spiral', tunnel: 'Chocolate Tunnel', dragon: 'Candy Dragon' } as Record<string, string>,
-    top: 'Pick a slide and whoosh down!',
+    top: 'Walk into any slide and Anet whooshes down!',
     tube: 'Into the tunnel!',
     hud: (name: string, kmh: number) => `🛝 ${name} · ${kmh} km/h`,
     done: (t: string, kmh: number) => `⏱ ${t} s · 🚀 ${kmh} km/h`,

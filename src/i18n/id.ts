@@ -787,7 +787,7 @@ export const id: Dict = {
     down: 'Turun dengan lift',
     ride: (name: string) => `Meluncur: ${name}`,
     names: { spiral: 'Spiral Pelangi', tunnel: 'Terowongan Cokelat', dragon: 'Naga Permen' } as Record<string, string>,
-    top: 'Pilih seluncuran dan meluncur!',
+    top: 'Jalan ke salah satu seluncuran, Anet langsung meluncur!',
     tube: 'Masuk terowongan!',
     hud: (name: string, kmh: number) => `🛝 ${name} · ${kmh} km/j`,
     done: (t: string, kmh: number) => `⏱ ${t} dtk · 🚀 ${kmh} km/j`,
