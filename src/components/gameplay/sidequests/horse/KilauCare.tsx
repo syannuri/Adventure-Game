@@ -8,6 +8,10 @@
  * button braids (Kilau lowers her head), and pick the colour of the ribbons and the saddle cloth.
  * Doing all three makes Anet "Kilau's best friend" (a badge and a few acorns, once).
  *
+ * Down at the brook behind the stable Anet can give her a bath: Kilau wades into the pool, Anet
+ * scrubs her with a sponge until she is covered in foam and bubbles float up, tips buckets of water
+ * over her to rinse it off, and Kilau shakes herself dry with a happy neigh (and a spray of drops).
+ *
  * On her own Kilau greets Anet when she comes close (a neigh, then a happy nod, head turned to
  * her) and now and then lies down and rolls in the grass, legs kicking at the sky.
  */
@@ -19,7 +23,7 @@ import { useGame } from '../../../../systems/store';
 import { cameraState, player } from '../../../../systems/playerState';
 import { registerInteractable } from '../../interaction/interactions';
 import { handsActive, heroHands } from '../../../../systems/heroHands';
-import { KILAU_HOME, terrainHeight } from '../../../worlds/EnchantedForest/layout';
+import { BATH_POOL, BATH_SPOT, brookDist, KILAU_HOME, terrainHeight } from '../../../worlds/EnchantedForest/layout';
 import { audio } from '../../../audio/audioEngine';
 import { spawnBurst, spawnDust } from '../../../effects/Bursts';
 import { tr } from '../../../../i18n';
@@ -27,14 +31,21 @@ import { ACHIEVEMENTS } from '../../../../data/achievements';
 import { writeSave, type SaveData } from '../../../../systems/save';
 import { rewardAcorns } from '../../shop/KikiShopQuest';
 import { angleDelta, damp } from '../../../../utils/math';
-import type { HorseAct, HorseLook } from './HorseModel';
+import { skinPoint, type HorseAct, type HorseLook, type HorseRig } from './HorseModel';
 import { KILAU_LOOK, kilau } from './horseState';
 
-export type CareKind = 'brush' | 'feed' | 'braid';
+export type CareKind = 'brush' | 'feed' | 'braid' | 'bath';
+export const CARE_KINDS: CareKind[] = ['brush', 'feed', 'braid', 'bath'];
 export const RIBBONS = ['#ff6fae', '#b07bff', '#4aa8ff', '#3fc79a', '#ffc21f', '#ff5a5a'];
 export const CLOTHS = ['#ff6fae', '#a77bff', '#5ab8ff', '#4fd1a5', '#ff9f43', '#ffd23f'];
 /** how long each care action takes (s) */
-const LEN: Record<CareKind, number> = { brush: 4.2, feed: 4.6, braid: 3.6 };
+const LEN: Record<CareKind, number> = { brush: 4.2, feed: 4.6, braid: 3.6, bath: 8.2 };
+/** the bath: scrubbing (foam) until SCRUB, rinsing until RINSE, then shaking dry until SHAKE */
+const SCRUB = 3.6;
+const RINSE = 5.4;
+const SHAKE = 7.4;
+/** Kilau's rig (Kilau sets it), so the foam can sit on her coat */
+export const kilauRig = { current: null as HorseRig | null };
 /** the grooming corner by the stable door */
 export const KIT = { x: 17.6, z: -73.7 };
 
@@ -68,6 +79,8 @@ export const care = {
   roll: -1,
   rollSide: 1,
   nextRoll: 18,
+  /** soap foam on her coat 0..1 */
+  foam: 0,
 };
 
 const g = () => useGame.getState();
@@ -89,6 +102,7 @@ const SPOT: Record<CareKind | 'idle', { at: [number, number]; look: [number, num
   brush: { at: [0.92, 0.05], look: [0, 0.0] },
   feed: { at: [0.95, 1.12], look: [0.3, 1.0] },
   braid: { at: [0.78, 0.62], look: [0, 0.6] },
+  bath: { at: [1.0, 0.1], look: [0, 0.05] },
 };
 const stand = { x: 0, z: 0, facing: 0 };
 function spotFor(kind: CareKind | 'idle') {
@@ -98,21 +112,27 @@ function spotFor(kind: CareKind | 'idle') {
   return { x: a.x, z: a.z, facing: Math.atan2(b.x - a.x, b.z - a.z) };
 }
 
-export function openCare() {
+/** Kilau trots (well, sparkles) over to a spot */
+function placeKilau(x: number, z: number, heading: number) {
+  spawnBurst(kilau.x, kilau.y + 1.2, kilau.z, '#ffd6f5', 24, { speed: 2 });
+  kilau.x = x;
+  kilau.z = z;
+  kilau.heading = heading;
+  kilau.y = terrainHeight(x, z);
+  spawnBurst(kilau.x, kilau.y + 1.2, kilau.z, '#ffd6f5', 24, { speed: 2 });
+}
+const atBath = () => Math.hypot(kilau.x - BATH_SPOT.x, kilau.z - BATH_SPOT.z) < 1;
+
+export function openCare(bath = false) {
   if (care.open || kilau.riding) return;
   care.open = true;
   care.act = null;
   care.roll = -1;
   care.camDist = cameraState.distance;
-  // Kilau trots home if Anet left her somewhere else
-  if (Math.hypot(kilau.x - KILAU_HOME.x, kilau.z - KILAU_HOME.z) > 2.5) {
-    spawnBurst(kilau.x, kilau.y + 1.2, kilau.z, '#ffd6f5', 24, { speed: 2 });
-    kilau.x = KILAU_HOME.x;
-    kilau.z = KILAU_HOME.z;
-    kilau.heading = KILAU_HOME.heading;
-    kilau.y = terrainHeight(kilau.x, kilau.z);
-    spawnBurst(kilau.x, kilau.y + 1.2, kilau.z, '#ffd6f5', 24, { speed: 2 });
-  }
+  // Kilau comes home (or down to the brook) if Anet left her somewhere else
+  if (bath) {
+    if (!atBath()) placeKilau(BATH_SPOT.x, BATH_SPOT.z, BATH_SPOT.heading);
+  } else if (Math.hypot(kilau.x - KILAU_HOME.x, kilau.z - KILAU_HOME.z) > 2.5 && !atBath()) placeKilau(KILAU_HOME.x, KILAU_HOME.z, KILAU_HOME.heading);
   kilau.speed = 0;
   const s = spotFor('idle');
   Object.assign(stand, s);
@@ -142,6 +162,11 @@ export function doCare(kind: CareKind) {
   care.act = kind;
   care.actT = 0;
   useKilauCare.setState({ busy: kind });
+  if (kind === 'bath' && !atBath()) {
+    // down to the brook behind the stable; Anet hops along
+    placeKilau(BATH_SPOT.x, BATH_SPOT.z, BATH_SPOT.heading);
+    Object.assign(stand, spotFor('bath'));
+  }
   audio.sfx(kind === 'feed' ? 'pop' : 'magic', { volume: 0.5, pitch: 1.2 });
 }
 
@@ -160,12 +185,16 @@ function finishCare(kind: CareKind) {
   save({ kilauCared: [...done] });
   care.happy = 3;
   care.nod = 1.6;
-  if (kind !== 'braid') {
+  if (kind === 'bath') {
+    care.foam = 0;
+    spawnBurst(kilau.x, kilau.y + 1.5, kilau.z, '#fff1a8', 40, { speed: 2.6 });
+    audio.sfx('magic', { volume: 0.6 });
+  } else if (kind !== 'braid') {
     care.neigh = 1.1;
     audio.sfx('neigh', { pitch: 1.2 });
   }
   spawnBurst(kilau.x, kilau.y + 1.9, kilau.z, '#ff8fc8', 18, { speed: 1.6, up: 1.2 });
-  if (done.size >= 3 && !g().save.achievements.includes('kilau_bestie')) {
+  if (CARE_KINDS.every((k) => done.has(k)) && !g().save.achievements.includes('kilau_bestie')) {
     g().unlockAchievement('kilau_bestie', ACHIEVEMENTS.kilau_bestie.title, ACHIEVEMENTS.kilau_bestie.icon);
     window.setTimeout(() => rewardAcorns(5), 1200);
   }
@@ -191,6 +220,8 @@ export function kilauMood(dt: number, t: number): HorseAct | null {
   let turn = 0;
   let lower = 0;
   let munch = 0;
+  let shake = 0;
+  let pose: 'groom' | 'feed' | 'braid' | 'pour' | 'collect' | undefined;
   if (care.open) {
     const kind = care.act;
     if (kind && !locked) {
@@ -215,6 +246,37 @@ export function kilauMood(dt: number, t: number): HorseAct | null {
           const p = local(0.55, 1.05);
           spawnBurst(p.x, kilau.y + 1.3, p.z, '#ff8a2a', 10, { speed: 1.2 });
         }
+      } else if (kind === 'bath') {
+        const step = (n: number) => Math.floor(k * n) !== Math.floor((k - dt) * n);
+        if (k < SCRUB) {
+          // scrub, scrub: the foam builds up and bubbles float off her
+          care.foam = Math.min(1, care.foam + dt / 2.6);
+          care.happy = Math.max(care.happy, 0.8);
+          turn = 0.3;
+          if (step(3)) audio.sfx('pop', { pitch: 1.6 + Math.random() * 0.5, volume: 0.3 });
+        } else if (k < RINSE) {
+          // a bucket of water over her back, then another
+          care.foam = Math.max(0, care.foam - dt / 1.5);
+          lower = 0.25;
+          if (step(2.5)) {
+            const p = local(0.1, (Math.random() - 0.4) * 0.8);
+            spawnBurst(p.x, kilau.y + 1.55, p.z, '#8fdcff', 26, { speed: 2.2, up: 0.5, life: 0.9 });
+            audio.sfx('splash', { volume: 0.5, pitch: 1.2 + Math.random() * 0.2 });
+          }
+        } else if (k < SHAKE) {
+          // and a big shake from nose to tail: drops fly everywhere
+          care.foam = 0;
+          shake = Math.min(1, (k - RINSE) * 4) * Math.min(1, (SHAKE - k) * 3);
+          if (k - dt < RINSE) {
+            care.neigh = 1.1;
+            audio.sfx('neigh', { pitch: 1.25 });
+          }
+          if (step(6)) {
+            const p = local((Math.random() - 0.5) * 1.2, (Math.random() - 0.5) * 1.6);
+            spawnBurst(p.x, kilau.y + 1.1, p.z, '#bfeeff', 12, { speed: 3.2, up: 1.2, life: 0.8 });
+          }
+        }
+        pose = k < SCRUB ? 'groom' : k < RINSE ? 'pour' : 'collect';
       } else {
         // head right down so Anet can reach her crest
         lower = Math.min(1, k / 0.6);
@@ -236,7 +298,8 @@ export function kilauMood(dt: number, t: number): HorseAct | null {
     stand.x += (s.x - stand.x) * kk;
     stand.z += (s.z - stand.z) * kk;
     stand.facing += angleDelta(stand.facing, s.facing) * kk;
-    player.ride = { x: stand.x, y: terrainHeight(stand.x, stand.z), z: stand.z, facing: stand.facing, pose: care.act === 'brush' ? 'groom' : care.act === 'feed' ? 'feed' : care.act === 'braid' ? 'braid' : undefined };
+    if (!pose) pose = care.act === 'brush' ? 'groom' : care.act === 'feed' ? 'feed' : care.act === 'braid' ? 'braid' : undefined;
+    player.ride = { x: stand.x, y: terrainHeight(stand.x, stand.z), z: stand.z, facing: stand.facing, pose };
   } else if (!locked) {
     // ------------------------------------------------ greeting Anet when she comes close
     if (d > 5.5) care.far = true;
@@ -253,7 +316,8 @@ export function kilauMood(dt: number, t: number): HorseAct | null {
       care.nextRoll -= dt;
       if (care.nextRoll <= 0) {
         care.nextRoll = 35 + Math.random() * 30;
-        if (d < 22 && d > 2.4) startRoll();
+        // (not in the water)
+        if (d < 22 && d > 2.4 && brookDist(kilau.x, kilau.z) > 2.5) startRoll();
       }
     } else {
       const before = care.roll;
@@ -285,6 +349,7 @@ export function kilauMood(dt: number, t: number): HorseAct | null {
   act.munch = munch;
   act.roll = care.roll > 0 ? care.roll : 0;
   act.rollSide = care.rollSide;
+  act.shake = shake;
   return act;
 }
 
@@ -365,9 +430,15 @@ const _up = new THREE.Vector3(0, 1, 0);
 function Props() {
   const brush = useRef<THREE.Group>(null!);
   const carrot = useRef<THREE.Group>(null!);
+  const sponge = useRef<THREE.Group>(null!);
+  const bucket = useRef<THREE.Group>(null!);
   useFrame(() => {
     const kind = care.open ? care.act : null;
+    const scrub = kind === 'bath' && care.actT < SCRUB;
+    const pour = kind === 'bath' && care.actT >= SCRUB && care.actT < RINSE;
     brush.current.visible = kind === 'brush';
+    sponge.current.visible = scrub;
+    bucket.current.visible = pour;
     const eaten = kind === 'feed' && care.actT > 1.3;
     carrot.current.visible = kind === 'feed' && care.actT < 2.4;
     if (!kind) return;
@@ -384,6 +455,13 @@ function Props() {
     if (kind === 'brush') {
       brush.current.position.copy(_hr);
       brush.current.rotation.set(0, yaw, 0);
+    } else if (kind === 'bath') {
+      sponge.current.position.copy(_hr);
+      sponge.current.rotation.set(0, yaw, 0.3);
+      // the bucket between both hands, tipping over Kilau's back
+      bucket.current.position.copy(_hl).lerp(_hr, 0.5);
+      bucket.current.position.y += 0.05;
+      bucket.current.rotation.set(0.6 + Math.sin(care.actT * 2.5) * 0.35, yaw, 0, 'YXZ');
     } else {
       carrot.current.position.copy(_hl).lerp(_hr, 0.5);
       carrot.current.position.y += 0.03;
@@ -404,6 +482,30 @@ function Props() {
         <mesh position={[0, 0, 0.11]} rotation-x={Math.PI / 2}>
           <boxGeometry args={[0.085, 0.05, 0.05]} />
           <meshStandardMaterial color="#f4e2c0" roughness={0.9} />
+        </mesh>
+      </group>
+      <group ref={sponge} visible={false}>
+        {/* a fat yellow sponge with soap suds on it */}
+        <mesh position={[0, 0, 0.07]}>
+          <boxGeometry args={[0.1, 0.07, 0.14]} />
+          <meshStandardMaterial color="#ffd84a" roughness={0.9} />
+        </mesh>
+        {[-0.03, 0.02, 0.04].map((x, i) => (
+          <mesh key={i} position={[x, 0.04, 0.05 + i * 0.03]} scale={0.03 + i * 0.006}>
+            <sphereGeometry args={[1, 8, 6]} />
+            <meshStandardMaterial color="#ffffff" roughness={0.4} />
+          </mesh>
+        ))}
+      </group>
+      <group ref={bucket} visible={false}>
+        {/* a little pink bucket brimming with water */}
+        <mesh position={[0, 0.08, 0.12]}>
+          <cylinderGeometry args={[0.11, 0.08, 0.18, 14, 1, true]} />
+          <meshStandardMaterial color="#ff8fc8" roughness={0.5} side={THREE.DoubleSide} />
+        </mesh>
+        <mesh position={[0, 0.15, 0.12]} rotation-x={-Math.PI / 2}>
+          <circleGeometry args={[0.1, 14]} />
+          <meshStandardMaterial color="#8fdcff" roughness={0.1} transparent opacity={0.85} />
         </mesh>
       </group>
       <group ref={carrot} visible={false}>
@@ -434,11 +536,27 @@ export function KilauCare() {
       label: () => tr().kilauCare.open,
       verb: 'touch',
       enabled: () => !kilau.riding && !care.open && !g().level.jeep?.driving,
-      onInteract: openCare,
+      onInteract: () => openCare(),
+    });
+    // at the bank of the bathing pool
+    const offBath = registerInteractable({
+      id: 'kilau-bath',
+      x: BATH_POOL.x - 0.4,
+      z: BATH_POOL.z + BATH_POOL.r + 1.0,
+      radius: 2.0,
+      approach: 1.0,
+      label: () => tr().kilauCare.bathOpen,
+      verb: 'touch',
+      enabled: () => !kilau.riding && !care.open && !g().level.jeep?.driving,
+      onInteract: () => {
+        openCare(true);
+        doCare('bath');
+      },
     });
     (window as unknown as { __anettCare: unknown }).__anettCare = { care, openCare, closeCare, doCare, setStyle, startRoll, KIT };
     return () => {
       off();
+      offBath();
       if (care.open) {
         care.open = false;
         player.ride = null;
@@ -461,6 +579,99 @@ export function KilauCare() {
     <>
       <Kit />
       <Props />
+      <Foam />
+      <Bubbles />
+    </>
+  );
+}
+
+const FOAM_N = 52;
+/** soap suds on Kilau's coat: little white puffs that appear while Anet scrubs and rinse away */
+function Foam() {
+  const group = useRef<THREE.Group>(null!);
+  const puffs = useRef<THREE.Mesh[]>([]);
+  const spots = useMemo(() => {
+    let seed = 5;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+    return Array.from({ length: FOAM_N }, () => {
+      const z = -0.7 + rnd() * 1.42;
+      const a = -0.35 + rnd() * (Math.PI + 0.7);
+      return { p: skinPoint(z, a, 0.015), s: 0.045 + rnd() * 0.05, at: rnd() * 0.85 };
+    });
+  }, []);
+  const mat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.35, emissive: '#e8f6ff', emissiveIntensity: 0.25 }), []);
+  useFrame(({ clock }) => {
+    const rig = kilauRig.current;
+    const on = care.foam > 0.001 && !!rig;
+    group.current.visible = on;
+    if (!on) return;
+    rig!.body.matrixWorld.decompose(group.current.position, group.current.quaternion, group.current.scale);
+    const t = clock.elapsedTime;
+    puffs.current.forEach((m, i) => {
+      if (!m) return;
+      const k = Math.min(1, Math.max(0, (care.foam - spots[i].at) * 5));
+      m.visible = k > 0;
+      m.scale.setScalar(spots[i].s * k * (1 + Math.sin(t * 4 + i) * 0.08));
+    });
+  });
+  return (
+    <group ref={group} visible={false}>
+      {spots.map((sp, i) => (
+        <mesh key={i} ref={(m) => void (m && (puffs.current[i] = m))} material={mat} position={sp.p}>
+          <sphereGeometry args={[1, 10, 8]} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+const BUBBLE_N = 30;
+/** soap bubbles drifting up off Kilau while she is foamy, shimmering pink and blue */
+function Bubbles() {
+  const meshes = useRef<THREE.Mesh[]>([]);
+  const state = useMemo(() => Array.from({ length: BUBBLE_N }, () => ({ life: 0, x: 0, y: 0, z: 0, vx: 0, vz: 0, s: 0.05 })), []);
+  const mats = useMemo(
+    () =>
+      ['#ffd6f5', '#d6f1ff', '#fff6c8'].map(
+        (c) => new THREE.MeshPhysicalMaterial({ color: '#ffffff', roughness: 0.05, transparent: true, opacity: 0.45, iridescence: 1, iridescenceIOR: 1.3, emissive: c, emissiveIntensity: 0.35, depthWrite: false }),
+      ),
+    [],
+  );
+  const p = useMemo(() => new THREE.Vector3(), []);
+  useFrame((_, raw) => {
+    const dt = Math.min(raw, 0.05);
+    const rig = kilauRig.current;
+    const making = care.open && care.act === 'bath' && care.actT < RINSE + 0.6 && !!rig;
+    state.forEach((b, i) => {
+      const m = meshes.current[i];
+      if (!m) return;
+      if (b.life <= 0 && making && Math.random() < dt * 3) {
+        // pop out from a random spot on her back and sides
+        skinPoint(-0.6 + Math.random() * 1.25, Math.random() * Math.PI, 0.06, p).applyMatrix4(rig!.body.matrixWorld);
+        Object.assign(b, { life: 2.2 + Math.random() * 1.6, x: p.x, y: p.y, z: p.z, vx: (Math.random() - 0.5) * 0.4, vz: (Math.random() - 0.5) * 0.4, s: 0.04 + Math.random() * 0.07 });
+      }
+      if (b.life > 0) {
+        b.life -= dt;
+        b.y += dt * 0.42;
+        b.x += b.vx * dt + Math.sin(b.life * 3 + i) * dt * 0.1;
+        b.z += b.vz * dt;
+        m.position.set(b.x, b.y, b.z);
+        m.scale.setScalar(b.s * Math.min(1, b.life * 2) * Math.min(1, (3.8 - b.life) * 3));
+        m.visible = true;
+        if (b.life <= 0) {
+          m.visible = false;
+          if (Math.random() < 0.3) audio.sfx('pop', { pitch: 2.2 + Math.random() * 0.4, volume: 0.12 });
+        }
+      } else m.visible = false;
+    });
+  });
+  return (
+    <>
+      {state.map((_, i) => (
+        <mesh key={i} ref={(m) => void (m && (meshes.current[i] = m))} material={mats[i % 3]} visible={false}>
+          <sphereGeometry args={[1, 14, 10]} />
+        </mesh>
+      ))}
     </>
   );
 }

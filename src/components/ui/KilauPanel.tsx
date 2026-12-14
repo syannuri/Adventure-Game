@@ -3,9 +3,9 @@ import { useGame } from '../../systems/store';
 import { useT } from '../../i18n/useT';
 import { audio } from '../audio/audioEngine';
 import { sparkleBurst } from './sparkleBurst';
-import { CLOTHS, doCare, kilauStyleOf, RIBBONS, setStyle, useKilauCare, type CareKind } from '../gameplay/sidequests/horse/KilauCare';
+import { CARE_KINDS, CLOTHS, doCare, kilauStyleOf, RIBBONS, setStyle, useKilauCare, type CareKind } from '../gameplay/sidequests/horse/KilauCare';
 
-const ICON: Record<CareKind, string> = { brush: '🪮', feed: '🥕', braid: '🎀' };
+const ICON: Record<CareKind, string> = { brush: '🪮', feed: '🥕', braid: '🎀', bath: '🫧' };
 
 export function KilauPanel({ onClose }: { onClose: () => void }) {
   const save = useGame((s) => s.save);
@@ -22,7 +22,7 @@ export function KilauPanel({ onClose }: { onClose: () => void }) {
         <div>
           <h2>{t.title}</h2>
           <div className="kilau-hearts" aria-label={t.hearts}>
-            {(['brush', 'feed', 'braid'] as CareKind[]).map((k) => (
+            {CARE_KINDS.map((k) => (
               <span key={k} className={cared.includes(k) ? 'on' : ''}>
                 {cared.includes(k) ? '💖' : '🤍'}
               </span>
@@ -32,7 +32,7 @@ export function KilauPanel({ onClose }: { onClose: () => void }) {
       </div>
       <p className="garage-hello">{busy ? t.busy[busy] : t.hello}</p>
       <div className="kilau-acts">
-        {(['brush', 'feed', 'braid'] as CareKind[]).map((k) => (
+        {CARE_KINDS.map((k) => (
           <button
             key={k}
             className={'kilau-act' + (busy === k ? ' on' : '')}

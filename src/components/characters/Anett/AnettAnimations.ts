@@ -67,7 +67,8 @@ export type AnimState =
   | 'fish'
   | 'groom'
   | 'feed'
-  | 'braid';
+  | 'braid'
+  | 'pour';
 
 const S = Math.sin;
 const C = Math.cos;
@@ -544,6 +545,22 @@ export const POSES: Record<AnimState, (t: number, phase: number) => Pose> = {
     p.bodyY = 0.01 + Math.max(0, a) * 0.01;
     p.mouth = 0.3;
     p.brow = 0.35;
+    return p;
+  },
+
+  /** tipping a bucket of water over Kilau's back: both arms up and forward */
+  pour: (t) => {
+    const p = base(t);
+    const tip = S(t * 2.2) * 0.12;
+    p.joints.spine = [-0.06, 0, 0];
+    p.joints.neck = [-0.22, 0, 0];
+    p.joints.shoulderL = [-2.05 + tip, 0, 0.22];
+    p.joints.shoulderR = [-2.05 + tip, 0, -0.22];
+    p.joints.elbowL = [-0.45, 0, 0];
+    p.joints.elbowR = [-0.45, 0, 0];
+    p.mouth = 0.7;
+    p.squint = 0.5;
+    p.brow = 0.5;
     return p;
   },
 

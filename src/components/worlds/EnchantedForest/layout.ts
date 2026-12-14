@@ -531,12 +531,38 @@ export const KILAU_HOME = { x: 15.5, z: -76.2, heading: -Math.PI / 2 };
 export const SENA = { x: 1.5, z: -78.2 };
 /** the parade ring west of the grandstand where the other horses walk before a race */
 export const PADDOCK = { x: -36, z: -76.5, r: 4.6 };
-/** 0 outside the racecourse clearing .. 1 inside it */
+/**
+ * Behind the stable a little brook comes down from a spring in the rocks and spreads into a shallow
+ * bathing pool, where Anet washes Kilau. It lies in a small grassy glade of its own, joined to the
+ * racecourse clearing.
+ */
+export const BROOK_GLADE = { x: 30, z: -64, rx: 13, rz: 9.5 };
+export const BATH_POOL = { x: 25.6, z: -66.4, r: 2.9 };
+/** the brook's centre line, from the spring down to the pool */
+export const BROOK: [number, number][] = [
+  [39.5, -58.8],
+  [36.6, -60.6],
+  [33.6, -60.4],
+  [30.6, -62.4],
+  [28.2, -64.6],
+  [26.4, -66.0],
+];
+export const BROOK_HALF = 0.9;
+/** where Kilau stands in the pool to be washed (facing west, her left side towards the bank by the stable) */
+export const BATH_SPOT = { x: 25.4, z: -66.6, heading: -Math.PI / 2 };
+/** how far from the brook's water (0 = on its centre line), including the round pool */
+export function brookDist(x: number, z: number) {
+  let d = Math.hypot(x - BATH_POOL.x, z - BATH_POOL.z) - BATH_POOL.r + BROOK_HALF;
+  for (let i = 0; i < BROOK.length - 1; i++) d = Math.min(d, distToSegment(x, z, BROOK[i][0], BROOK[i][1], BROOK[i + 1][0], BROOK[i + 1][1]));
+  return d;
+}
+const gladeE = (x: number, z: number) => Math.hypot((x - BROOK_GLADE.x) / BROOK_GLADE.rx, (z - BROOK_GLADE.z) / BROOK_GLADE.rz);
+/** 0 outside the racecourse clearing (and the brook's glade) .. 1 inside it */
 export function hippoMask(x: number, z: number) {
-  const e = Math.hypot((x - HIPPO.x) / HIPPO.rx, (z - HIPPO.z) / HIPPO.rz);
+  const e = Math.min(Math.hypot((x - HIPPO.x) / HIPPO.rx, (z - HIPPO.z) / HIPPO.rz), gladeE(x, z));
   return 1 - smoothstep(0.92, 1.25, e);
 }
-export const inHippo = (x: number, z: number) => Math.hypot((x - HIPPO.x) / HIPPO.rx, (z - HIPPO.z) / HIPPO.rz) < 1.02;
+export const inHippo = (x: number, z: number) => Math.hypot((x - HIPPO.x) / HIPPO.rx, (z - HIPPO.z) / HIPPO.rz) < 1.02 || gladeE(x, z) < 1.02;
 
 /** the roads the jeep can use: the forest road plus the lanes to the circuit and the racecourse */
 const ROADS = [ROAD, PARK_LANE, HIPPO_LANE];
@@ -610,6 +636,10 @@ export function clampForestBounds(pos: { x: number; z: number }) {
   const hz = (pos.z - HIPPO.z) / HIPPO.rz;
   const he = Math.hypot(hx, hz);
   if (he <= 1) return;
+  const bx = (pos.x - BROOK_GLADE.x) / BROOK_GLADE.rx;
+  const bz = (pos.z - BROOK_GLADE.z) / BROOK_GLADE.rz;
+  const be = Math.hypot(bx, bz);
+  if (be <= 1) return;
   const dw = Math.hypot(pos.x - WILD.x, pos.z - WILD.z);
   const wr = WILD.r - 1;
   if (dw <= wr) return;
@@ -628,6 +658,7 @@ export function clampForestBounds(pos: { x: number; z: number }) {
     { x: n.x + ((pos.x - n.x) * ROAD_ROOM) / n.d, z: n.z + ((pos.z - n.z) * ROAD_ROOM) / n.d },
     { x: PARK.x + (ex / e) * PARK.rx, z: PARK.z + (ez / e) * PARK.rz },
     { x: HIPPO.x + (hx / he) * HIPPO.rx, z: HIPPO.z + (hz / he) * HIPPO.rz },
+    { x: BROOK_GLADE.x + (bx / be) * BROOK_GLADE.rx, z: BROOK_GLADE.z + (bz / be) * BROOK_GLADE.rz },
   ];
   let best = opts[0];
   let bd = Infinity;
@@ -791,8 +822,22 @@ export function streamAt(s: number) {
   return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, dx: (b.x - a.x) / l, dz: (b.z - a.z) / l, level: a.level + (b.level - a.level) * t };
 }
 
+/** the brook's water surface (just below the grass round it) */
+export function brookLevel(x: number, z: number) {
+  return baseHeight(x, z) - 0.1;
+}
 export function terrainHeight(x: number, z: number) {
-  const h = baseHeight(x, z);
+  let h = baseHeight(x, z);
+  // the brook by the stable: a shallow channel with soft banks, a little deeper in the pool
+  if (Math.abs(x - BROOK_GLADE.x) < 18 && Math.abs(z - BROOK_GLADE.z) < 14) {
+    const bd = brookDist(x, z);
+    if (bd < BROOK_HALF + 0.9) {
+      const k = Math.max(0, bd / BROOK_HALF);
+      const deep = Math.hypot(x - BATH_POOL.x, z - BATH_POOL.z) < BATH_POOL.r + 0.5 ? 0.32 : 0.26;
+      const bed = h - 0.1 - deep * (1 - Math.min(1, k) ** 2);
+      h = bd <= BROOK_HALF ? bed : lerp(h - 0.1, h, smoothstep(BROOK_HALF, BROOK_HALF + 0.9, bd));
+    }
+  }
   const q = streamQuery(x, z);
   if (!q || q.d > STREAM_HALF + 1.8) return h;
   // a shallow channel: deepest in the middle, a gentle bank up to the grass

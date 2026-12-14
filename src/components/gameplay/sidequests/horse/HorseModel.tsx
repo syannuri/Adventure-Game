@@ -290,6 +290,10 @@ function hitBody(from: THREE.Vector3, dir: THREE.Vector3, d = 0) {
   }
   return from.clone().addScaledVector(dir, a + d);
 }
+/** a point on the barrel's skin (body space): along it at `z`, round it at angle `a` (0 = her left side, PI/2 = the top), pushed out by `d` */
+export function skinPoint(z: number, a: number, d: number, out = new THREE.Vector3()) {
+  return skinAt(BODY, 'z', z, a, d, out);
+}
 /** half the body's width at a height and a place along it */
 export function bodyHalfWidth(y: number, z: number) {
   const [rx, lo, hi] = profile(BODY, z);
@@ -914,6 +918,8 @@ export interface HorseAct {
   happy?: number;
   roll?: number;
   rollSide?: number;
+  /** shaking the water off (a quick wobble from nose to tail) */
+  shake?: number;
 }
 const NO_ACT: HorseAct = {};
 const smooth = (a: number, b: number, x: number) => {
@@ -944,6 +950,9 @@ export function poseHorse(rig: HorseRig, phase: number, speed: number, air: bool
   const H = AXIS_Y + (LIE_Y - AXIS_Y) * down;
   rig.whole.rotation.z = tilt;
   rig.whole.position.set(AXIS_Y * Math.sin(tilt), H - AXIS_Y * Math.cos(tilt), 0);
+  // shaking off the bath water: a fast wobble
+  const shake = act.shake ?? 0;
+  if (shake > 0) rig.whole.rotation.z += Math.sin(t * 26) * 0.07 * shake;
   // the front end comes up first when she gets back on her feet
   rig.whole.rotation.x = r > 0.84 ? -Math.sin(smooth(0.84, 0.97, r) * Math.PI) * 0.22 : 0;
   // gallop: hind pair first, then the front pair; trot: diagonal pairs
@@ -985,7 +994,7 @@ export function poseHorse(rig: HorseRig, phase: number, speed: number, air: bool
   const busy = Math.min(1, lower + munch + (act.nod ?? 0) + neigh + down);
   const graze = idle * (1 - busy);
   rig.neck.rotation.x = 0.62 + amp * (0.2 * g) + Math.sin(phase + 0.6) * 0.1 * amp + (1 - amp) * Math.sin(t * 0.8) * 0.05 + graze * 0.55 + nod * 0.08 - neigh * 0.42 + lower * 0.45 + munch * 0.15 + down * 0.5;
-  rig.neck.rotation.y = (act.turn ?? 0) * (1 - down);
+  rig.neck.rotation.y = (act.turn ?? 0) * (1 - down) + Math.sin(t * 26 + 1) * 0.28 * shake;
   rig.head.rotation.x = -0.05 - amp * 0.1 * g + (1 - amp) * Math.sin(t * 0.8 + 1) * 0.05 + graze * 0.5 + nod * 0.26 - neigh * 0.45 + munch * Math.sin(t * 9) * 0.04 + down * 0.4;
   rig.head.rotation.y = (1 - amp) * Math.sin(t * 0.45) * 0.12 * (1 - busy);
   rig.head.rotation.z = neigh * Math.sin(t * 17) * 0.07;
