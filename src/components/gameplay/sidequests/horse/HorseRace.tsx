@@ -48,6 +48,8 @@ const SPRINT = 14.5;
 const COUNT = 3;
 /** a perfect jump: pressed this long (s) before reaching the hedge */
 const PERFECT = 0.75;
+/** horses further from the camera than this (m) are not drawn */
+const HORSE_LOD = 62;
 
 const g = () => useGame.getState();
 function toast(title: string, text: string, icon: string, ms = 2200) {
@@ -254,7 +256,7 @@ function RivalHorse({ i }: { i: number }) {
   const root = useRef<THREE.Group>(null!);
   const rig = useRef<HorseRig | null>(null);
   const step = useRef(0);
-  useFrame(({ clock }, raw) => {
+  useFrame(({ clock, camera }, raw) => {
     const dt = Math.min(raw, 1 / 20);
     const r = race.runners[i];
     const t = clock.elapsedTime;
@@ -280,8 +282,10 @@ function RivalHorse({ i }: { i: number }) {
     const y = terrainHeight(x, z) + (racing ? r.y : 0);
     root.current.position.set(x, y, z);
     root.current.rotation.y = heading;
+    // a horse is a lot of little pieces: far away (tiny, in the haze) she is not drawn
+    root.current.visible = camera.position.distanceToSquared(root.current.position) < HORSE_LOD * HORSE_LOD;
     r.phase += dt * (1.6 + speed * 0.78);
-    if (rig.current) poseHorse(rig.current, r.phase, speed, racing && r.air, t + i);
+    if (rig.current && root.current.visible) poseHorse(rig.current, r.phase, speed, racing && r.air, t + i);
     // hoof beats near Anet
     const near = Math.hypot(player.position.x - x, player.position.z - z);
     const st = Math.floor(r.phase / Math.PI);
@@ -310,7 +314,7 @@ function Kilau() {
   // her ribbons, saddle cloth and braids (chosen while caring for her)
   const style = useGame((s) => s.save.kilauStyle);
   const look = useMemo(() => kilauLook(kilauStyleOf(g().save)), [style]);
-  useFrame(({ clock }, raw) => {
+  useFrame(({ clock, camera }, raw) => {
     const dt = Math.min(raw, 1 / 20);
     const t = clock.elapsedTime;
     const gs = g();
@@ -487,6 +491,7 @@ function Kilau() {
     // ------------------------------------------------ pose, seat, camera
     root.current.position.set(kilau.x, kilau.y, kilau.z);
     root.current.rotation.y = kilau.heading;
+    root.current.visible = kilau.riding || care.lead || camera.position.distanceToSquared(root.current.position) < HORSE_LOD * HORSE_LOD;
     kilau.phase += dt * (1.6 + Math.abs(kilau.speed) * 0.78);
     // greeting Anet, rolling in the grass, being looked after
     const mood = kilauMood(dt, t);
