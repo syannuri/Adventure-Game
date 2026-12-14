@@ -222,6 +222,7 @@ export function closeCare() {
   if (!care.open) return;
   care.open = false;
   care.act = null;
+  care.foam = 0;
   useKilauCare.setState({ busy: null });
   if (g().overlay === 'kilau') g().setOverlay(null);
   player.ride = null;
@@ -234,6 +235,7 @@ export function doCare(kind: CareKind) {
   if (!care.open || care.act) return;
   care.act = kind;
   care.actT = 0;
+  care.foam = 0;
   useKilauCare.setState({ busy: kind });
   if (kind === 'bath' && !atBath()) {
     // down to the brook behind the stable; Anet hops along
@@ -636,6 +638,7 @@ export function KilauCare() {
     return () => {
       off();
       offBath();
+      care.foam = 0;
       if (care.open) {
         care.open = false;
         player.ride = null;
@@ -719,7 +722,7 @@ function Foam() {
   const mat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.35, emissive: '#e8f6ff', emissiveIntensity: 0.25 }), []);
   useFrame(({ clock }) => {
     const rig = kilauRig.current;
-    const on = care.foam > 0.001 && !!rig;
+    const on = care.open && care.act === 'bath' && care.foam > 0.001 && !!rig;
     group.current.visible = on;
     if (!on) return;
     rig!.body.matrixWorld.decompose(group.current.position, group.current.quaternion, group.current.scale);
@@ -758,7 +761,8 @@ function Bubbles() {
   useFrame((_, raw) => {
     const dt = Math.min(raw, 0.05);
     const rig = kilauRig.current;
-    const making = care.open && care.act === 'bath' && care.actT < RINSE + 0.6 && !!rig;
+    const bathing = care.open && care.act === 'bath' && !!rig;
+    const making = bathing && care.actT < RINSE - 0.4;
     state.forEach((b, i) => {
       const m = meshes.current[i];
       if (!m) return;
@@ -768,7 +772,10 @@ function Bubbles() {
         Object.assign(b, { life: 2.2 + Math.random() * 1.6, x: p.x, y: p.y, z: p.z, vx: (Math.random() - 0.5) * 0.4, vz: (Math.random() - 0.5) * 0.4, s: 0.04 + Math.random() * 0.07 });
       }
       if (b.life > 0) {
-        b.life -= dt;
+        // once the rinse is done (or the bath stopped) the bubbles left over pop soon
+        if (!bathing) b.life = 0;
+        else if (care.actT >= RINSE) b.life = Math.min(b.life, 0.25 + (i % 5) * 0.08);
+        b.life -= bathing && care.actT >= RINSE ? Math.min(raw, 0.25) : dt;
         b.y += dt * 0.42;
         b.x += b.vx * dt + Math.sin(b.life * 3 + i) * dt * 0.1;
         b.z += b.vz * dt;
@@ -777,7 +784,7 @@ function Bubbles() {
         m.visible = true;
         if (b.life <= 0) {
           m.visible = false;
-          if (Math.random() < 0.3) audio.sfx('pop', { pitch: 2.2 + Math.random() * 0.4, volume: 0.12 });
+          if (bathing && Math.random() < 0.3) audio.sfx('pop', { pitch: 2.2 + Math.random() * 0.4, volume: 0.12 });
         }
       } else m.visible = false;
     });
