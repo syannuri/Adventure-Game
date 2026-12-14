@@ -106,7 +106,13 @@ export function WorldMapPanel({ onClose }: { onClose: () => void }) {
   const select = (p: MapPlace, center = false) => {
     setSel(p.id);
     audio.sfx('pop', { volume: 0.5 });
-    if (center) setVb((v) => clamp({ ...v, x: p.x - v.w / 2, y: p.z - v.h / 2 }));
+    if (center)
+      setVb((v) => {
+        // zoom in on it (a little above the middle, clear of the info card)
+        const w = Math.min(v.w, full.w * 0.45);
+        const h = (w / full.w) * full.h;
+        return clamp({ x: p.x - w / 2, y: p.z - h * 0.4, w, h });
+      });
   };
 
   const font = vb.w * 0.024;
@@ -134,7 +140,7 @@ export function WorldMapPanel({ onClose }: { onClose: () => void }) {
             </button>
           </div>
         </div>
-        <div className="worldmap-frame" style={{ aspectRatio: `${full.w} / ${full.h}` }}>
+        <div className="worldmap-frame">
           <svg
             ref={svg}
             className="worldmap-svg"
