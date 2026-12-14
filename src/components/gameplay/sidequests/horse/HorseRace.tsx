@@ -347,7 +347,7 @@ function Kilau() {
           audio.sfx('jump', { pitch: 0.8 });
         }
       }
-    } else player.rideJump = false;
+    } else if (kilau.riding) player.rideJump = false;
     if (kilau.boost > 0) {
       kilau.boost -= dt;
       target = Math.max(target, SPRINT);

@@ -838,7 +838,7 @@ export function Jeep() {
         audio.sfx(hornSfx());
         s.bounce = 1;
       }
-    } else player.rideJump = false;
+    } else if (driving) player.rideJump = false;
 
     // mud: the wheels sink and slip, so the jeep only crawls through a puddle
     const mudHere = s.air ? 0 : mudAt(s.x, s.z);
