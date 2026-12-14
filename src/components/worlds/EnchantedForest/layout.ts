@@ -573,6 +573,146 @@ export const AG_BARREL = { x: 47.5, z: -118.6 };
 export const AG_BARS = [-114, -109, -104].map((z) => ({ x: 51, z, half: 1.6 }));
 export const AG_FINISH = { x: 51, z: -100, half: 2.4 };
 /** small glades joined to the racecourse clearing: the brook, the meadow, the arena */
+// --------------------------------------------------------------------- Bumi Perkemahan (the campsite)
+
+/**
+ * A wide campsite in the south-west, below high rocky cliffs at the edge of the world. A river
+ * falls from the cliff top, runs across the camp under a wooden bridge and ends in a little pond.
+ * Tents stand round a campfire; a grassy camping hill with a big tent and a telescope looks over it.
+ */
+export const CAMP = { x: -98, z: 100, rx: 38, rz: 36 };
+export const CAMPFIRE = { x: -88, z: 86, r: 7 };
+export const CAMP_HILL = { x: -104, z: 124, r: 13, h: 5.5 };
+export const CAMP_POND = { x: -58, z: 125, r: 5.5 };
+/** a tall rock outcrop at the camp's north-west corner */
+export const CAMP_ROCK = { x: -124, z: 74, r: 6, h: 8 };
+/** the trail from the Party Field to the camp's gate, and the camp's own footpaths */
+export const CAMP_GATE = { x: -66, z: 72, rot: -0.75 };
+export const CAMP_PATHS: [number, number][][] = [
+  [
+    [-33, 39],
+    [-42, 49],
+    [-52, 58],
+    [-60, 66],
+    [-66, 72],
+    [-76, 79],
+    [-84, 83],
+  ],
+  // campfire -> over the bridge -> up the hill
+  [
+    [-91, 91],
+    [-95, 97],
+    [-97.5, 102.5],
+    [-99.5, 108],
+    [-102, 114],
+    [-104, 119],
+  ],
+  // campfire -> the pond
+  [
+    [-83, 90],
+    [-76, 99],
+    [-68, 110],
+    [-62, 118],
+  ],
+];
+export const CAMP_PATH_HALF = 1.1;
+export function distToCampPath(x: number, z: number) {
+  let d = Infinity;
+  for (const p of CAMP_PATHS) for (let i = 0; i < p.length - 1; i++) d = Math.min(d, distToSegment(x, z, p[i][0], p[i][1], p[i + 1][0], p[i + 1][1]));
+  return d;
+}
+/** the river: from the foot of the waterfall to the pond */
+export const CAMP_RIVER: [number, number][] = chaikin(
+  [
+    [-129, 88],
+    [-120, 92],
+    [-110, 97],
+    [-100, 101.5],
+    [-90, 104],
+    [-80, 109],
+    [-71, 115],
+    [-63, 121],
+    [-59, 124],
+  ],
+  3,
+);
+export const RIVER_HALF = 1.5;
+export function riverQuery(x: number, z: number) {
+  let best = { d: Infinity, x: 0, z: 0, dx: 1, dz: 0 };
+  for (let i = 0; i < CAMP_RIVER.length - 1; i++) {
+    const [ax, az] = CAMP_RIVER[i];
+    const [bx, bz] = CAMP_RIVER[i + 1];
+    const dx = bx - ax;
+    const dz = bz - az;
+    const l2 = dx * dx + dz * dz;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2));
+    const px = ax + dx * t;
+    const pz = az + dz * t;
+    const d = Math.hypot(x - px, z - pz);
+    if (d < best.d) {
+      const l = Math.sqrt(l2);
+      best = { d, x: px, z: pz, dx: dx / l, dz: dz / l };
+    }
+  }
+  return best;
+}
+/** the water surface of the camp river near (x, z) */
+export function riverLevel(x: number, z: number) {
+  return baseHeight(x, z) - 0.12;
+}
+/** where the footpath crosses the river: the bridge (centre, direction along the deck, length) */
+export const BRIDGE = (() => {
+  const q = riverQuery(-97.8, 102.4);
+  return { x: q.x, z: q.z, heading: Math.atan2(q.dz, -q.dx), len: 7.4, half: 0.95, rise: 0.75 };
+})();
+export const TENTS = [
+  { x: -96, z: 80, color: '#ff8a3d', kind: 'a' as const, s: 1 },
+  { x: -82.5, z: 79, color: '#4fb06a', kind: 'a' as const, s: 1 },
+  { x: -79.5, z: 91, color: '#4a8fe7', kind: 'dome' as const, s: 1 },
+  { x: -97.5, z: 90.5, color: '#ffd23f', kind: 'dome' as const, s: 0.9 },
+  { x: -104, z: 124, color: '#a77bff', kind: 'dome' as const, s: 1.7 },
+  { x: -112.5, z: 117, color: '#ff6f91', kind: 'a' as const, s: 1.1 },
+  // every tent's door faces the campfire (the big one on the hill looks down over the camp)
+].map((t) => ({ ...t, rot: Math.atan2(CAMPFIRE.x - t.x, CAMPFIRE.z - t.z) }));
+/** a spot on the hill top with the telescope */
+export const TELESCOPE = { x: -99.5, z: 121, rot: -2.4 };
+/** where the river falls off the cliff */
+export const CAMP_FALL = { x: -131.5, z: 87.6 };
+const campE = (x: number, z: number) => Math.hypot((x - CAMP.x) / CAMP.rx, (z - CAMP.z) / CAMP.rz);
+export const inCamp = (x: number, z: number) => campE(x, z) < 1.05;
+/** 0 outside the campsite .. 1 inside it */
+export function campMask(x: number, z: number) {
+  return 1 - smoothstep(0.9, 1.25, campE(x, z));
+}
+
+// --------------------------------------------------------------------- the edge of the world
+
+/** Anet can go anywhere inside this box; round it the ground rises into hills (rocky cliffs by the camp) */
+export const WORLD_BOX = { x0: -132, x1: 124, z0: -134, z1: 136 };
+/** how far outside the box (m), 0 inside */
+function outside(x: number, z: number) {
+  const dx = Math.max(WORLD_BOX.x0 - x, 0, x - WORLD_BOX.x1);
+  const dz = Math.max(WORLD_BOX.z0 - z, 0, z - WORLD_BOX.z1);
+  return Math.hypot(dx, dz);
+}
+/** 0..1: how much of a rocky cliff the edge is here (by the camp) */
+export function cliffMask(x: number, z: number) {
+  return Math.min(1, campMask(x, z) * 1.6) * smoothstep(0.3, 2.5, outside(x, z) + 2.5 - Math.max(0, 1.6 - Math.abs(Math.sin(x * 0.4 + z * 0.3)) * 1.6));
+}
+function rimHeight(x: number, z: number) {
+  const o = outside(x, z);
+  const cliff = Math.min(1, campMask(x, z) * 1.6);
+  // rolling hills all round, a steep wall of rock by the camp (with ledges)
+  const hills = smoothstep(0, 16, o) ** 1.2 * 14 + Math.sin(x * 0.11 + z * 0.07) * 1.2 * smoothstep(2, 10, o);
+  const ledges = Math.floor(smoothstep(0, 6, o) * 4) / 4;
+  const rock = (smoothstep(0, 4.5, o) * 0.75 + ledges * 0.25) * 17 + Math.sin(x * 0.7 + z * 0.4) * 0.8 * smoothstep(1, 4, o);
+  return lerp(hills, rock, cliff);
+}
+export function clampWorld(pos: { x: number; z: number }) {
+  pos.x = Math.max(WORLD_BOX.x0, Math.min(WORLD_BOX.x1, pos.x));
+  pos.z = Math.max(WORLD_BOX.z0, Math.min(WORLD_BOX.z1, pos.z));
+}
+
 const GLADES = [BROOK_GLADE, APPLE_MEADOW, AGILITY];
 function gladeE(x: number, z: number) {
   let e = Infinity;
@@ -638,11 +778,35 @@ function nearestOnTrail(x: number, z: number) {
 export const inWild = (x: number, z: number, pad = 0) => Math.hypot(x - WILD.x, z - WILD.z) < WILD.r + pad;
 export const inValley = (x: number, z: number, pad = 0) => Math.hypot(x - VALLEY.x, z - VALLEY.z) < VALLEY.r + pad;
 
+/** the bridge's deck: a gentle arch of overlapping platforms */
+export function bridgeDeck(f: number) {
+  // f: -1 .. 1 along the bridge
+  const x = BRIDGE.x + Math.sin(BRIDGE.heading) * f * BRIDGE.len * 0.5;
+  const z = BRIDGE.z + Math.cos(BRIDGE.heading) * f * BRIDGE.len * 0.5;
+  const ends = Math.max(baseHeight(BRIDGE.x + Math.sin(BRIDGE.heading) * BRIDGE.len * 0.5, BRIDGE.z + Math.cos(BRIDGE.heading) * BRIDGE.len * 0.5), baseHeight(BRIDGE.x - Math.sin(BRIDGE.heading) * BRIDGE.len * 0.5, BRIDGE.z - Math.cos(BRIDGE.heading) * BRIDGE.len * 0.5));
+  return { x, z, y: ends + 0.12 + BRIDGE.rise * (1 - f * f) };
+}
+export const BRIDGE_PLATFORMS: Platform[] = Array.from({ length: 15 }, (_, i) => {
+  const d = bridgeDeck(-1 + (i / 14) * 2);
+  return { x: d.x, z: d.z, r: BRIDGE.half, top: d.y };
+});
+function player_onBridge(x: number, z: number) {
+  const dx = x - BRIDGE.x;
+  const dz = z - BRIDGE.z;
+  const along = dx * Math.sin(BRIDGE.heading) + dz * Math.cos(BRIDGE.heading);
+  const across = dx * Math.cos(BRIDGE.heading) - dz * Math.sin(BRIDGE.heading);
+  return Math.abs(along) < BRIDGE.len * 0.5 && Math.abs(across) < BRIDGE.half;
+}
 export const MAIN_R = S(40);
 const ROAD_ROOM = 3.6;
 const TRAIL_ROOM = 3.0;
 /** Play area = the forest circle + the road corridor + the valley. Pulls a point back inside it. */
 export function clampForestBounds(pos: { x: number; z: number }) {
+  // Anet may wander anywhere now: only the edge of the world holds her back
+  clampWorld(pos);
+}
+/** the old play area (the forest circle, roads and clearings): kept for reference */
+export function clampForestAreas(pos: { x: number; z: number }) {
   const r = Math.hypot(pos.x, pos.z);
   if (r <= MAIN_R) return;
   const dv = Math.hypot(pos.x - VALLEY.x, pos.z - VALLEY.z);
@@ -713,8 +877,18 @@ function baseHeight(x: number, z: number) {
   const pm = Math.max(parkMask(x, z), hippoMask(x, z));
   const dW = Math.hypot(x - WILD.x, z - WILD.z);
   const dG = Math.hypot(x - GIANT.x, z - GIANT.z);
+  const cE = campE(x, z);
   const hill =
-    Math.min(smoothstep(GIANT.r - 2, GIANT.r + 16, dG), smoothstep(S(33), S(58), r), smoothstep(VALLEY.r - 2, VALLEY.r + 22, dv), r > S(30) ? smoothstep(4.5, 17, distToRoad(x, z)) : 1, smoothstep(WILD.r - 2, WILD.r + 18, dW), r > S(30) ? smoothstep(3.2, 14, distToTrail(x, z)) : 1) * (1 - pm);
+    Math.min(
+      smoothstep(GIANT.r - 2, GIANT.r + 16, dG),
+      smoothstep(S(33), S(58), r),
+      smoothstep(VALLEY.r - 2, VALLEY.r + 22, dv),
+      r > S(30) ? smoothstep(4.5, 17, distToRoad(x, z)) : 1,
+      smoothstep(WILD.r - 2, WILD.r + 18, dW),
+      r > S(30) ? smoothstep(3.2, 14, distToTrail(x, z)) : 1,
+      smoothstep(0.95, 1.45, cE),
+      r > S(30) ? smoothstep(3.2, 14, distToCampPath(x, z)) : 1,
+    ) * (1 - pm);
   h += hill * 9;
   // Taman Rimba is a gentle, nearly flat clearing; Fern Lake sits in a hollow, the Root Run over a mud pit
   if (dW < WILD.r + 6) {
@@ -737,6 +911,19 @@ function baseHeight(x: number, z: number) {
   // pond basin
   const dp = Math.hypot(x - POND.x, z - POND.z);
   h = lerp(h, -1.5, 1 - smoothstep(POND.r * 0.55, POND.r + 2.2, dp));
+  // the campsite: nearly flat ground, the camping hill, the rock outcrop and the pond
+  if (cE < 1.3) {
+    h *= lerp(0.35, 1, smoothstep(0.85, 1.2, cE));
+    const dh = Math.hypot(x - CAMP_HILL.x, z - CAMP_HILL.z);
+    if (dh < CAMP_HILL.r) h += CAMP_HILL.h * (0.5 + 0.5 * Math.cos((Math.PI * dh) / CAMP_HILL.r)) * (1 - 0.12 * smoothstep(0, 3, 3 - dh));
+    const dr = Math.hypot(x - CAMP_ROCK.x, z - CAMP_ROCK.z);
+    const jag = Math.sin(Math.atan2(z - CAMP_ROCK.z, x - CAMP_ROCK.x) * 5) * 0.6;
+    if (dr < CAMP_ROCK.r + 2) h += (CAMP_ROCK.h + Math.sin(x * 1.3) * 0.6) * (1 - smoothstep(CAMP_ROCK.r - 1.6 + jag, CAMP_ROCK.r + 0.4 + jag, dr));
+    const dpd = Math.hypot(x - CAMP_POND.x, z - CAMP_POND.z);
+    h = lerp(h, -1.0, 1 - smoothstep(CAMP_POND.r * 0.5, CAMP_POND.r + 1.8, dpd));
+  }
+  // the edge of the world: hills, or a wall of rock behind the camp
+  h += rimHeight(x, z);
   // the circuit: earth ramps, and the puddles sit a little lower
   if (pm > 0) {
     const q = trackQuery(x, z, 6);
@@ -860,6 +1047,15 @@ export function terrainHeight(x: number, z: number) {
       const deep = Math.hypot(x - BATH_POOL.x, z - BATH_POOL.z) < BATH_POOL.r + 0.5 ? 0.32 : 0.26;
       const bed = h - 0.1 - deep * (1 - Math.min(1, k) ** 2);
       h = bd <= BROOK_HALF ? bed : lerp(h - 0.1, h, smoothstep(BROOK_HALF, BROOK_HALF + 0.9, bd));
+    }
+  }
+  // the camp river: a channel with soft banks
+  if (Math.abs(x - CAMP.x) < CAMP.rx + 8 && Math.abs(z - CAMP.z) < CAMP.rz + 8) {
+    const rq = riverQuery(x, z);
+    if (rq.d < RIVER_HALF + 1.4) {
+      const k = Math.min(1, rq.d / RIVER_HALF);
+      const bed = h - 0.15 - 0.45 * (1 - k * k);
+      h = rq.d <= RIVER_HALF ? bed : lerp(h - 0.15, h, smoothstep(RIVER_HALF, RIVER_HALF + 1.4, rq.d));
     }
   }
   const q = streamQuery(x, z);
@@ -1211,7 +1407,57 @@ function genWildTrees(): TreeDef[] {
   return out;
 }
 export const WILD_TREES = genWildTrees();
-export const TREES = [...TREES_ALL.filter((t) => clearOfStream(t.x, t.z, 0.8 + 0.45 * t.s) && clearOfRoad(t.x, t.z, 0.45 * t.s)), ...VALLEY_TREES, ...WILD_TREES];
+/** is (x, z) clear of the camp's paths, river, tents, campfire, hill top, pond and rock (by r)? */
+const clearInCamp = (x: number, z: number, r: number) =>
+  distToCampPath(x, z) > CAMP_PATH_HALF + 1.4 + r &&
+  riverQuery(x, z).d > RIVER_HALF + 1.2 + r &&
+  Math.hypot(x - CAMPFIRE.x, z - CAMPFIRE.z) > CAMPFIRE.r + 6 + r &&
+  Math.hypot(x - CAMP_HILL.x, z - CAMP_HILL.z) > 7 + r &&
+  Math.hypot(x - CAMP_POND.x, z - CAMP_POND.z) > CAMP_POND.r + 2.5 + r &&
+  Math.hypot(x - CAMP_ROCK.x, z - CAMP_ROCK.z) > CAMP_ROCK.r + 1.5 + r &&
+  Math.hypot(x - CAMP_GATE.x, z - CAMP_GATE.z) > 4 + r &&
+  TENTS.every((t) => Math.hypot(x - t.x, z - t.z) > 3.4 * t.s + r);
+/** pines and oaks round the campsite, along its trail and on the slopes below the cliffs */
+function genCampTrees(): TreeDef[] {
+  const rnd = mulberry32(211);
+  const out: TreeDef[] = [];
+  const add = (x: number, z: number, s: number, gap: number) => {
+    if (x < WORLD_BOX.x0 + 1 || z > WORLD_BOX.z1 - 1) return;
+    if (!clearInCamp(x, z, s * 0.6)) return;
+    if (Math.hypot(x - PARTY.x, z - PARTY.z) < PARTY.r + 4) return;
+    if (Math.hypot(x - GIANT.x, z - GIANT.z) < GIANT.r + 4) return;
+    if (out.some((t) => Math.hypot(t.x - x, t.z - z) < gap * (t.s + s) * 0.5)) return;
+    out.push({ x, z, s, hue: rnd(), variant: Math.floor(rnd() * 5), rot: rnd() * Math.PI * 2 });
+  };
+  // a ring of woods round the camp
+  for (let i = 0; i < 900; i++) {
+    const a = rnd() * Math.PI * 2;
+    const e = 0.8 + rnd() * 0.55;
+    add(CAMP.x + Math.cos(a) * CAMP.rx * e, CAMP.z + Math.sin(a) * CAMP.rz * e, 1.0 + rnd() * 0.9, 3.6);
+  }
+  // shady groves inside the camp
+  for (let i = 0; i < 90; i++) {
+    const a = rnd() * Math.PI * 2;
+    const e = Math.sqrt(rnd()) * 0.8;
+    add(CAMP.x + Math.cos(a) * CAMP.rx * e, CAMP.z + Math.sin(a) * CAMP.rz * e, 0.9 + rnd() * 0.6, 6.5);
+  }
+  // both sides of the trail from the Party Field
+  const trail = CAMP_PATHS[0];
+  for (let i = 0; i < 120; i++) {
+    const k = Math.floor(rnd() * (trail.length - 1));
+    const t = rnd();
+    const [ax, az] = trail[k];
+    const [bx, bz] = trail[k + 1];
+    const side = rnd() < 0.5 ? -1 : 1;
+    const off = 3.4 + rnd() * 10;
+    const l = Math.hypot(bx - ax, bz - az);
+    add(ax + (bx - ax) * t + (-(bz - az) / l) * off * side, az + (bz - az) * t + ((bx - ax) / l) * off * side, 0.9 + rnd() * 0.9, 3.8);
+  }
+  return out;
+}
+export const CAMP_TREES = genCampTrees();
+
+export const TREES = [...TREES_ALL.filter((t) => clearOfStream(t.x, t.z, 0.8 + 0.45 * t.s) && clearOfRoad(t.x, t.z, 0.45 * t.s)), ...VALLEY_TREES, ...WILD_TREES, ...CAMP_TREES];
 
 /** Hand-placed giant "hero" trees with glowing lanterns. */
 export const HERO_TREES = [
@@ -1253,6 +1499,34 @@ const notInGarden = <T extends { x: number; z: number }>(list: T[], extra = 0) =
       Math.hypot(p.x - GARAGE.x, p.z - GARAGE.z) > 3.0 + extra,
   );
 /** meadow decoration in the valley and beside the road (kept off the road and the festival square) */
+/** grass, rocks and bushes round the campsite */
+function campScatter(seed: number, count: number, gap = 0, rocky = false) {
+  const rnd = mulberry32(seed);
+  const out: { x: number; z: number; s: number; r: number; c: number }[] = [];
+  let guard = 0;
+  while (out.length < count && guard++ < count * 20) {
+    const a = rnd() * Math.PI * 2;
+    const e = Math.sqrt(rnd()) * (rocky ? 1.15 : 1.05);
+    let x = CAMP.x + Math.cos(a) * CAMP.rx * e;
+    let z = CAMP.z + Math.sin(a) * CAMP.rz * e;
+    if (rocky) {
+      // boulders at the foot of the cliffs
+      if (rnd() < 0.6) {
+        if (rnd() < 0.5) x = WORLD_BOX.x0 + 0.5 + rnd() * 3;
+        else z = WORLD_BOX.z1 - 0.5 - rnd() * 3;
+      }
+    }
+    if (x < WORLD_BOX.x0 || z > WORLD_BOX.z1) continue;
+    if (distToCampPath(x, z) < CAMP_PATH_HALF + 0.2 + gap) continue;
+    if (riverQuery(x, z).d < RIVER_HALF + 0.3 + gap) continue;
+    if (Math.hypot(x - CAMPFIRE.x, z - CAMPFIRE.z) < CAMPFIRE.r + 1 + gap) continue;
+    if (Math.hypot(x - CAMP_POND.x, z - CAMP_POND.z) < CAMP_POND.r + 0.5 + gap) continue;
+    if (TENTS.some((t) => Math.hypot(x - t.x, z - t.z) < 2.6 * t.s + gap)) continue;
+    if (Math.hypot(x - CAMP_ROCK.x, z - CAMP_ROCK.z) < CAMP_ROCK.r + 0.5) continue;
+    out.push({ x, z, s: 0.6 + rnd() * 0.8, r: rnd() * Math.PI * 2, c: rnd() });
+  }
+  return out;
+}
 function valleyScatter(seed: number, count: number, gap = 0) {
   const rnd = mulberry32(seed);
   const out: { x: number; z: number; s: number; r: number; c: number }[] = [];
@@ -1348,11 +1622,11 @@ function giantScatter(seed: number, count: number, gap = 0) {
 }
 const FR = MAIN_R + 2;
 export const FLOWERS = [...notInGarden(scatter(11, 1250, 2, FR)), ...valleyScatter(13, 520), ...parkScatter(17, 260), ...wildScatter(19, 380), ...wildScatter(21, 260, 0, true), ...giantScatter(25, 120, 0.4)];
-export const GRASS = [...notInGarden(scatter(23, 5800, 0, FR + 3, -0.4), -1.2), ...valleyScatter(29, 2400, -0.4), ...parkScatter(37, 900, -0.6), ...wildScatter(39, 2200, -0.4), ...giantScatter(27, 700, -0.4)];
+export const GRASS = [...notInGarden(scatter(23, 5800, 0, FR + 3, -0.4), -1.2), ...valleyScatter(29, 2400, -0.4), ...parkScatter(37, 900, -0.6), ...wildScatter(39, 2200, -0.4), ...giantScatter(27, 700, -0.4), ...campScatter(213, 2400, -0.4)];
 export const MUSHROOMS = notInGarden(scatter(31, 95, 4, S(36), 0.2));
-export const ROCKS = [...notInGarden(scatter(41, 34, 6, S(38), 0.6), 0.6), ...valleyScatter(43, 14, 1.5), ...parkScatter(47, 10, 2.5), ...wildScatter(49, 12, 2.5)];
+export const ROCKS = [...notInGarden(scatter(41, 34, 6, S(38), 0.6), 0.6), ...valleyScatter(43, 14, 1.5), ...parkScatter(47, 10, 2.5), ...wildScatter(49, 12, 2.5), ...campScatter(217, 34, 1.5, true)];
 /** Ground detail: bushes, pebbles, ferns and fallen leaves. */
-export const BUSHES = [...notInGarden(scatter(53, 160, 5, S(38), 0.5), 0.6), ...valleyScatter(57, 60, 1.2), ...parkScatter(59, 30, 2), ...wildScatter(63, 40, 2)];
+export const BUSHES = [...notInGarden(scatter(53, 160, 5, S(38), 0.5), 0.6), ...valleyScatter(57, 60, 1.2), ...parkScatter(59, 30, 2), ...wildScatter(63, 40, 2), ...campScatter(219, 60, 1.5)];
 export const PEBBLES = notInGarden(scatter(61, 440, 1, FR, -0.7));
 export const FERNS = notInGarden(scatter(67, 220, 4, FR, 0.3));
 export const LEAVES = notInGarden(scatter(71, 900, 1, FR, -1.2), -1);
@@ -1398,6 +1672,12 @@ export function buildForestPhysics(): WorldPhysics {
     { x: LAKE.x, z: LAKE.z, r: LAKE.r - 1.1, water: true }, // Fern Lake
     ...[KORO, TITA, RIO].map((k) => ({ x: k.x, z: k.z, r: 0.45 })),
     { x: WILD_SIGN.x, z: WILD_SIGN.z, r: 0.35 },
+    // the campsite: tents, the campfire, the rock outcrop and the pond
+    ...TENTS.map((t) => ({ x: t.x, z: t.z, r: 1.25 * t.s })),
+    { x: CAMPFIRE.x, z: CAMPFIRE.z, r: 0.85 },
+    { x: CAMP_ROCK.x, z: CAMP_ROCK.z, r: CAMP_ROCK.r - 0.4 },
+    { x: CAMP_POND.x, z: CAMP_POND.z, r: CAMP_POND.r - 1.0, water: true },
+    { x: TELESCOPE.x, z: TELESCOPE.z, r: 0.35 },
   ];
-  return { height: terrainHeight, colliders, platforms: [...PLATFORMS, ...LILY_PLATFORMS, ...SPRING_PLATFORMS, ...PIER_PLATFORMS, ...COURSE_PLATFORMS], boundaryRadius: MAIN_R, clampBounds: clampForestBounds, surfaceAt: (x, z) => (distToPath(x, z) < 1.6 || distToCourse(x, z) < COURSE_HALF || distToRoad(x, z) < ROAD_HALF || (trackQuery(x, z, 1)?.d ?? 99) < TRACK_HALF ? 'dirt' : 'grass') };
+  return { height: terrainHeight, colliders, platforms: [...PLATFORMS, ...LILY_PLATFORMS, ...SPRING_PLATFORMS, ...PIER_PLATFORMS, ...COURSE_PLATFORMS, ...BRIDGE_PLATFORMS], boundaryRadius: MAIN_R, clampBounds: clampForestBounds, surfaceAt: (x, z) => (Math.abs(x - BRIDGE.x) < 5 && Math.abs(z - BRIDGE.z) < 5 && player_onBridge(x, z) ? 'wood' : distToPath(x, z) < 1.6 || distToCampPath(x, z) < CAMP_PATH_HALF || distToCourse(x, z) < COURSE_HALF || distToRoad(x, z) < ROAD_HALF || (trackQuery(x, z, 1)?.d ?? 99) < TRACK_HALF ? 'dirt' : 'grass') };
 }

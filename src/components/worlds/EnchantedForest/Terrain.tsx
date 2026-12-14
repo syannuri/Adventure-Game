@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import * as THREE from 'three';
-import { BROOK_GLADE, BROOK_HALF, brookDist, hippoMask, OVAL, ovalQuery, STAND, BUG_MEADOW, COURSE_HALF, creekDepth, GIANT, distToCourse, distToPath, distToRoad, distToTrail, LAKE, MAIN_R, MEADOW, mudAt, parkMask, PARTY, PLAZA, POND, ROAD_HALF, STREAM_HALF, streamQuery, terrainHeight, TRACK_HALF, trackQuery, VALLEY, WILD } from './layout';
+import { campMask, CAMP_HILL, CAMP_PATH_HALF, CAMP_POND, CAMP_ROCK, CAMPFIRE, cliffMask, distToCampPath, RIVER_HALF, riverQuery, BROOK_GLADE, BROOK_HALF, brookDist, hippoMask, OVAL, ovalQuery, STAND, BUG_MEADOW, COURSE_HALF, creekDepth, GIANT, distToCourse, distToPath, distToRoad, distToTrail, LAKE, MAIN_R, MEADOW, mudAt, parkMask, PARTY, PLAZA, POND, ROAD_HALF, STREAM_HALF, streamQuery, terrainHeight, TRACK_HALF, trackQuery, VALLEY, WILD } from './layout';
 import { mulberry32, smoothstep } from '../../../utils/math';
 
 /** Adds natural variation to the ground colour: soft grass patches, mossy spots and fine speckle. */
@@ -65,6 +65,8 @@ export function Terrain({ low = false }: { low?: boolean }) {
     const turfB = new THREE.Color('#6ab84c');
     const sandTrack = new THREE.Color('#d9b27c');
     const sandDark = new THREE.Color('#c29a64');
+    const rock = new THREE.Color('#9a9488');
+    const rockDark = new THREE.Color('#7d776c');
     const c = new THREE.Color();
     const rnd = mulberry32(5);
     for (let i = 0; i < pos.count; i++) {
@@ -159,6 +161,28 @@ export function Terrain({ low = false }: { low?: boolean }) {
       // sandy, pebbly stream bed and banks
       const sq = streamQuery(x, z);
       if (sq) c.lerp(sand, (1 - smoothstep(STREAM_HALF - 0.1, STREAM_HALF + 1.1, sq.d)) * 0.75);
+      // the campsite: sunny grass, trodden footpaths, the campfire's earth, a sandy river bed and pond shore
+      const cm = campMask(x, z);
+      if (cm > 0) {
+        c.lerp(grassA, cm * 0.6).lerp(meadow, cm * 0.3);
+        const dcp = distToCampPath(x, z);
+        c.lerp(pathEdge, (1 - smoothstep(CAMP_PATH_HALF, CAMP_PATH_HALF + 0.9, dcp)) * 0.4);
+        c.lerp(path, (1 - smoothstep(CAMP_PATH_HALF - 0.5, CAMP_PATH_HALF + 0.1, dcp)) * (0.75 + n2 * 0.15));
+        const dfire = Math.hypot(x - CAMPFIRE.x, z - CAMPFIRE.z);
+        c.lerp(dirt, (1 - smoothstep(CAMPFIRE.r - 1.5, CAMPFIRE.r + 0.5, dfire)) * 0.55);
+        c.lerp(dirtDark, (1 - smoothstep(1.2, 2.2, dfire)) * 0.6);
+        const rq = riverQuery(x, z);
+        c.lerp(sand, (1 - smoothstep(RIVER_HALF - 0.2, RIVER_HALF + 1.0, rq.d)) * 0.8);
+        c.lerp(sand, (1 - smoothstep(CAMP_POND.r - 0.5, CAMP_POND.r + 1.5, Math.hypot(x - CAMP_POND.x, z - CAMP_POND.z))) * 0.8);
+        const dh = Math.hypot(x - CAMP_HILL.x, z - CAMP_HILL.z);
+        c.lerp(grassC, (1 - smoothstep(CAMP_HILL.r - 4, CAMP_HILL.r, dh)) * 0.35);
+        // the rock outcrop
+        const drk = Math.hypot(x - CAMP_ROCK.x, z - CAMP_ROCK.z);
+        c.lerp(n2 > 0.5 ? rock : rockDark, (1 - smoothstep(CAMP_ROCK.r - 0.5, CAMP_ROCK.r + 0.8, drk)) * 0.92);
+      }
+      // the edge of the world: grassy hills, and bare rock on the cliffs behind the camp
+      const cl = cliffMask(x, z);
+      if (cl > 0) c.lerp(Math.floor(y * 1.3) % 2 ? rock : rockDark, cl * 0.9);
       // subtle darkening in hollows -> fake ambient occlusion
       c.multiplyScalar(0.9 + smoothstep(-1.2, 1.5, y) * 0.12);
       colors[i * 3] = c.r;
