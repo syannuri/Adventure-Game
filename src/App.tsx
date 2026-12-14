@@ -10,6 +10,7 @@ import { StoryIntro } from './components/ui/StoryIntro';
 import { MenuBackdrop } from './components/ui/MenuBackdrop';
 import { ShopPanel } from './components/ui/ShopPanel';
 import { GaragePanel } from './components/ui/GaragePanel';
+import { KilauPanel } from './components/ui/KilauPanel';
 import { PassportPanel } from './components/ui/PassportPanel';
 import { TogetherPanel } from './components/ui/TogetherPanel';
 import { StickerBook } from './components/ui/StickerBook';
@@ -128,6 +129,7 @@ export default function App() {
           {overlay === 'passport' && <PassportPanel onClose={() => setOverlay(null)} />}
           {overlay === 'together' && <TogetherPanel onClose={() => setOverlay(null)} />}
           {overlay === 'garage' && <GaragePanel onClose={() => setOverlay(null)} />}
+          {overlay === 'kilau' && <KilauPanel onClose={() => setOverlay(null)} />}
           {overlay === 'shop' && (
             <ShopPanel
               onClose={() => {

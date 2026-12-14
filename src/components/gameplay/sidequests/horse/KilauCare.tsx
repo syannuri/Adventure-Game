@@ -1,0 +1,466 @@
+/**
+ * Looking after Kilau at her stable, and how she behaves on her own.
+ *
+ * The grooming corner (a little wooden box of brushes, carrots and ribbons by the stable door)
+ * opens the care panel: Kilau trots home if she is away, Anet stands at her left side and can
+ * brush her coat (long strokes, sparkles, Kilau half-closes her eyes and swishes her tail), give
+ * her a carrot (held out flat, Kilau reaches round and munches it), braid her mane into little
+ * button braids (Kilau lowers her head), and pick the colour of the ribbons and the saddle cloth.
+ * Doing all three makes Anet "Kilau's best friend" (a badge and a few acorns, once).
+ *
+ * On her own Kilau greets Anet when she comes close (a neigh, then a happy nod, head turned to
+ * her) and now and then lies down and rolls in the grass, legs kicking at the sky.
+ */
+import { useEffect, useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
+import * as THREE from 'three';
+import { create } from 'zustand';
+import { useGame } from '../../../../systems/store';
+import { cameraState, player } from '../../../../systems/playerState';
+import { registerInteractable } from '../../interaction/interactions';
+import { handsActive, heroHands } from '../../../../systems/heroHands';
+import { KILAU_HOME, terrainHeight } from '../../../worlds/EnchantedForest/layout';
+import { audio } from '../../../audio/audioEngine';
+import { spawnBurst, spawnDust } from '../../../effects/Bursts';
+import { tr } from '../../../../i18n';
+import { ACHIEVEMENTS } from '../../../../data/achievements';
+import { writeSave, type SaveData } from '../../../../systems/save';
+import { rewardAcorns } from '../../shop/KikiShopQuest';
+import { angleDelta, damp } from '../../../../utils/math';
+import type { HorseAct, HorseLook } from './HorseModel';
+import { KILAU_LOOK, kilau } from './horseState';
+
+export type CareKind = 'brush' | 'feed' | 'braid';
+export const RIBBONS = ['#ff6fae', '#b07bff', '#4aa8ff', '#3fc79a', '#ffc21f', '#ff5a5a'];
+export const CLOTHS = ['#ff6fae', '#a77bff', '#5ab8ff', '#4fd1a5', '#ff9f43', '#ffd23f'];
+/** how long each care action takes (s) */
+const LEN: Record<CareKind, number> = { brush: 4.2, feed: 4.6, braid: 3.6 };
+/** the grooming corner by the stable door */
+export const KIT = { x: 17.6, z: -73.7 };
+
+export interface KilauStyle {
+  ribbon: string;
+  cloth: string;
+  braid: boolean;
+}
+export const kilauStyleOf = (s: SaveData): KilauStyle => ({ ribbon: s.kilauStyle?.ribbon ?? RIBBONS[0], cloth: s.kilauStyle?.cloth ?? KILAU_LOOK.cloth, braid: !!s.kilauStyle?.braid });
+export const kilauLook = (st: KilauStyle): HorseLook => ({ ...KILAU_LOOK, ribbon: st.ribbon, cloth: st.cloth, braid: st.braid });
+
+/** the panel's view of the care: what is happening now */
+export const useKilauCare = create<{ busy: CareKind | null }>(() => ({ busy: null }));
+
+/** Kilau's mood and the care session (written here, read by Kilau's pose each frame) */
+export const care = {
+  open: false,
+  act: null as CareKind | null,
+  actT: 0,
+  camDist: 0,
+  /** reactions: seconds left */
+  neigh: 0,
+  nod: 0,
+  happy: 0,
+  /** greeting: Anet was far away (so the next approach is greeted), last greeting time */
+  far: true,
+  lastGreet: -99,
+  /** the head turns towards Anet */
+  turn: 0,
+  /** rolling in the grass: progress 0..1 (-1 = not rolling), which side, time to the next roll */
+  roll: -1,
+  rollSide: 1,
+  nextRoll: 18,
+};
+
+const g = () => useGame.getState();
+const save = (patch: Partial<SaveData>) => {
+  const s = { ...g().save, ...patch };
+  writeSave(s);
+  useGame.setState({ save: s });
+};
+
+/** a point at Kilau's side, in her own frame (+x her left, +z forward) */
+function local(lx: number, lz: number) {
+  const c = Math.cos(kilau.heading);
+  const s = Math.sin(kilau.heading);
+  return { x: kilau.x + c * lx + s * lz, z: kilau.z - s * lx + c * lz };
+}
+/** where Anet stands for each job, and what she looks at (Kilau's frame) */
+const SPOT: Record<CareKind | 'idle', { at: [number, number]; look: [number, number] }> = {
+  idle: { at: [0.98, 0.1], look: [0, 0.15] },
+  brush: { at: [0.92, 0.05], look: [0, 0.0] },
+  feed: { at: [0.95, 1.12], look: [0.3, 1.0] },
+  braid: { at: [0.78, 0.62], look: [0, 0.6] },
+};
+const stand = { x: 0, z: 0, facing: 0 };
+function spotFor(kind: CareKind | 'idle') {
+  const s = SPOT[kind];
+  const a = local(s.at[0], s.at[1]);
+  const b = local(s.look[0], s.look[1]);
+  return { x: a.x, z: a.z, facing: Math.atan2(b.x - a.x, b.z - a.z) };
+}
+
+export function openCare() {
+  if (care.open || kilau.riding) return;
+  care.open = true;
+  care.act = null;
+  care.roll = -1;
+  care.camDist = cameraState.distance;
+  // Kilau trots home if Anet left her somewhere else
+  if (Math.hypot(kilau.x - KILAU_HOME.x, kilau.z - KILAU_HOME.z) > 2.5) {
+    spawnBurst(kilau.x, kilau.y + 1.2, kilau.z, '#ffd6f5', 24, { speed: 2 });
+    kilau.x = KILAU_HOME.x;
+    kilau.z = KILAU_HOME.z;
+    kilau.heading = KILAU_HOME.heading;
+    kilau.y = terrainHeight(kilau.x, kilau.z);
+    spawnBurst(kilau.x, kilau.y + 1.2, kilau.z, '#ffd6f5', 24, { speed: 2 });
+  }
+  kilau.speed = 0;
+  const s = spotFor('idle');
+  Object.assign(stand, s);
+  player.ride = { x: s.x, y: terrainHeight(s.x, s.z), z: s.z, facing: s.facing };
+  care.neigh = 1.2;
+  care.nod = 1.6;
+  care.happy = 2;
+  audio.sfx('neigh', { pitch: 1.1 });
+  useKilauCare.setState({ busy: null });
+  g().setOverlay('kilau');
+}
+
+export function closeCare() {
+  if (!care.open) return;
+  care.open = false;
+  care.act = null;
+  useKilauCare.setState({ busy: null });
+  if (g().overlay === 'kilau') g().setOverlay(null);
+  player.ride = null;
+  const p = local(1.5, 0.3);
+  player.teleport(p.x, terrainHeight(p.x, p.z), p.z, stand.facing);
+  if (care.camDist) cameraState.distance = care.camDist;
+}
+
+export function doCare(kind: CareKind) {
+  if (!care.open || care.act) return;
+  care.act = kind;
+  care.actT = 0;
+  useKilauCare.setState({ busy: kind });
+  audio.sfx(kind === 'feed' ? 'pop' : 'magic', { volume: 0.5, pitch: 1.2 });
+}
+
+export function setStyle(patch: Partial<KilauStyle>) {
+  const st = { ...kilauStyleOf(g().save), ...patch };
+  save({ kilauStyle: st });
+  spawnBurst(kilau.x, kilau.y + 1.3, kilau.z, patch.ribbon ?? patch.cloth ?? '#ffffff', 22, { speed: 2 });
+  audio.sfx('pop', { pitch: 1.3 });
+  care.happy = Math.max(care.happy, 1.5);
+}
+
+function finishCare(kind: CareKind) {
+  const done = new Set(g().save.kilauCared ?? []);
+  done.add(kind);
+  if (kind === 'braid') setStyle({ braid: !kilauStyleOf(g().save).braid });
+  save({ kilauCared: [...done] });
+  care.happy = 3;
+  care.nod = 1.6;
+  if (kind !== 'braid') {
+    care.neigh = 1.1;
+    audio.sfx('neigh', { pitch: 1.2 });
+  }
+  spawnBurst(kilau.x, kilau.y + 1.9, kilau.z, '#ff8fc8', 18, { speed: 1.6, up: 1.2 });
+  if (done.size >= 3 && !g().save.achievements.includes('kilau_bestie')) {
+    g().unlockAchievement('kilau_bestie', ACHIEVEMENTS.kilau_bestie.title, ACHIEVEMENTS.kilau_bestie.icon);
+    window.setTimeout(() => rewardAcorns(5), 1200);
+  }
+}
+
+const act: HorseAct = {};
+/**
+ * Step Kilau's mood (greeting, rolling, the care session) and say what her pose should show.
+ * Called by Kilau every frame; returns null while Anet rides her.
+ */
+export function kilauMood(dt: number, t: number): HorseAct | null {
+  for (const k of ['neigh', 'nod', 'happy'] as const) care[k] = Math.max(0, care[k] - dt);
+  if (kilau.riding) {
+    care.roll = -1;
+    care.far = false;
+    return null;
+  }
+  const dx = player.position.x - kilau.x;
+  const dz = player.position.z - kilau.z;
+  const d = Math.hypot(dx, dz);
+  const locked = g().paused || !!g().cinematic || g().screen !== 'playing';
+  // ------------------------------------------------ the care session
+  let turn = 0;
+  let lower = 0;
+  let munch = 0;
+  if (care.open) {
+    const kind = care.act;
+    if (kind && !locked) {
+      care.actT += dt;
+      const k = care.actT;
+      if (kind === 'brush') {
+        care.happy = Math.max(care.happy, 0.8);
+        turn = 0.35;
+        // a sparkle where the brush strokes
+        if (Math.floor(k * 3) !== Math.floor((k - dt) * 3)) {
+          const p = local(0.38, 0.1 + Math.sin(k * 6.5) * 0.25);
+          spawnBurst(p.x, kilau.y + 1.05 + Math.random() * 0.2, p.z, ['#fff1a8', '#ffd6f5', '#ffffff'][Math.floor(k * 3) % 3], 8, { speed: 0.8, up: 0.6, life: 0.7 });
+          audio.sfx('pop', { pitch: 1.8 + Math.random() * 0.3, volume: 0.25 });
+        }
+      } else if (kind === 'feed') {
+        // she reaches round to the carrot, takes it and munches
+        turn = 0.8 * Math.min(1, k / 0.8);
+        lower = 0.25;
+        if (k > 1.3) munch = 1;
+        if (k > 1.3 && Math.floor(k * 2.5) !== Math.floor((k - dt) * 2.5)) audio.sfx('pop', { pitch: 0.7 + Math.random() * 0.2, volume: 0.45 });
+        if (k > 1.3 && k - dt <= 1.3) {
+          const p = local(0.55, 1.05);
+          spawnBurst(p.x, kilau.y + 1.3, p.z, '#ff8a2a', 10, { speed: 1.2 });
+        }
+      } else {
+        // head right down so Anet can reach her crest
+        lower = Math.min(1, k / 0.6);
+        turn = 0.2;
+        if (Math.floor(k * 2) !== Math.floor((k - dt) * 2)) {
+          const p = local(0.15, 0.75);
+          spawnBurst(p.x, kilau.y + 1.3, p.z, kilauStyleOf(g().save).ribbon, 8, { speed: 0.9, up: 0.7, life: 0.7 });
+        }
+      }
+      if (k >= LEN[kind]) {
+        care.act = null;
+        useKilauCare.setState({ busy: null });
+        finishCare(kind);
+      }
+    } else turn = 0.3;
+    // Anet steps to the place for the job
+    const s = spotFor(care.act ?? 'idle');
+    const kk = damp(3, dt);
+    stand.x += (s.x - stand.x) * kk;
+    stand.z += (s.z - stand.z) * kk;
+    stand.facing += angleDelta(stand.facing, s.facing) * kk;
+    player.ride = { x: stand.x, y: terrainHeight(stand.x, stand.z), z: stand.z, facing: stand.facing, pose: care.act === 'brush' ? 'groom' : care.act === 'feed' ? 'feed' : care.act === 'braid' ? 'braid' : undefined };
+  } else if (!locked) {
+    // ------------------------------------------------ greeting Anet when she comes close
+    if (d > 5.5) care.far = true;
+    if (care.roll < 0 && care.far && d < 3.8 && t - care.lastGreet > 12 && kilau.speed === 0) {
+      care.far = false;
+      care.lastGreet = t;
+      care.neigh = 1.3;
+      care.nod = 3.0;
+      care.happy = 3.0;
+      audio.sfx('neigh', { pitch: 1.05 + Math.random() * 0.15 });
+    }
+    // ------------------------------------------------ rolling in the grass now and then
+    if (care.roll < 0) {
+      care.nextRoll -= dt;
+      if (care.nextRoll <= 0) {
+        care.nextRoll = 35 + Math.random() * 30;
+        if (d < 22 && d > 2.4) startRoll();
+      }
+    } else {
+      const before = care.roll;
+      care.roll += dt / 9;
+      // dust as she flops down, rolls over and gets up
+      for (const m of [0.12, 0.3, 0.5, 0.95])
+        if (before < m && care.roll >= m) {
+          spawnDust(kilau.x, kilau.y, kilau.z, 12, 1.6);
+          if (m === 0.3) spawnBurst(kilau.x, kilau.y + 0.6, kilau.z, '#9df0b4', 14, { speed: 1.4 });
+        }
+      if (before < 0.4 && care.roll >= 0.4) audio.sfx('neigh', { pitch: 1.3, volume: 0.6 });
+      if (care.roll >= 1) {
+        care.roll = -1;
+        care.happy = 2;
+      }
+    }
+  }
+  // the head turns to Anet while she is near (and to her side during the care)
+  if (!care.open) {
+    // (Anet on her left is a positive turn)
+    turn = d < 6 && care.roll < 0 ? Math.max(-0.7, Math.min(0.7, angleDelta(kilau.heading, Math.atan2(dx, dz)))) : 0;
+  }
+  care.turn += (turn - care.turn) * damp(3, dt);
+  act.nod = Math.min(1, care.nod) * (care.neigh > 0 ? 0 : 1);
+  act.neigh = Math.min(1, care.neigh * 2);
+  act.happy = Math.min(1, care.happy);
+  act.turn = care.turn;
+  act.lower = lower;
+  act.munch = munch;
+  act.roll = care.roll > 0 ? care.roll : 0;
+  act.rollSide = care.rollSide;
+  return act;
+}
+
+export function startRoll() {
+  if (kilau.riding || care.open || care.roll >= 0) return;
+  care.roll = 0.0001;
+  care.rollSide = Math.random() < 0.5 ? 1 : -1;
+}
+
+/** the grooming corner: a wooden box of brushes, a carrot bucket and a spool of ribbon */
+function Kit() {
+  const y = terrainHeight(KIT.x, KIT.z);
+  const wood = useMemo(() => new THREE.MeshStandardMaterial({ color: '#b07a48', roughness: 0.8 }), []);
+  const pink = useMemo(() => new THREE.MeshStandardMaterial({ color: '#ff8fc8', roughness: 0.6 }), []);
+  const orange = useMemo(() => new THREE.MeshStandardMaterial({ color: '#ff8a2a', roughness: 0.6 }), []);
+  const green = useMemo(() => new THREE.MeshStandardMaterial({ color: '#4fbf5a', roughness: 0.7 }), []);
+  const bristle = useMemo(() => new THREE.MeshStandardMaterial({ color: '#f4e2c0', roughness: 0.9 }), []);
+  const metal = useMemo(() => new THREE.MeshStandardMaterial({ color: '#b8c2d6', roughness: 0.35, metalness: 0.6 }), []);
+  return (
+    <group position={[KIT.x, y, KIT.z]} rotation-y={-Math.PI / 2} name="kilau-kit">
+      {/* the box */}
+      <mesh material={wood} position={[0, 0.22, 0]} castShadow>
+        <boxGeometry args={[0.8, 0.44, 0.5]} />
+      </mesh>
+      <mesh material={pink} position={[0, 0.45, 0]}>
+        <boxGeometry args={[0.84, 0.04, 0.54]} />
+      </mesh>
+      {/* a heart on the front */}
+      {[-1, 1].map((sx) => (
+        <mesh key={sx} material={pink} position={[sx * 0.04, 0.27, 0.255]} scale={[0.06, 0.06, 0.02]}>
+          <sphereGeometry args={[1, 10, 8]} />
+        </mesh>
+      ))}
+      <mesh material={pink} position={[0, 0.2, 0.255]} rotation-z={Math.PI} scale={[0.09, 0.1, 0.02]}>
+        <coneGeometry args={[1, 1, 12]} />
+      </mesh>
+      {/* two brushes on the lid */}
+      {[-0.2, 0.05].map((x, i) => (
+        <group key={x} position={[x, 0.5, 0]} rotation-y={i * 0.5}>
+          <mesh material={i ? pink : wood}>
+            <boxGeometry args={[0.2, 0.06, 0.09]} />
+          </mesh>
+          <mesh material={bristle} position={[0, -0.03, 0]}>
+            <boxGeometry args={[0.18, 0.04, 0.08]} />
+          </mesh>
+        </group>
+      ))}
+      {/* a spool of ribbon */}
+      <mesh material={pink} position={[0.28, 0.53, 0.05]} rotation-x={Math.PI / 2}>
+        <cylinderGeometry args={[0.06, 0.06, 0.07, 14]} />
+      </mesh>
+      {/* the carrot bucket beside it */}
+      <group position={[0.65, 0, 0.1]}>
+        <mesh material={metal} position={[0, 0.2, 0]} castShadow>
+          <cylinderGeometry args={[0.2, 0.16, 0.4, 16]} />
+        </mesh>
+        {[0, 1, 2, 3, 4, 5].map((k) => (
+          <group key={k} position={[Math.cos(k * 1.1) * 0.09, 0.42, Math.sin(k * 1.1) * 0.09]} rotation={[Math.cos(k) * 0.3, 0, Math.sin(k) * 0.3]}>
+            <mesh material={orange} rotation-x={Math.PI} position-y={0.04} scale={[0.035, 0.2, 0.035]}>
+              <coneGeometry args={[1, 1, 8]} />
+            </mesh>
+            <mesh material={green} position-y={0.16} scale={[0.03, 0.08, 0.03]}>
+              <coneGeometry args={[1, 1, 6]} />
+            </mesh>
+          </group>
+        ))}
+      </group>
+    </group>
+  );
+}
+
+const _hl = new THREE.Vector3();
+const _hr = new THREE.Vector3();
+const _q = new THREE.Quaternion();
+const _up = new THREE.Vector3(0, 1, 0);
+
+/** the brush or carrot in Anet's hands while she works */
+function Props() {
+  const brush = useRef<THREE.Group>(null!);
+  const carrot = useRef<THREE.Group>(null!);
+  useFrame(() => {
+    const kind = care.open ? care.act : null;
+    brush.current.visible = kind === 'brush';
+    const eaten = kind === 'feed' && care.actT > 1.3;
+    carrot.current.visible = kind === 'feed' && care.actT < 2.4;
+    if (!kind) return;
+    // the hands (her own HD hands, or in front of her chest)
+    if (handsActive()) {
+      heroHands.L!.getWorldPosition(_hl);
+      heroHands.R!.getWorldPosition(_hr);
+    } else {
+      const f = player.facing;
+      _hr.set(player.position.x + Math.sin(f) * 0.35, player.position.y + 0.8, player.position.z + Math.cos(f) * 0.35);
+      _hl.copy(_hr);
+    }
+    const yaw = player.facing;
+    if (kind === 'brush') {
+      brush.current.position.copy(_hr);
+      brush.current.rotation.set(0, yaw, 0);
+    } else {
+      carrot.current.position.copy(_hl).lerp(_hr, 0.5);
+      carrot.current.position.y += 0.03;
+      // pointing at Kilau's mouth, getting shorter as she munches
+      _q.setFromAxisAngle(_up, yaw);
+      carrot.current.quaternion.copy(_q);
+      carrot.current.scale.setScalar(eaten ? Math.max(0.05, 1 - (care.actT - 1.3) / 1.1) : 1);
+    }
+  });
+  return (
+    <>
+      <group ref={brush} visible={false}>
+        {/* a soft body brush: a wooden back with a strap, the bristles facing Kilau */}
+        <mesh position={[0, 0, 0.06]}>
+          <boxGeometry args={[0.09, 0.05, 0.16]} />
+          <meshStandardMaterial color="#ff8fc8" roughness={0.5} />
+        </mesh>
+        <mesh position={[0, 0, 0.11]} rotation-x={Math.PI / 2}>
+          <boxGeometry args={[0.085, 0.05, 0.05]} />
+          <meshStandardMaterial color="#f4e2c0" roughness={0.9} />
+        </mesh>
+      </group>
+      <group ref={carrot} visible={false}>
+        <mesh position={[0, 0, 0.1]} rotation-x={Math.PI / 2} scale={[0.028, 0.2, 0.028]}>
+          <coneGeometry args={[1, 1, 10]} />
+          <meshStandardMaterial color="#ff8a2a" roughness={0.6} />
+        </mesh>
+        {[-0.4, 0, 0.4].map((a) => (
+          <mesh key={a} position={[0, 0.01, -0.02]} rotation={[-Math.PI / 2 - 0.3, a, 0]} scale={[0.012, 0.08, 0.012]}>
+            <coneGeometry args={[1, 1, 6]} />
+            <meshStandardMaterial color="#4fbf5a" roughness={0.7} />
+          </mesh>
+        ))}
+      </group>
+    </>
+  );
+}
+
+/** the grooming corner, the props in Anet's hands, and the camera while the panel is open */
+export function KilauCare() {
+  useEffect(() => {
+    const off = registerInteractable({
+      id: 'kilau-care',
+      x: KIT.x,
+      z: KIT.z,
+      radius: 1.9,
+      approach: 1.1,
+      label: () => tr().kilauCare.open,
+      verb: 'touch',
+      enabled: () => !kilau.riding && !care.open && !g().level.jeep?.driving,
+      onInteract: openCare,
+    });
+    (window as unknown as { __anettCare: unknown }).__anettCare = { care, openCare, closeCare, doCare, setStyle, startRoll, KIT };
+    return () => {
+      off();
+      if (care.open) {
+        care.open = false;
+        player.ride = null;
+      }
+    };
+  }, []);
+  useFrame((_, raw) => {
+    if (!care.open) return;
+    const dt = Math.min(raw, 0.05);
+    if (g().overlay !== 'kilau') {
+      closeCare();
+      return;
+    }
+    // look across Anet's shoulder at Kilau's side, her head on the left of the picture
+    cameraState.distance += (4.4 - cameraState.distance) * damp(2, dt);
+    cameraState.pitch += (0.26 - cameraState.pitch) * damp(2, dt);
+    cameraState.yaw += angleDelta(cameraState.yaw, kilau.heading + Math.PI / 2 - 0.45) * damp(2, dt);
+  });
+  return (
+    <>
+      <Kit />
+      <Props />
+    </>
+  );
+}
