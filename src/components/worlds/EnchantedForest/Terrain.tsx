@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import * as THREE from 'three';
-import { campMask, CAMP_HILL, CAMP_PATH_HALF, CAMP_POND, CAMP_ROCK, CAMPFIRE, cliffMask, distToCampPath, RIVER_HALF, riverQuery, BROOK_GLADE, BROOK_HALF, brookDist, hippoMask, OVAL, ovalQuery, STAND, BUG_MEADOW, COURSE_HALF, creekDepth, GIANT, distToCourse, distToPath, distToRoad, distToTrail, LAKE, MAIN_R, MEADOW, mudAt, parkMask, PARTY, PLAZA, POND, ROAD_HALF, STREAM_HALF, streamQuery, terrainHeight, TRACK_HALF, trackQuery, VALLEY, WILD } from './layout';
+import { LOW_POOL, POND_Y, rapidsLevel, rapidsQuery, campMask, CAMP_HILL, CAMP_PATH_HALF, CAMP_POND, CAMP_ROCK, CAMPFIRE, cliffMask, distToCampPath, RIVER_HALF, riverQuery, BROOK_GLADE, BROOK_HALF, brookDist, hippoMask, OVAL, ovalQuery, STAND, BUG_MEADOW, COURSE_HALF, creekDepth, GIANT, distToCourse, distToPath, distToRoad, distToTrail, LAKE, MAIN_R, MEADOW, mudAt, parkMask, PARTY, PLAZA, POND, ROAD_HALF, STREAM_HALF, streamQuery, terrainHeight, TRACK_HALF, trackQuery, VALLEY, WILD } from './layout';
 import { mulberry32, smoothstep } from '../../../utils/math';
 
 /** Adds natural variation to the ground colour: soft grass patches, mossy spots and fine speckle. */
@@ -173,6 +173,11 @@ export function Terrain({ low = false }: { low?: boolean }) {
         c.lerp(dirtDark, (1 - smoothstep(1.2, 2.2, dfire)) * 0.6);
         const rq = riverQuery(x, z);
         c.lerp(sand, (1 - smoothstep(RIVER_HALF - 0.2, RIVER_HALF + 1.0, rq.d)) * 0.8);
+        // the rapids river runs in a little gully: pebbly banks, grey rock where it is steep
+        const pq = rapidsQuery(x, z);
+        c.lerp(sand, (1 - smoothstep(RIVER_HALF - 0.2, RIVER_HALF + 1.6, pq.d)) * 0.8);
+        c.lerp(n2 > 0.5 ? rock : rockDark, (1 - smoothstep(RIVER_HALF + 0.2, RIVER_HALF + 1.2 + (POND_Y - rapidsLevel(pq.s)) * 1.4, pq.d)) * smoothstep(RIVER_HALF - 0.3, RIVER_HALF + 0.3, pq.d) * Math.min(1, (POND_Y - rapidsLevel(pq.s)) * 0.9) * 0.7);
+        c.lerp(sand, (1 - smoothstep(LOW_POOL.r - 0.5, LOW_POOL.r + 1.5, Math.hypot(x - LOW_POOL.x, z - LOW_POOL.z))) * 0.8);
         c.lerp(sand, (1 - smoothstep(CAMP_POND.r - 0.5, CAMP_POND.r + 1.5, Math.hypot(x - CAMP_POND.x, z - CAMP_POND.z))) * 0.8);
         const dh = Math.hypot(x - CAMP_HILL.x, z - CAMP_HILL.z);
         c.lerp(grassC, (1 - smoothstep(CAMP_HILL.r - 4, CAMP_HILL.r, dh)) * 0.35);

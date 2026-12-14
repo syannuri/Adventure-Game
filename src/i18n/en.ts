@@ -225,6 +225,7 @@ export const en = {
     agility_star: { title: 'Riding Skills Star', description: 'Finished the Riding Skills Contest on Kilau.' },
     happy_camper: { title: 'Happy Camper', description: 'Toasted a marshmallow at the campfire.' },
     river_paddler: { title: 'River Paddler', description: 'Paddled the canoe through every glowing lotus on the pond and the river.' },
+    rapids_rider: { title: 'Rapids Rider', description: 'Paddled the canoe down all four rapids to the lower lake.' },
     kilau_bestie: { title: "Kilau's Best Friend", description: 'Brushed, fed, braided and bathed Kilau.' },
     unicorn_champion: { title: 'Racecourse Champion', description: 'Won the Rainbow Horse Race on Kilau.' },
     slide_master: { title: 'Slide Master', description: 'Went down all three slides of the Candy Slide Park.' },
@@ -422,6 +423,8 @@ export const en = {
     canoeStart: 'Paddle anywhere on the pond and the river! Glide through the glowing lotus flowers 🪷',
     lotus: (n: number, total: number) => `Lotus ${n}/${total}`,
     lotusAll: 'You found every lotus! What a great paddler!',
+    rapidsTitle: 'Rapids run done! 🌊',
+    rapidsDone: (time: string, record: boolean) => `From the pond to the Lower Lake in ${time} seconds${record ? ' — a new record!' : '!'}`,
   },
   agility: {
     title: 'Agility Course',

@@ -19,6 +19,7 @@ export const ACHIEVEMENTS: Record<string, Achievement> = {
   agility_star: { id: 'agility_star', title: 'Riding Skills Star', description: 'Finished the Riding Skills Contest on Kilau.', icon: '🏅' },
   happy_camper: { id: 'happy_camper', title: 'Happy Camper', description: 'Toasted a marshmallow at the campfire.', icon: '⛺' },
   river_paddler: { id: 'river_paddler', title: 'River Paddler', description: 'Paddled the canoe through every glowing lotus on the pond and the river.', icon: '🛶' },
+  rapids_rider: { id: 'rapids_rider', title: 'Rapids Rider', description: 'Paddled the canoe down all four rapids to the lower lake.', icon: '🌊' },
   kilau_bestie: { id: 'kilau_bestie', title: "Kilau's Best Friend", description: 'Brushed, fed, braided and bathed Kilau.', icon: '💖' },
   unicorn_champion: { id: 'unicorn_champion', title: 'Racecourse Champion', description: 'Won the Rainbow Horse Race on Kilau.', icon: '🏇' },
   slide_master: { id: 'slide_master', title: 'Slide Master', description: 'Went down all three slides of the Candy Slide Park.', icon: '🛝' },

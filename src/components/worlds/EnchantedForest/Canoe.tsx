@@ -4,6 +4,10 @@
  * foot of the waterfall where the spray splashes her. The river's gentle current carries the canoe
  * down towards the pond. Glowing lotus flowers float on the pond and along the river; paddling
  * through all of them earns a badge. She steps out onto the nearest bank, and the canoe waits there.
+ *
+ * Out of the pond's far side runs Sungai Jeram, the rapids river: four rapids of white water with
+ * boulders to dodge (the canoe bucks and splashes, and bumps off the rocks) down to the lower lake.
+ * Running it from the pond to the lake is timed, and the first run earns a badge.
  */
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
@@ -19,7 +23,8 @@ import { tr } from '../../../i18n';
 import { ACHIEVEMENTS } from '../../../data/achievements';
 import { rewardAcorns } from '../../gameplay/shop/KikiShopQuest';
 import { angleDelta, damp } from '../../../utils/math';
-import { CAMP_FALL, CAMP_POND, CAMP_RIVER, POND_Y, RIVER_HALF, riverLevel, riverQuery, terrainHeight } from './layout';
+import { writeSave } from '../../../systems/save';
+import { CAMP_FALL, CAMP_POND, CAMP_RIVER, LOW_POOL, LOW_POOL_Y, POND_Y, RAPID_ROCKS, RAPIDS, RAPIDS_LEN, RAPIDS_RIVER, RIVER_HALF, rapidsLevel, rapidsQuery, rapidsWild, riverLevel, riverQuery, terrainHeight } from './layout';
 
 const g = () => useGame.getState();
 function toast(title: string, text: string, icon: string, ms = 2600) {
@@ -40,9 +45,18 @@ const HIP = 0.5;
 const SEAT_Y = 0.14;
 
 const inPond = (x: number, z: number) => Math.hypot(x - CAMP_POND.x, z - CAMP_POND.z) < CAMP_POND.r + 1.5;
+const inLowPool = (x: number, z: number) => Math.hypot(x - LOW_POOL.x, z - LOW_POOL.z) < LOW_POOL.r + 1.5;
+const LOW_LIM = LOW_POOL.r - 1.6;
+/** which water the canoe is on: the pond, the lower lake, the upper river or the rapids river */
+function waterAt(x: number, z: number): 'pond' | 'low' | 'river' | 'rapids' {
+  if (inPond(x, z)) return 'pond';
+  if (inLowPool(x, z)) return 'low';
+  return riverQuery(x, z).d <= rapidsQuery(x, z).d ? 'river' : 'rapids';
+}
 /** the water surface under the canoe */
 export function waterY(x: number, z: number) {
-  return inPond(x, z) ? POND_Y : riverLevel(x, z);
+  const w = waterAt(x, z);
+  return w === 'pond' ? POND_Y : w === 'low' ? LOW_POOL_Y : w === 'river' ? riverLevel(x, z) : rapidsLevel(rapidsQuery(x, z).s);
 }
 /** pull a point back onto open water (the pond, or the middle of the river) */
 function keepOnWater(p: { x: number; z: number }) {
@@ -52,16 +66,25 @@ function keepOnWater(p: { x: number; z: number }) {
   if (dp <= POND_LIM) return;
   const q = riverQuery(p.x, p.z);
   if (q.d <= RIVER_LIM) return;
-  // the nearer of the two: the pond's edge or the river's
-  const pond = { x: CAMP_POND.x + (dx / dp) * POND_LIM, z: CAMP_POND.z + (dz / dp) * POND_LIM };
-  const k = RIVER_LIM / q.d;
-  const river = { x: q.x + (p.x - q.x) * k, z: q.z + (p.z - q.z) * k };
-  const a = Math.hypot(pond.x - p.x, pond.z - p.z);
-  const b = Math.hypot(river.x - p.x, river.z - p.z);
-  Object.assign(p, a < b ? pond : river);
+  const r = rapidsQuery(p.x, p.z);
+  if (r.d <= RIVER_LIM) return;
+  const lx = p.x - LOW_POOL.x;
+  const lz = p.z - LOW_POOL.z;
+  const dl = Math.hypot(lx, lz);
+  if (dl <= LOW_LIM) return;
+  // the nearest bit of open water: the pond's edge, either river's, or the lower lake's
+  const opts = [
+    { x: CAMP_POND.x + (dx / dp) * POND_LIM, z: CAMP_POND.z + (dz / dp) * POND_LIM },
+    { x: q.x + (p.x - q.x) * (RIVER_LIM / q.d), z: q.z + (p.z - q.z) * (RIVER_LIM / q.d) },
+    { x: r.x + (p.x - r.x) * (RIVER_LIM / r.d), z: r.z + (p.z - r.z) * (RIVER_LIM / r.d) },
+    { x: LOW_POOL.x + (lx / dl) * LOW_LIM, z: LOW_POOL.z + (lz / dl) * LOW_LIM },
+  ];
+  let best = opts[0];
+  for (const o of opts) if (Math.hypot(o.x - p.x, o.z - p.z) < Math.hypot(best.x - p.x, best.z - p.z)) best = o;
+  Object.assign(p, best);
 }
 
-/** the glowing lotus flowers to paddle through: three on the pond, five along the river */
+/** the glowing lotus flowers to paddle through: on the pond, along both rivers and on the lower lake */
 const LOTUS = (() => {
   const out: { x: number; z: number }[] = [
     { x: CAMP_POND.x + 2.6, z: CAMP_POND.z + 2.4 },
@@ -73,6 +96,13 @@ const LOTUS = (() => {
     const [x, z] = CAMP_RIVER[Math.floor(f * (n - 1))];
     out.push({ x, z });
   }
+  // the calm stretches of the rapids river, and the lower lake
+  const m = RAPIDS_RIVER.length;
+  for (const f of [0.28, 0.53, 0.76]) {
+    const [x, z] = RAPIDS_RIVER[Math.floor(f * (m - 1))];
+    out.push({ x, z });
+  }
+  out.push({ x: LOW_POOL.x - 1.5, z: LOW_POOL.z + 1.2 });
   return out;
 })();
 
@@ -91,6 +121,10 @@ export const canoe = {
   /** lotus flowers picked this trip (and when each grows back) */
   got: LOTUS.map(() => 0),
   count: 0,
+  /** how wild the water under the canoe is (0 calm .. 1 rapids), and the run down the rapids */
+  wild: 0,
+  bump: 0,
+  run: null as null | { t0: number },
 };
 
 function board() {
@@ -116,12 +150,14 @@ function getOut() {
   let bestD = Infinity;
   for (let a = 0; a < 16; a++) {
     const an = (a / 16) * Math.PI * 2;
-    for (let r = 1.5; r < 7; r += 0.5) {
+    for (let r = 1.5; r < 9; r += 0.5) {
       const x = canoe.x + Math.sin(an) * r;
       const z = canoe.z + Math.cos(an) * r;
       const h = terrainHeight(x, z);
-      const wet = Math.hypot(x - CAMP_POND.x, z - CAMP_POND.z) < CAMP_POND.r + 0.3 || riverQuery(x, z).d < RIVER_HALF + 0.4;
-      if (wet || h > waterY(canoe.x, canoe.z) + 1.4) continue;
+      const wet = Math.hypot(x - CAMP_POND.x, z - CAMP_POND.z) < CAMP_POND.r + 0.3 || Math.hypot(x - LOW_POOL.x, z - LOW_POOL.z) < LOW_POOL.r + 0.3 || riverQuery(x, z).d < RIVER_HALF + 0.4 || rapidsQuery(x, z).d < RIVER_HALF + 0.4;
+      const wy = waterY(canoe.x, canoe.z);
+      // dry ground (above the water), not up a steep bank
+      if (wet || h < wy + 0.15 || h > wy + 3) continue;
       if (r < bestD) {
         bestD = r;
         best = { x, z };
@@ -132,6 +168,27 @@ function getOut() {
   const p = best ?? { x: DOCK.x - 4, z: DOCK.z - 5 };
   player.teleport(p.x, terrainHeight(p.x, p.z), p.z, Math.atan2(p.x - canoe.x, p.z - canoe.z));
   audio.sfx('land', { volume: 0.6 });
+}
+
+/** down the rapids to the lower lake: a time, the best time, and a badge the first time */
+function finishRun(time: number) {
+  const gs = g();
+  const best = gs.save.rapidsBest;
+  const record = !best || time < best;
+  if (record) {
+    const s = { ...gs.save, rapidsBest: time };
+    writeSave(s);
+    useGame.setState({ save: s });
+  }
+  audio.sfx('cheer', { volume: 0.7 });
+  spawnBurst(canoe.x, waterY(canoe.x, canoe.z) + 1.2, canoe.z, '#ffd23f', 30, { speed: 2.4, up: 1.6 });
+  toast(tr().camp.rapidsTitle, tr().camp.rapidsDone(time.toFixed(1), record && !!best), '🌊', 4200);
+  if (!gs.save.achievements.includes('rapids_rider')) {
+    window.setTimeout(() => {
+      g().unlockAchievement('rapids_rider', ACHIEVEMENTS.rapids_rider.title, ACHIEVEMENTS.rapids_rider.icon);
+      rewardAcorns(3);
+    }, 1400);
+  }
 }
 
 // ------------------------------------------------------------------ the boat
@@ -326,7 +383,7 @@ export function Canoe() {
     };
     reg.current = it;
     const off = registerInteractable(it);
-    (window as unknown as { __anettCanoe: unknown }).__anettCanoe = { canoe, board, getOut, LOTUS, keepOnWater, waterY };
+    (window as unknown as { __anettCanoe: unknown }).__anettCanoe = { canoe, board, getOut, LOTUS, keepOnWater, waterY, waterAt, RAPIDS_LEN };
     return () => {
       off();
       if (canoe.on) {
@@ -362,13 +419,62 @@ export function Canoe() {
       canoe.heading += canoe.turn * dt * Math.min(1, 0.35 + Math.abs(canoe.speed) * 0.4);
       tmp.x = canoe.x + Math.sin(canoe.heading) * canoe.speed * dt;
       tmp.z = canoe.z + Math.cos(canoe.heading) * canoe.speed * dt;
-      // the river carries her gently down to the pond
-      if (Math.hypot(tmp.x - CAMP_POND.x, tmp.z - CAMP_POND.z) > CAMP_POND.r - 1) {
+      // the rivers carry her: the upper one gently down to the pond, the rapids river fast down to the lake
+      const on = waterAt(tmp.x, tmp.z);
+      let wild = 0;
+      if (on === 'river' && Math.hypot(tmp.x - CAMP_POND.x, tmp.z - CAMP_POND.z) > CAMP_POND.r - 1) {
         const q = riverQuery(tmp.x, tmp.z);
         tmp.x += q.dx * CURRENT * dt;
         tmp.z += q.dz * CURRENT * dt;
+      } else if (on === 'rapids') {
+        const q = rapidsQuery(tmp.x, tmp.z);
+        wild = rapidsWild(q.s);
+        const cur = 0.55 + wild * 1.7;
+        tmp.x += q.dx * cur * dt;
+        tmp.z += q.dz * cur * dt;
+        // the run down the rapids starts as she leaves the pond
+        if (q.s < RAPIDS[0].s0 - 2 && !canoe.run) canoe.run = { t0: t };
       }
       keepOnWater(tmp);
+      // boulders: she bumps off them (and gets splashed)
+      for (const r of RAPID_ROCKS) {
+        const bx = tmp.x - r.x;
+        const bz = tmp.z - r.z;
+        const bd = Math.hypot(bx, bz);
+        const min = r.r + 0.42;
+        if (bd < min && bd > 1e-4) {
+          tmp.x = r.x + (bx / bd) * min;
+          tmp.z = r.z + (bz / bd) * min;
+          if (canoe.bump <= 0) {
+            canoe.bump = 0.6;
+            canoe.speed *= 0.6;
+            canoe.turn += (Math.random() - 0.5) * 2;
+            spawnBurst(r.x, r.y + 0.3, r.z, '#ffffff', 16, { speed: 2, up: 1.4, life: 0.6 });
+            audio.sfx('land', { volume: 0.5, pitch: 0.8 });
+            audio.sfx('splash', { volume: 0.4 });
+          }
+        }
+      }
+      canoe.bump = Math.max(0, canoe.bump - dt);
+      // into a rapid: whoosh! (and a giggle)
+      if (wild > 0.5 && canoe.wild <= 0.5) {
+        audio.sfx('whoosh', { volume: 0.6 });
+        if (Math.random() < 0.6) audio.sfx('giggle', { volume: 0.5 });
+      }
+      canoe.wild += (wild - canoe.wild) * damp(4, dt);
+      if (canoe.wild > 0.3 && Math.random() < dt * 6 * canoe.wild) {
+        const c = Math.cos(canoe.heading);
+        const sn = Math.sin(canoe.heading);
+        const side = Math.random() < 0.5 ? 1 : -1;
+        spawnBurst(canoe.x + c * side * 0.6 + sn * 1.2, waterY(canoe.x, canoe.z) + 0.2, canoe.z - sn * side * 0.6 + c * 1.2, '#f2fbff', 8, { speed: 1.6, up: 1.5, life: 0.5 });
+      }
+      // ... and out into the lower lake: the end of the run
+      if (on === 'low' && canoe.run) {
+        const time = t - canoe.run.t0;
+        canoe.run = null;
+        finishRun(time);
+      }
+      if (on === 'pond') canoe.run = null;
       const moved = Math.hypot(tmp.x - canoe.x, tmp.z - canoe.z);
       // bumping the bank slows her down
       if (moved < Math.abs(canoe.speed) * dt * 0.5) canoe.speed *= 0.9;
@@ -423,11 +529,21 @@ export function Canoe() {
     } else if (!canoe.on) {
       canoe.speed = 0;
       canoe.turn *= 0.9;
+      canoe.run = null;
+      // left far from the pond: once Anet has walked away it is back at its dock (for the next trip)
+      const p = player.position;
+      if (Math.hypot(canoe.x - DOCK.x, canoe.z - DOCK.z) > 12 && Math.hypot(p.x - canoe.x, p.z - canoe.z) > 22) {
+        canoe.x = DOCK.x;
+        canoe.z = DOCK.z;
+        canoe.heading = DOCK.heading;
+      }
     }
     // ------------------------------------------------ place the boat (bobbing, leaning into turns)
-    const y = waterY(canoe.x, canoe.z) + 0.18 + Math.sin(t * 1.6) * 0.025;
+    // in the rapids she bucks over the waves (nose down the slope)
+    const w = canoe.on ? canoe.wild : 0;
+    const y = waterY(canoe.x, canoe.z) + 0.18 + Math.sin(t * 1.6) * 0.025 + w * (Math.sin(t * 9) * 0.05 + Math.sin(t * 13.7) * 0.03);
     boat.current.position.set(canoe.x, y, canoe.z);
-    boat.current.rotation.set(Math.sin(t * 1.1) * 0.02 - canoe.speed * 0.012, canoe.heading, Math.sin(t * 1.3) * 0.025 - canoe.turn * 0.06, 'YXZ');
+    boat.current.rotation.set(Math.sin(t * 1.1) * 0.02 - canoe.speed * 0.012 + w * (0.08 + Math.sin(t * 8.3) * 0.07), canoe.heading, Math.sin(t * 1.3) * 0.025 - canoe.turn * 0.06 + w * Math.sin(t * 6.1) * 0.08 + canoe.bump * Math.sin(t * 30) * 0.15, 'YXZ');
     if (paddle.current) {
       const s = Math.sin(canoe.stroke);
       paddle.current.visible = canoe.on;

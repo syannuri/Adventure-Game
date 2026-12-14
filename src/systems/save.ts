@@ -78,6 +78,8 @@ export interface SaveData {
   agilityMedal?: 'gold' | 'silver' | 'bronze';
   /** marshmallows toasted at the campfire */
   marshmallows?: number;
+  /** best time (s) down the rapids river from the pond to the lower lake */
+  rapidsBest?: number;
   /** the Candy Slide Park: which slides Anet has been down */
   slidesDone?: string[];
   /** the giant spinning rope at the Party Field: best number of jumps, and whether 20 was reached */
