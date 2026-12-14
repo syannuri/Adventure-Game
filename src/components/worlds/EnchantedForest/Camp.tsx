@@ -23,6 +23,7 @@ import { writeSave } from '../../../systems/save';
 import { rewardAcorns } from '../../gameplay/shop/KikiShopQuest';
 import { mergeColored, type Piece } from '../../../utils/mergeColored';
 import { mulberry32 } from '../../../utils/math';
+import { Canoe } from './Canoe';
 import {
   BRIDGE,
   bridgeDeck,
@@ -32,6 +33,7 @@ import {
   CAMP_HILL,
   CAMP_PATHS,
   CAMP_POND,
+  POND_Y,
   CAMP_RIVER,
   CAMPFIRE,
   RIVER_HALF,
@@ -113,7 +115,8 @@ function waterMat() {
 function River() {
   const m = useMemo(waterMat, []);
   const geo = useMemo(() => {
-    const pts = CAMP_RIVER;
+    // the ribbon stops where the river runs out into the pond
+    const pts = CAMP_RIVER.filter(([x, z]) => Math.hypot(x - CAMP_POND.x, z - CAMP_POND.z) > CAMP_POND.r - 0.6);
     const pos: number[] = [];
     const uv: number[] = [];
     const idx: number[] = [];
@@ -145,7 +148,7 @@ function River() {
     return geom;
   }, []);
   useFrame(({ clock }) => (m.uniforms.uTime.value = clock.elapsedTime));
-  const py = -0.55;
+  const py = POND_Y;
   return (
     <>
       <mesh geometry={geo} material={m} renderOrder={2} />
@@ -156,10 +159,10 @@ function River() {
       </mesh>
       {/* lily pads */}
       {[
-        [1.5, 1.2],
-        [-2, 0.8],
-        [0.6, -2.4],
-        [-1.2, -1.6],
+        [4.6, 2.2],
+        [-1.8, 5.0],
+        [3.2, 4.2],
+        [-4.9, 1.6],
       ].map(([dx, dz], i) => (
         <mesh key={i} position={[CAMP_POND.x + dx, py + 0.02, CAMP_POND.z + dz]} rotation-x={-Math.PI / 2} material={mat('#4fae4a', 0.6)}>
           <circleGeometry args={[0.45, 12, 0.3, Math.PI * 1.8]} />
@@ -225,7 +228,7 @@ function Bridge() {
   return (
     <group name="camp-bridge">
       {planks.map((p) => (
-        <mesh key={'b' + p.i} geometry={BOX} material={mat(p.i % 2 ? WOOD : '#a8774a', 0.85)} position={[p.x, p.y - 0.05, p.z]} rotation={new THREE.Euler(-p.tilt, h, 0, 'YXZ')} scale={[BRIDGE.half * 2.1, 0.1, (BRIDGE.len / 22) * 1.02]} castShadow />
+        <mesh key={'b' + p.i} geometry={BOX} material={mat(p.i % 2 ? WOOD : '#a8774a', 0.85)} position={[p.x, p.y - 0.05, p.z]} rotation={new THREE.Euler(-p.tilt, h, 0, 'YXZ')} scale={[BRIDGE.half * 2.1, 0.1, ((BRIDGE.len / 21) * 1.04) / Math.cos(p.tilt)]} castShadow />
       ))}
       {[-1, 1].map((s) =>
         posts.map((d, k) => {
@@ -637,14 +640,11 @@ function HillTop() {
   );
 }
 
-/** a hammock between two posts by the pond, and a canoe on the shore with its paddle */
+/** a hammock between two posts by the pond */
 function PondSide() {
-  const hx = CAMP_POND.x - 9;
-  const hz = CAMP_POND.z - 6;
+  const hx = CAMP_POND.x + 8;
+  const hz = CAMP_POND.z - 7;
   const hy = ground(hx, hz);
-  const cx = CAMP_POND.x - 4.5;
-  const cz = CAMP_POND.z + 4.6;
-  const cy = Math.max(ground(cx, cz), -0.5);
   const sway = useRef<THREE.Group>(null!);
   useFrame(({ clock }) => (sway.current.rotation.x = Math.sin(clock.elapsedTime * 1.2) * 0.08));
   const hammock = useMemo(() => {
@@ -659,17 +659,6 @@ function PondSide() {
         ))}
         <group ref={sway} position={[0, 1.35, 0]}>
           <mesh geometry={hammock} scale={[1, 1, 0.45]} material={mat('#ffb02e', 0.9)} castShadow />
-        </group>
-      </group>
-      <group position={[cx, cy, cz]} rotation-y={-0.7}>
-        <mesh scale={[0.55, 0.32, 2.1]} position={[0, 0.2, 0]} material={mat('#e8584f', 0.6)} castShadow>
-          <sphereGeometry args={[1, 18, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2]} />
-        </mesh>
-        <mesh geometry={BOX} material={mat(WOOD, 0.8)} position={[0, 0.17, 0]} scale={[0.9, 0.04, 0.2]} />
-        <mesh geometry={BOX} material={mat(WOOD, 0.8)} position={[0, 0.17, 0.9]} scale={[0.7, 0.04, 0.16]} />
-        <group position={[0.75, 0.05, -0.4]} rotation={[0, 0.4, Math.PI / 2 - 0.1]}>
-          <mesh geometry={CYL} material={mat(WOOD_DARK)} scale={[0.025, 1.3, 0.025]} />
-          <mesh geometry={BOX} material={mat('#ffd23f', 0.7)} position={[0, 0.72, 0]} scale={[0.16, 0.3, 0.03]} />
         </group>
       </group>
     </>
@@ -923,6 +912,7 @@ export function Camp() {
         <Gate />
         <HillTop />
         <PondSide />
+        <Canoe />
         <CliffRocks />
       </group>
       <Marshmallow />

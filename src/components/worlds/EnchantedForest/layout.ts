@@ -583,7 +583,9 @@ export const AG_FINISH = { x: 51, z: -100, half: 2.4 };
 export const CAMP = { x: -98, z: 100, rx: 38, rz: 36 };
 export const CAMPFIRE = { x: -88, z: 86, r: 7 };
 export const CAMP_HILL = { x: -104, z: 124, r: 13, h: 5.5 };
-export const CAMP_POND = { x: -58, z: 125, r: 5.5 };
+export const CAMP_POND = { x: -70, z: 117.5, r: 7 };
+/** the pond's water surface */
+export const POND_Y = -0.55;
 /** a tall rock outcrop at the camp's north-west corner */
 export const CAMP_ROCK = { x: -124, z: 74, r: 6, h: 8 };
 /** the trail from the Party Field to the camp's gate, and the camp's own footpaths */
@@ -610,9 +612,9 @@ export const CAMP_PATHS: [number, number][][] = [
   // campfire -> the pond
   [
     [-83, 90],
-    [-76, 99],
-    [-68, 110],
-    [-62, 118],
+    [-78, 98],
+    [-71, 104.5],
+    [-66, 108.5],
   ],
 ];
 export const CAMP_PATH_HALF = 1.1;
@@ -629,10 +631,9 @@ export const CAMP_RIVER: [number, number][] = chaikin(
     [-110, 97],
     [-100, 101.5],
     [-90, 104],
-    [-80, 109],
-    [-71, 115],
-    [-63, 121],
-    [-59, 124],
+    [-80.5, 108.5],
+    [-75.5, 113],
+    [-71.5, 116.5],
   ],
   3,
 );
@@ -658,12 +659,14 @@ export function riverQuery(x: number, z: number) {
 }
 /** the water surface of the camp river near (x, z) */
 export function riverLevel(x: number, z: number) {
-  return baseHeight(x, z) - 0.12;
+  // runs out level into the pond
+  const k = smoothstep(CAMP_POND.r + 5, CAMP_POND.r - 1, Math.hypot(x - CAMP_POND.x, z - CAMP_POND.z));
+  return lerp(baseHeight(x, z) - 0.12, POND_Y, k);
 }
 /** where the footpath crosses the river: the bridge (centre, direction along the deck, length) */
 export const BRIDGE = (() => {
   const q = riverQuery(-97.8, 102.4);
-  return { x: q.x, z: q.z, heading: Math.atan2(q.dz, -q.dx), len: 7.4, half: 0.95, rise: 0.75 };
+  return { x: q.x, z: q.z, heading: Math.atan2(q.dz, -q.dx), len: 7.4, half: 0.95, rise: 1.25 };
 })();
 export const TENTS = [
   { x: -96, z: 80, color: '#ff8a3d', kind: 'a' as const, s: 1 },
@@ -920,7 +923,7 @@ function baseHeight(x: number, z: number) {
     const jag = Math.sin(Math.atan2(z - CAMP_ROCK.z, x - CAMP_ROCK.x) * 5) * 0.6;
     if (dr < CAMP_ROCK.r + 2) h += (CAMP_ROCK.h + Math.sin(x * 1.3) * 0.6) * (1 - smoothstep(CAMP_ROCK.r - 1.6 + jag, CAMP_ROCK.r + 0.4 + jag, dr));
     const dpd = Math.hypot(x - CAMP_POND.x, z - CAMP_POND.z);
-    h = lerp(h, -1.0, 1 - smoothstep(CAMP_POND.r * 0.5, CAMP_POND.r + 1.8, dpd));
+    h = lerp(h, -1.05, 1 - smoothstep(CAMP_POND.r - 2, CAMP_POND.r + 1.2, dpd));
   }
   // the edge of the world: hills, or a wall of rock behind the camp
   h += rimHeight(x, z);
