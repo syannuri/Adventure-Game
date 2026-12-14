@@ -48,6 +48,7 @@ import { player } from '../../../systems/playerState';
 import { audio } from '../../audio/audioEngine';
 import { useGame } from '../../../systems/store';
 import { FollowCameraGroup, ViewDistance } from '../../effects/ViewDistance';
+import { InstanceCuller } from '../../effects/InstanceCuller';
 
 const FOG = '#dfe4c6';
 const NIGHT_FOG = '#18214a';
@@ -103,6 +104,7 @@ export function EnchantedForest() {
         </FollowCameraGroup>
       )}
       <ViewDistance />
+      <InstanceCuller />
       <Terrain low={!high} />
       <Trees shadows={high} />
       <Vegetation quality={quality} />
