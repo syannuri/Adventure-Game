@@ -31,7 +31,7 @@ import { ACHIEVEMENTS } from '../../../../data/achievements';
 import { writeSave, type SaveData } from '../../../../systems/save';
 import { rewardAcorns } from '../../shop/KikiShopQuest';
 import { angleDelta, damp } from '../../../../utils/math';
-import { skinPoint, type HorseAct, type HorseLook, type HorseRig } from './HorseModel';
+import { Rope, skinPoint, type HorseAct, type HorseLook, type HorseRig } from './HorseModel';
 import { KILAU_LOOK, kilau } from './horseState';
 
 export type CareKind = 'brush' | 'feed' | 'braid' | 'bath';
@@ -81,6 +81,13 @@ export const care = {
   nextRoll: 18,
   /** soap foam on her coat 0..1 */
   foam: 0,
+  /** walking with Anet on a lead rope; a spot she should go to instead of following (an apple tree) */
+  lead: false,
+  leadTarget: null as null | { x: number; z: number; heading: number },
+  leadSpeed: 0,
+  /** stretching up into a tree 0..1, munching an apple (seconds left) */
+  reach: 0,
+  munchT: 0,
 };
 
 const g = () => useGame.getState();
@@ -128,6 +135,7 @@ export function openCare(bath = false) {
   care.open = true;
   care.act = null;
   care.roll = -1;
+  stopLead();
   care.camDist = cameraState.distance;
   // Kilau comes home (or down to the brook) if Anet left her somewhere else
   if (bath) {
@@ -143,6 +151,71 @@ export function openCare(bath = false) {
   audio.sfx('neigh', { pitch: 1.1 });
   useKilauCare.setState({ busy: null });
   g().setOverlay('kilau');
+}
+
+function toast(title: string, text: string, icon: string, ms = 3000) {
+  useGame.setState((s) => ({ toasts: [...s.toasts, { id: Date.now() + Math.random(), title, text, icon }] }));
+  const id = useGame.getState().toasts.at(-1)!.id;
+  window.setTimeout(() => useGame.getState().dismissToast(id), ms);
+}
+
+/** take Kilau for a walk: she follows Anet on a lead rope (to the flower meadow and its apple trees) */
+export function startLead() {
+  closeCare();
+  care.lead = true;
+  care.leadTarget = null;
+  care.leadSpeed = 0;
+  care.roll = -1;
+  care.neigh = 1;
+  care.happy = 2;
+  audio.sfx('neigh', { pitch: 1.15 });
+  toast('🌼', tr().kilauCare.walkToast, '🦄', 4200);
+}
+export function stopLead() {
+  care.lead = false;
+  care.leadTarget = null;
+  care.leadSpeed = 0;
+  care.reach = 0;
+}
+
+/**
+ * While she is led: walk after Anet (to a spot just behind her), or to her `leadTarget`. Trots to
+ * catch up when Anet runs ahead. Returns her speed for the walk animation.
+ */
+export function leadStep(dt: number, collide: (p: { x: number; y: number; z: number }) => void) {
+  if (!care.lead || kilau.riding) return;
+  const p = player.position;
+  const far = Math.hypot(p.x - kilau.x, p.z - kilau.z);
+  if (far > 30) {
+    // Anet went somewhere far away (a teleport, the map): Kilau stays where she is
+    stopLead();
+    return;
+  }
+  let tx: number;
+  let tz: number;
+  if (care.leadTarget) {
+    tx = care.leadTarget.x;
+    tz = care.leadTarget.z;
+  } else {
+    // a spot behind Anet, a little to her right (so the rope hangs from her hand)
+    const f = player.facing;
+    tx = p.x - Math.sin(f) * 1.9 - Math.cos(f) * 0.4;
+    tz = p.z - Math.cos(f) * 1.9 + Math.sin(f) * 0.4;
+  }
+  const dx = tx - kilau.x;
+  const dz = tz - kilau.z;
+  const d = Math.hypot(dx, dz);
+  const want = d > 0.35 ? Math.min(6.5, (d - 0.25) * 1.8) : 0;
+  care.leadSpeed += (want - care.leadSpeed) * damp(want > care.leadSpeed ? 2.2 : 4, dt);
+  if (care.leadSpeed > 0.05) {
+    const aim = d > 0.4 ? Math.atan2(dx, dz) : (care.leadTarget?.heading ?? kilau.heading);
+    kilau.heading += angleDelta(kilau.heading, aim) * damp(4, dt);
+    const pos = { x: kilau.x + Math.sin(kilau.heading) * care.leadSpeed * dt, y: kilau.y, z: kilau.z + Math.cos(kilau.heading) * care.leadSpeed * dt };
+    collide(pos);
+    kilau.x = pos.x;
+    kilau.z = pos.z;
+  } else if (care.leadTarget) kilau.heading += angleDelta(kilau.heading, care.leadTarget.heading) * damp(3, dt);
+  kilau.speed = care.leadSpeed;
 }
 
 export function closeCare() {
@@ -300,6 +373,9 @@ export function kilauMood(dt: number, t: number): HorseAct | null {
     stand.facing += angleDelta(stand.facing, s.facing) * kk;
     if (!pose) pose = care.act === 'brush' ? 'groom' : care.act === 'feed' ? 'feed' : care.act === 'braid' ? 'braid' : undefined;
     player.ride = { x: stand.x, y: terrainHeight(stand.x, stand.z), z: stand.z, facing: stand.facing, pose };
+  } else if (care.lead) {
+    // out for a walk: no rolling, just happy (and busy at the apple trees)
+    care.roll = -1;
   } else if (!locked) {
     // ------------------------------------------------ greeting Anet when she comes close
     if (d > 5.5) care.far = true;
@@ -350,6 +426,9 @@ export function kilauMood(dt: number, t: number): HorseAct | null {
   act.roll = care.roll > 0 ? care.roll : 0;
   act.rollSide = care.rollSide;
   act.shake = shake;
+  care.munchT = Math.max(0, care.munchT - dt);
+  if (care.munchT > 0) act.munch = 1;
+  act.reach = care.reach;
   return act;
 }
 
@@ -553,7 +632,7 @@ export function KilauCare() {
         doCare('bath');
       },
     });
-    (window as unknown as { __anettCare: unknown }).__anettCare = { care, openCare, closeCare, doCare, setStyle, startRoll, KIT };
+    (window as unknown as { __anettCare: unknown }).__anettCare = { care, openCare, closeCare, doCare, setStyle, startRoll, KIT, startLead, stopLead };
     return () => {
       off();
       offBath();
@@ -581,8 +660,46 @@ export function KilauCare() {
       <Props />
       <Foam />
       <Bubbles />
+      <LeadRope />
     </>
   );
+}
+
+const _a = new THREE.Vector3();
+const _b = new THREE.Vector3();
+const _h = new THREE.Vector3();
+const _lp = Array.from({ length: 5 }, () => new THREE.Vector3());
+const _lc = new THREE.CatmullRomCurve3(_lp, false, 'centripetal');
+/** the pink lead rope from Kilau's bridle to Anet's hand while they walk together */
+function LeadRope() {
+  const rope = useMemo(() => new Rope(24, 5, 0.012), []);
+  const mesh = useRef<THREE.Mesh>(null!);
+  const mat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#ff6fae', roughness: 0.55, side: THREE.DoubleSide }), []);
+  useEffect(() => () => rope.geo.dispose(), [rope]);
+  useFrame(() => {
+    const rig = kilauRig.current;
+    const on = care.lead && !kilau.riding && !!rig && rig.bits.length >= 2;
+    mesh.current.visible = on;
+    if (!on) return;
+    // under her chin, between the two bit rings
+    rig!.bits[0].getWorldPosition(_a);
+    rig!.bits[1].getWorldPosition(_b);
+    _a.lerp(_b, 0.5);
+    _a.y -= 0.04;
+    if (handsActive()) heroHands.R!.getWorldPosition(_h);
+    else _h.set(player.position.x, player.position.y + 0.75, player.position.z);
+    const len = _a.distanceTo(_h);
+    // it hangs in a loose curve (tighter when Kilau lags behind)
+    const sag = Math.max(0.05, 0.45 - len * 0.12);
+    for (let i = 0; i < 5; i++) {
+      const k = i / 4;
+      _lp[i].lerpVectors(_a, _h, k);
+      _lp[i].y -= Math.sin(k * Math.PI) * sag;
+    }
+    _lc.updateArcLengths();
+    rope.update(_lc);
+  });
+  return <mesh ref={mesh} geometry={rope.geo} material={mat} frustumCulled={false} castShadow visible={false} />;
 }
 
 const FOAM_N = 52;
