@@ -25,6 +25,7 @@ import { Collectibles } from '../../gameplay/collectibles/Collectibles';
 import { CandyQuest } from '../../gameplay/missions/CandyQuest';
 import { InteractionSystem } from '../../gameplay/interaction/InteractionSystem';
 import { FollowCamera } from '../../camera/FollowCamera';
+import { MapGuide } from '../../gameplay/MapGuide';
 import { Bursts } from '../../effects/Bursts';
 import { windUniforms } from '../../effects/wind';
 import { player } from '../../../systems/playerState';
@@ -135,6 +136,7 @@ export function CandyVillage() {
       <InteractionSystem />
       <AnettController spawn={spawn} />
       <FollowCamera introCenter={introCenter} />
+      <MapGuide />
       <Bursts />
       <Bursts channel="dust" />
       <Ambience />

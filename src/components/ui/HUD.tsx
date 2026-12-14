@@ -146,6 +146,51 @@ function Minimap({ hud }: { hud: WorldHud }) {
   );
 }
 
+/** where the map is taking her: the place, how far, an arrow that turns towards it, and ✕ to stop */
+function WaypointChip() {
+  const t = useT().hud;
+  const worldId = useGame((s) => s.worldId);
+  const [info, setInfo] = useState<{ icon: string; name: string; m: number; rot: number } | null>(null);
+  useEffect(() => {
+    const iv = window.setInterval(() => {
+      const w = waypoint.cur;
+      if (!w || w.world !== worldId) return setInfo(null);
+      const dx = w.x - player.position.x;
+      const dz = w.z - player.position.z;
+      // screen "up" is the way the camera looks (camera yaw + 180°)
+      const rot = ((cameraState.yaw + Math.PI - Math.atan2(dx, dz)) * 180) / Math.PI;
+      setInfo({ icon: w.icon, name: w.name(), m: Math.round(Math.hypot(dx, dz)), rot });
+    }, 150);
+    return () => window.clearInterval(iv);
+  }, [worldId]);
+  if (!info) return null;
+  return (
+    <div className="waypoint-chip">
+      <span className="waypoint-arrow" aria-hidden>
+        <svg viewBox="-10 -10 20 20" width="24" height="24" style={{ transform: `rotate(${info.rot}deg)` }}>
+          <path d="M0 -8 L7 3 L2 3 L2 8 L-2 8 L-2 3 L-7 3 Z" fill="white" />
+        </svg>
+      </span>
+      <span className="waypoint-text">
+        <b>
+          {info.icon} {info.name}
+        </b>
+        <small>{t.mapAway(info.m)}</small>
+      </span>
+      <button
+        className="waypoint-x"
+        aria-label={t.mapStop}
+        onClick={() => {
+          waypoint.cur = null;
+          setInfo(null);
+        }}
+      >
+        ✕
+      </button>
+    </div>
+  );
+}
+
 export function HUD() {
   const level = useGame((s) => s.level);
   const prompt = useGame((s) => s.prompt);
@@ -243,6 +288,7 @@ export function HUD() {
               <Icon name="pause" size={22} />
             </button>
             <Minimap hud={hud} />
+            {!busy && <WaypointChip />}
           </div>
         </div>
       )}
