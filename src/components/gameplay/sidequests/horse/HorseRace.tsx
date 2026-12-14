@@ -33,7 +33,8 @@ import { angleDelta, clamp, damp } from '../../../../utils/math';
 import { HorseModel, poseHorse, SADDLE, type HorseRig } from './HorseModel';
 import { kilau, LAPS, loopGap, loopS, ME_STALL, race, RACE_LEN, RAIL, RIVAL_STALL, RIVALS, SHOE_BACK, SHOES, STALLS, START_S } from './horseState';
 import { Racecourse } from './Racecourse';
-import { care, KilauCare, kilauLook, kilauMood, kilauStyleOf } from './KilauCare';
+import { care, KilauCare, kilauLook, kilauMood, kilauRig, kilauStyleOf } from './KilauCare';
+import { Brook } from './Brook';
 
 const G = 16;
 const JUMP_V = 5.4;
@@ -498,7 +499,7 @@ function Kilau() {
   });
   return (
     <group ref={root} name="kilau">
-      <HorseModel look={look} onRig={(rg) => (rig.current = rg)} />
+      <HorseModel look={look} onRig={(rg) => (rig.current = kilauRig.current = rg)} />
       <pointLight ref={glow} color="#ffd6f5" intensity={0.8} distance={5} position={[0, 1.6, 0.6]} />
       <Sparkles count={26} scale={[1.6, 2, 2.4]} position={[0, 1.2, 0]} size={3.4} speed={0.5} color="#fff1a8" />
     </group>
@@ -646,6 +647,7 @@ export function HorseRace() {
     <>
       <group ref={vis}>
         <Racecourse />
+        <Brook />
         {RIVALS.map((_, i) => (
           <RivalHorse key={i} i={i} />
         ))}

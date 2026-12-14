@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import * as THREE from 'three';
-import { hippoMask, OVAL, ovalQuery, STAND, BUG_MEADOW, COURSE_HALF, creekDepth, GIANT, distToCourse, distToPath, distToRoad, distToTrail, LAKE, MAIN_R, MEADOW, mudAt, parkMask, PARTY, PLAZA, POND, ROAD_HALF, STREAM_HALF, streamQuery, terrainHeight, TRACK_HALF, trackQuery, VALLEY, WILD } from './layout';
+import { BROOK_GLADE, BROOK_HALF, brookDist, hippoMask, OVAL, ovalQuery, STAND, BUG_MEADOW, COURSE_HALF, creekDepth, GIANT, distToCourse, distToPath, distToRoad, distToTrail, LAKE, MAIN_R, MEADOW, mudAt, parkMask, PARTY, PLAZA, POND, ROAD_HALF, STREAM_HALF, streamQuery, terrainHeight, TRACK_HALF, trackQuery, VALLEY, WILD } from './layout';
 import { mulberry32, smoothstep } from '../../../utils/math';
 
 /** Adds natural variation to the ground colour: soft grass patches, mossy spots and fine speckle. */
@@ -139,6 +139,8 @@ export function Terrain() {
         const az = Math.abs(z - (STAND.z - 1)) - STAND.d / 2 - 1.4;
         c.lerp(pathEdge, (1 - smoothstep(0, 1.2, Math.max(ax, az))) * 0.55);
       }
+      // the brook behind the stable: a pebbly, sandy bed and damp banks
+      if (hm > 0 && Math.abs(x - BROOK_GLADE.x) < 18 && Math.abs(z - BROOK_GLADE.z) < 14) c.lerp(sand, (1 - smoothstep(BROOK_HALF - 0.2, BROOK_HALF + 1.1, brookDist(x, z))) * 0.85);
       // the Party Field: a round, sandy play ground
       const dParty = Math.hypot(x - PARTY.x, z - PARTY.z);
       c.lerp(partySand, (1 - smoothstep(PARTY.r - 0.6, PARTY.r + 0.4, dParty)) * 0.75);
