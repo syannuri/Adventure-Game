@@ -1398,3 +1398,11 @@ body.hud-busy .help-btn { display: none; }
   .worldmap-chip { font-size: 13px; padding: 4px 10px; }
 }
 .tg-wait p.tg-hint { font-size: 15px; font-weight: 700; opacity: 0.75; margin-top: -4px; }
+.waypoint-chip { display: flex; align-items: center; gap: 8px; background: rgba(255, 255, 255, 0.95); border: 3px solid #ff5fa8; border-radius: 999px; padding: 4px 6px 4px 6px; box-shadow: var(--shadow); pointer-events: auto; max-width: 260px; animation: pop 0.3s ease; }
+.waypoint-arrow { flex: none; width: 34px; height: 34px; border-radius: 50%; background: #ff5fa8; color: white; display: grid; place-items: center; }
+.waypoint-arrow svg { transition: transform 0.15s linear; }
+.waypoint-text { display: flex; flex-direction: column; line-height: 1.05; min-width: 0; }
+.waypoint-text b { font-size: 15px; color: var(--purple-dark); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.waypoint-text small { font-size: 13px; font-weight: 800; color: #e0559a; }
+.waypoint-x { flex: none; width: 30px; height: 30px; border-radius: 50%; border: none; background: #f1ecff; font-weight: 900; cursor: pointer; color: var(--ink); }
+@media (max-width: 640px) { .waypoint-chip { position: absolute; top: 60px; right: 0; } }

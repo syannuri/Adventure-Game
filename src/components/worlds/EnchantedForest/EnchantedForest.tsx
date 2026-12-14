@@ -44,6 +44,7 @@ import { Collectibles } from '../../gameplay/collectibles/Collectibles';
 import { ForestQuest } from '../../gameplay/missions/ForestQuest';
 import { InteractionSystem } from '../../gameplay/interaction/InteractionSystem';
 import { FollowCamera } from '../../camera/FollowCamera';
+import { MapGuide } from '../../gameplay/MapGuide';
 import { Bursts } from '../../effects/Bursts';
 import { windUniforms } from '../../effects/wind';
 import { player } from '../../../systems/playerState';
@@ -150,6 +151,7 @@ export function EnchantedForest() {
       <InteractionSystem />
       <AnettController spawn={spawn} />
       <FollowCamera />
+      <MapGuide />
       <Bursts />
       <Bursts channel="dust" />
       <Ambience night={night} />

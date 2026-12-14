@@ -18,6 +18,7 @@ import { Collectibles } from '../../gameplay/collectibles/Collectibles';
 import { CaveQuest } from '../../gameplay/missions/CaveQuest';
 import { InteractionSystem } from '../../gameplay/interaction/InteractionSystem';
 import { FollowCamera } from '../../camera/FollowCamera';
+import { MapGuide } from '../../gameplay/MapGuide';
 import { Bursts } from '../../effects/Bursts';
 import { StickerWatcher } from '../../gameplay/stickers/StickerWatcher';
 import { setAnimalSpot } from '../../../systems/animalSpots';
@@ -99,6 +100,7 @@ export function CrystalCave() {
       <InteractionSystem />
       <AnettController spawn={spawn} />
       <FollowCamera introCenter={introCenter} />
+      <MapGuide />
       <Bursts />
       <Bursts channel="dust" />
       <Ambience />
