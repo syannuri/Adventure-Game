@@ -64,7 +64,10 @@ export type AnimState =
   | 'surprise'
   | 'collect'
   | 'talk'
-  | 'fish';
+  | 'fish'
+  | 'groom'
+  | 'feed'
+  | 'braid';
 
 const S = Math.sin;
 const C = Math.cos;
@@ -491,6 +494,56 @@ export const POSES: Record<AnimState, (t: number, phase: number) => Pose> = {
     p.mouth = 0.1 + pull * 0.6 + show * 0.8 + S(t * 0.8) * 0.05;
     p.brow = 0.15 + pull * 0.5 + show * 0.6;
     p.squint = 0.1 + reel * 0.3;
+    return p;
+  },
+
+  /** brushing Kilau's coat: long strokes with the right hand, the left hand resting on her */
+  groom: (t) => {
+    const p = base(t);
+    const k = S(t * 6.5);
+    p.joints.legL = [-0.12, 0, 0.08];
+    p.joints.legR = [0.1, 0, -0.06];
+    p.joints.spine = [0.08, k * 0.12, 0];
+    p.joints.neck = [0.05, -k * 0.06, 0.05];
+    p.joints.shoulderR = [-1.2 + k * 0.32, 0, -0.32 - k * 0.12];
+    p.joints.elbowR = [-0.55 - k * 0.2, 0, 0];
+    p.joints.shoulderL = [-1.05, 0, 0.28];
+    p.joints.elbowL = [-0.35, 0, 0];
+    p.mouth = 0.45;
+    p.squint = 0.4;
+    p.brow = 0.3;
+    return p;
+  },
+
+  /** holding a carrot out flat on both hands for Kilau, giggling */
+  feed: (t) => {
+    const p = base(t);
+    p.joints.spine = [0.1, 0, 0];
+    p.joints.neck = [-0.1, 0, S(t * 3) * 0.06];
+    p.joints.shoulderR = [-1.3, 0, -0.08];
+    p.joints.elbowR = [-0.35, 0, 0];
+    p.joints.shoulderL = [-1.25, 0, 0.14];
+    p.joints.elbowL = [-0.45, 0, 0];
+    p.mouth = 0.55 + S(t * 9) * 0.25;
+    p.squint = 0.55;
+    p.brow = 0.5;
+    return p;
+  },
+
+  /** both hands up at Kilau's crest, plaiting her mane */
+  braid: (t) => {
+    const p = base(t);
+    const a = S(t * 7);
+    const b = C(t * 7);
+    p.joints.spine = [-0.05, 0, 0];
+    p.joints.neck = [-0.28, 0, 0];
+    p.joints.shoulderL = [-1.95 + a * 0.12, 0, 0.32 + b * 0.08];
+    p.joints.shoulderR = [-1.95 - a * 0.12, 0, -0.32 - b * 0.08];
+    p.joints.elbowL = [-0.75 + b * 0.25, 0, 0];
+    p.joints.elbowR = [-0.75 - b * 0.25, 0, 0];
+    p.bodyY = 0.01 + Math.max(0, a) * 0.01;
+    p.mouth = 0.3;
+    p.brow = 0.35;
     return p;
   },
 

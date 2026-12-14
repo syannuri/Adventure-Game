@@ -15,6 +15,7 @@ export const ACHIEVEMENTS: Record<string, Achievement> = {
   high_jumper: { id: 'high_jumper', title: 'Mushroom Hopper', description: 'Reached the top of the giant mushrooms.', icon: '▲' },
   secret_cave: { id: 'secret_cave', title: 'Secret Cave Explorer', description: 'Found the grotto behind the waterfall and woke its singing crystals.', icon: '💎' },
   unicorn_rider: { id: 'unicorn_rider', title: 'Unicorn Friend', description: 'Rode Kilau, the white unicorn, for the first time.', icon: '🦄' },
+  kilau_bestie: { id: 'kilau_bestie', title: "Kilau's Best Friend", description: 'Brushed Kilau, fed her a carrot and braided her mane.', icon: '💖' },
   unicorn_champion: { id: 'unicorn_champion', title: 'Racecourse Champion', description: 'Won the Rainbow Horse Race on Kilau.', icon: '🏇' },
   slide_master: { id: 'slide_master', title: 'Slide Master', description: 'Went down all three slides of the Candy Slide Park.', icon: '🛝' },
   ring_jumper: { id: 'ring_jumper', title: 'Ring Jumper', description: 'Caught all six golden rings over the creek jump in one jeep race.', icon: '◎' },

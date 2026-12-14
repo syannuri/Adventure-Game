@@ -1339,3 +1339,26 @@ body.hud-busy .help-btn { display: none; }
   .toasts.busy { top: calc(max(8px, env(safe-area-inset-top)) + 44px); }
   .prompt.mini { bottom: max(38px, calc(env(safe-area-inset-bottom) + 30px)); }
 }
+
+/* Caring for Kilau: the garage panel's layout with big care buttons and colour swatches */
+.kilau-face { width: 56px; height: 56px; border-radius: 50%; background: linear-gradient(135deg, #ffe3f3, #e9ddff); display: grid; place-items: center; font-size: 34px; box-shadow: 0 3px 0 rgba(160, 90, 190, 0.25); }
+.kilau-hearts { display: flex; gap: 4px; justify-content: center; font-size: 20px; }
+.kilau-hearts span { transition: transform 0.3s; }
+.kilau-hearts span.on { transform: scale(1.15); }
+.kilau-acts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.kilau-act { border: 0; border-radius: 18px; padding: 10px 4px; font: inherit; font-weight: 800; font-size: 15px; color: #5a3a7a; background: linear-gradient(180deg, #fff, #ffe6f4); box-shadow: 0 4px 0 #f2a6cf; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 76px; }
+.kilau-act-icon { font-size: 32px; line-height: 1; }
+.kilau-act.on { background: #ffd23f; box-shadow: 0 4px 0 #e0a800; animation: kilau-bob 0.6s ease-in-out infinite alternate; }
+.kilau-act:disabled:not(.on) { opacity: 0.55; cursor: default; }
+@keyframes kilau-bob { to { transform: translateY(-3px); } }
+.kilau-sub { margin: 4px 0 0; font-size: 15px; color: #5a4a7a; }
+.kilau-swatches { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; justify-items: center; }
+.kilau-swatch { width: 42px; height: 42px; border-radius: 50%; border: 4px solid #fff; box-shadow: 0 2px 6px rgba(60, 30, 90, 0.25); cursor: pointer; }
+.kilau-swatch.cloth { border-radius: 12px; }
+.kilau-swatch.on { outline: 4px solid #ffd23f; transform: scale(1.12); }
+@media (max-height: 520px) {
+  .kilau-act { min-height: 58px; padding: 6px 4px; font-size: 13px; }
+  .kilau-act-icon { font-size: 24px; }
+  .kilau-swatch { width: 32px; height: 32px; border-width: 3px; }
+  .kilau-face { width: 42px; height: 42px; font-size: 26px; }
+}

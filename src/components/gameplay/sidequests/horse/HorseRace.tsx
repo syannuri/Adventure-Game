@@ -31,8 +31,9 @@ import { writeSave } from '../../../../systems/save';
 import { rewardAcorns } from '../../shop/KikiShopQuest';
 import { angleDelta, clamp, damp } from '../../../../utils/math';
 import { HorseModel, poseHorse, SADDLE, type HorseRig } from './HorseModel';
-import { KILAU_LOOK, kilau, LAPS, loopGap, loopS, ME_STALL, race, RACE_LEN, RAIL, RIVAL_STALL, RIVALS, SHOE_BACK, SHOES, STALLS, START_S } from './horseState';
+import { kilau, LAPS, loopGap, loopS, ME_STALL, race, RACE_LEN, RAIL, RIVAL_STALL, RIVALS, SHOE_BACK, SHOES, STALLS, START_S } from './horseState';
 import { Racecourse } from './Racecourse';
+import { care, KilauCare, kilauLook, kilauMood, kilauStyleOf } from './KilauCare';
 
 const G = 16;
 const JUMP_V = 5.4;
@@ -290,6 +291,9 @@ function Kilau() {
   const glow = useRef<THREE.PointLight>(null!);
   const step = useRef(0);
   const seat = useMemo(() => new THREE.Vector3(), []);
+  // her ribbons, saddle cloth and braids (chosen while caring for her)
+  const style = useGame((s) => s.save.kilauStyle);
+  const look = useMemo(() => kilauLook(kilauStyleOf(g().save)), [style]);
   useFrame(({ clock }, raw) => {
     const dt = Math.min(raw, 1 / 20);
     const t = clock.elapsedTime;
@@ -466,7 +470,9 @@ function Kilau() {
     root.current.position.set(kilau.x, kilau.y, kilau.z);
     root.current.rotation.y = kilau.heading;
     kilau.phase += dt * (1.6 + Math.abs(kilau.speed) * 0.78);
-    if (rig.current) poseHorse(rig.current, kilau.phase, Math.abs(kilau.speed), kilau.air, t, kilau.riding ? 0 : Math.max(0, Math.sin(t * 0.35)) * 0.8, kilau.riding ? 'hero' : 'none');
+    // greeting Anet, rolling in the grass, being looked after
+    const mood = kilauMood(dt, t);
+    if (rig.current) poseHorse(rig.current, kilau.phase, Math.abs(kilau.speed), kilau.air, t, kilau.riding || care.open ? 0 : Math.max(0, Math.sin(t * 0.35)) * 0.8, kilau.riding ? 'hero' : 'none', mood ?? undefined);
     glow.current.intensity = 0.6 + (kilau.boost > 0 ? 2.2 : 0) + Math.sin(t * 3) * 0.15;
     const st = Math.floor(kilau.phase / Math.PI);
     if (st !== step.current) {
@@ -492,7 +498,7 @@ function Kilau() {
   });
   return (
     <group ref={root} name="kilau">
-      <HorseModel look={KILAU_LOOK} onRig={(rg) => (rig.current = rg)} />
+      <HorseModel look={look} onRig={(rg) => (rig.current = rg)} />
       <pointLight ref={glow} color="#ffd6f5" intensity={0.8} distance={5} position={[0, 1.6, 0.6]} />
       <Sparkles count={26} scale={[1.6, 2, 2.4]} position={[0, 1.2, 0]} size={3.4} speed={0.5} color="#fff1a8" />
     </group>
@@ -585,7 +591,7 @@ export function HorseRace() {
       approach: 1.2,
       label: () => tr().horse.mount,
       verb: 'drive' as const,
-      enabled: () => !kilau.riding && !g().level.jeep?.driving,
+      enabled: () => !kilau.riding && !care.open && care.roll < 0 && !g().level.jeep?.driving,
       onInteract: mount,
     };
     const offK = registerInteractable(kil);
@@ -645,6 +651,7 @@ export function HorseRace() {
         ))}
       </group>
       <Kilau />
+      <KilauCare />
     </>
   );
 }
