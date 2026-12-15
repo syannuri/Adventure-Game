@@ -12,6 +12,7 @@ import { Icon } from './Icons';
 import { useT } from '../../i18n/useT';
 import { LANGS } from '../../i18n';
 import { ISLAND_SPOTS } from '../../data/menuIslands';
+import { canFullscreen, enterFullscreen, exitFullscreen, isIPhone, isStandalone, useFullscreen } from '../../systems/fullscreen';
 
 // the press sound is played globally on pointerdown (App.tsx); here we only make sure audio is unlocked
 const click = () => {
@@ -39,6 +40,58 @@ export function tapProps(action: () => void) {
 }
 
 /** Small ID / EN switch shown on the main menu and in Settings. */
+/** full screen on / off (iPad, Android, computers) */
+function FullscreenButton() {
+  const t = useT();
+  const on = useFullscreen();
+  if (!canFullscreen()) return null;
+  return (
+    <button className="icon-btn home-gear" aria-label={on ? t.menu.exitFullscreen : t.menu.fullscreen} title={on ? t.menu.exitFullscreen : t.menu.fullscreen} onClick={() => (on ? exitFullscreen() : enterFullscreen())}>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        {on ? <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" /> : <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />}
+      </svg>
+    </button>
+  );
+}
+
+const IOS_HINT_KEY = 'anet-ios-home-hint';
+/** iPhone Safari cannot hide its bars: explain "Add to Home Screen" once */
+function IosHomeHint() {
+  const t = useT();
+  const [show, setShow] = useState(() => {
+    if (typeof window === 'undefined' || !isIPhone() || isStandalone() || window.self !== window.top) return false;
+    try {
+      return localStorage.getItem(IOS_HINT_KEY) !== '1';
+    } catch {
+      return true;
+    }
+  });
+  if (!show) return null;
+  const [before, after] = t.menu.iosHint.split('<share/>');
+  const close = () => {
+    setShow(false);
+    try {
+      localStorage.setItem(IOS_HINT_KEY, '1');
+    } catch {
+      /* private mode */
+    }
+  };
+  return (
+    <div className="ios-hint" role="note">
+      <span>
+        {before}
+        <svg className="ios-share" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="M12 3v12M8 7l4-4 4 4M6 11H5v10h14V11h-1" />
+        </svg>
+        {after}
+      </span>
+      <button className="btn yellow" onClick={close}>
+        {t.menu.gotIt}
+      </button>
+    </div>
+  );
+}
+
 export function LanguageSwitch() {
   const lang = useGame((s) => s.save.settings.language);
   const update = useGame((s) => s.updateSettings);
@@ -215,8 +268,10 @@ export function MainMenu() {
         <button className="icon-btn home-gear" aria-label={t.menu.settings} onClick={() => (click(), setOverlay('settings'))}>
           <Icon name="gear" size={22} />
         </button>
+        <FullscreenButton />
         <LanguageSwitch />
       </div>
+      <IosHomeHint />
 
       <div className="home-col">
         <GameLogo />
