@@ -435,7 +435,7 @@ export async function hostRoom(fixed?: string) {
       if (transport !== t) return;
       transport = null;
       if (e !== 'taken') {
-        useNet.setState({ status: 'error', error: 'network', role: null });
+        useNet.setState({ status: 'error', error: typeof e === 'string' ? (e as NetError) : 'server', role: null });
         return;
       }
     }
@@ -475,7 +475,7 @@ export async function joinRoom(code: string) {
   } catch (e) {
     if (transport !== t) return;
     transport = null;
-    useNet.setState({ status: 'error', error: (e as NetError) ?? 'network', role: null });
+    useNet.setState({ status: 'error', error: typeof e === 'string' ? (e as NetError) : 'server', role: null });
   }
 }
 
