@@ -1409,3 +1409,4 @@ body.hud-busy .help-btn { display: none; }
 .tg-web { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 6px 0 10px; }
 .tg-web p.tg-hint { font-size: 14px; font-weight: 700; opacity: 0.8; margin: 0; text-align: center; }
 .tg-web .btn { text-decoration: none; }
+.tg-diag { font-size: 11px; opacity: 0.5; margin: 8px 0 0; text-align: center; word-break: break-word; max-width: 420px; }
