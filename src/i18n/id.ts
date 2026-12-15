@@ -4,6 +4,7 @@ import type { Dict } from './en';
 export const id: Dict = {
   title: 'Anet: Petualangan Ajaib',
   logo: { subtitle: 'Petualangan Ajaib' },
+  glLost: { text: 'Layar gambarnya sedang istirahat sebentar… Kalau tidak kembali, ketuk Muat ulang.', reload: '🔄 Muat ulang' },
   menu: {
     fullscreen: 'Layar penuh',
     exitFullscreen: 'Keluar dari layar penuh',

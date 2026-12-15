@@ -7,6 +7,7 @@ import { Suspense, lazy, useEffect, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useGame } from './systems/store';
+import { useT } from './i18n/useT';
 import { MenuScene } from './components/worlds/MenuScene/MenuScene';
 import { HUD } from './components/ui/HUD';
 import { DialogueBox } from './components/ui/DialogueBox';
@@ -52,7 +53,33 @@ function DeferredPostFX({ quality, inWorld }: { quality: 'high' | 'low'; inWorld
   );
 }
 
+/** shown while the browser has taken the 3D view away (memory ran short on a phone or tablet) */
+function GlLost() {
+  const t = useT();
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const id = window.setTimeout(() => setSlow(true), 4000);
+    return () => window.clearTimeout(id);
+  }, []);
+  return (
+    <div className="gl-lost">
+      <div className="panel">
+        <div className="gl-lost-ic" aria-hidden>
+          🌙
+        </div>
+        <p>{t.glLost.text}</p>
+        {slow && (
+          <button className="btn yellow" onClick={() => location.reload()}>
+            {t.glLost.reload}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export default function GameView({ review = false }: { review?: boolean }) {
+  const [glLost, setGlLost] = useState(false);
   const screen = useGame((s) => s.screen);
   const runId = useGame((s) => s.runId);
   const overlay = useGame((s) => s.overlay);
@@ -82,16 +109,29 @@ export default function GameView({ review = false }: { review?: boolean }) {
         style={{ position: 'fixed', inset: 0 }}
         onCreated={({ gl, scene, camera }) => {
           gl.toneMapping = THREE.NeutralToneMapping;
+          // Safari stops the 3D view when the device runs short of memory: say so (instead of a
+          // silent blank screen), let the browser bring it back, or offer to reload
+          const el = gl.domElement;
+          el.addEventListener('webglcontextlost', (e) => {
+            e.preventDefault();
+            setGlLost(true);
+          });
+          el.addEventListener('webglcontextrestored', () => setGlLost(false));
           (window as unknown as { __anettScene: unknown }).__anettScene = { scene, gl, camera };
         }}
       >
         <Suspense fallback={null}>
           {review ? <MenuScene /> : inWorld ? worldId === 'candy-village' ? <CandyVillage key={runId} /> : worldId === 'crystal-cave' ? <CrystalCave key={runId} /> : <EnchantedForest key={runId} /> : null}
-          {inWorld && !review && <RemotePlayers />}
+          {inWorld && !review && (
+            <Suspense fallback={null}>
+              <RemotePlayers />
+            </Suspense>
+          )}
           <DeferredPostFX quality={quality} inWorld={inWorld} />
         </Suspense>
       </Canvas>
 
+      {glLost && <GlLost />}
       {!review && (
         <div className="ui-layer passthrough">
           <div className="passthrough" style={{ position: 'absolute', inset: 0 }}>

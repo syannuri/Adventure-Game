@@ -2,6 +2,7 @@
 export const en = {
   title: 'Anet: The Magical Adventure',
   logo: { subtitle: 'The Magical Adventure' },
+  glLost: { text: 'The picture is taking a little rest… If it does not come back, tap Reload.', reload: '🔄 Reload' },
   menu: {
     fullscreen: 'Full screen',
     exitFullscreen: 'Leave full screen',
