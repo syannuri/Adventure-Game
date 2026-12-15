@@ -1419,3 +1419,9 @@ body.hud-busy .help-btn { display: none; }
   .ios-hint { left: auto; right: max(12px, env(safe-area-inset-right)); top: 50%; bottom: auto; transform: translateY(-30%); width: min(290px, 38vw); flex-direction: column; align-items: stretch; text-align: center; font-size: 12px; padding: 10px 12px; }
   .ios-hint .btn { padding: 6px 12px; font-size: 13px; }
 }
+/* the browser took the 3D view away (memory ran short) */
+.gl-lost { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: linear-gradient(180deg, #8fa6e0, #ffd9b0); padding: 16px; }
+.gl-lost .panel { max-width: 420px; text-align: center; padding: 22px 24px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.gl-lost p { margin: 0; font-weight: 700; font-size: 17px; color: var(--purple-dark); }
+.gl-lost-ic { font-size: 44px; }
+.crash-title { font-size: 22px; color: var(--purple-dark); }

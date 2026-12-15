@@ -231,9 +231,19 @@ function onGame(id: string, d: GameMsg) {
 
 function hostOnLink(l: Link) {
   let id: string | null = null;
+  /** the friend's look, to welcome it back after it went quiet for a while */
+  let prof: Omit<Friend, 'id' | 'world'> | null = null;
   l.onData = (raw) => {
     const m = raw as Msg;
     if (!m || typeof m !== 'object') return;
+    // a friend that was let go after going quiet (loading a world, phone locked) but is still
+    // connected comes back in as soon as it speaks again
+    if (id && !links.has(id) && prof && m.k !== 'bye' && links.size < MAX_FRIENDS) {
+      links.set(id, l);
+      setFriend(id, { ...prof, world: null });
+      remotes.set(id, { samples: [], lastAt: performance.now(), emote: null });
+      broadcast({ k: 'roster', friends: roster() });
+    }
     if (m.k === 'hi') {
       // the friend asks again (its first hello may have been lost): just welcome it again
       if (id) {
@@ -251,7 +261,8 @@ function hostOnLink(l: Link) {
       }
       id = 'g' + nextGuest++;
       links.set(id, l);
-      setFriend(id, { animal: m.animal, char: m.char, eq: m.eq, paint: m.paint, jd: m.jd, world: null });
+      prof = { animal: m.animal, char: m.char, eq: m.eq, paint: m.paint, jd: m.jd };
+      setFriend(id, { ...prof, world: null });
       remotes.set(id, { samples: [], lastAt: performance.now(), emote: null });
       l.send({ k: 'welcome', id, friends: roster() } satisfies Msg);
       broadcast({ k: 'roster', friends: roster() }, id);
@@ -268,7 +279,8 @@ function hostOnLink(l: Link) {
       onGame(id, m.d);
       broadcast(m, id);
     } else if (m.k === 'prof' && m.id === id) {
-      setFriend(id, { animal: m.animal, char: m.char, eq: m.eq, paint: m.paint, jd: m.jd });
+      prof = { animal: m.animal, char: m.char, eq: m.eq, paint: m.paint, jd: m.jd };
+      setFriend(id, prof);
       broadcast({ k: 'roster', friends: roster() });
     } else if (m.k === 'bye') l.onClose();
   };
@@ -367,8 +379,13 @@ function startLoops() {
   window.clearInterval(sendTimer);
   window.clearInterval(watchTimer);
   sendTimer = window.setInterval(sendState, SEND_MS);
+  let lastTick = performance.now();
   watchTimer = window.setInterval(() => {
     const now = performance.now();
+    // this game itself was frozen (loading a world, tab in the background): the silence was ours,
+    // not our friends', so give everyone a fresh start
+    if (now - lastTick > 6000) for (const r of remotes.values()) r.lastAt = now;
+    lastTick = now;
     const { role } = useNet.getState();
     for (const [id, r] of remotes) {
       if (now - r.lastAt < SILENT_MS) continue;

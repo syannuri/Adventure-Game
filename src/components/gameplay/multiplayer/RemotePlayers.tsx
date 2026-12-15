@@ -4,7 +4,9 @@
  * in the past so there are always two samples to blend between.
  */
 import { Crown } from '../../characters/Crown/Crown';
-import { useEffect, useMemo, useRef } from 'react';
+import { Component, useEffect, useMemo, useRef } from 'react';
+import { useGame } from '../../../systems/store';
+import { isIOS } from '../../../systems/fullscreen';
 import { AnettModel, type AnettRig } from '../../characters/Anett/AnettModel';
 import { AnettAnimator } from '../../characters/Anett/AnettAnimator';
 import type { AnimState } from '../../characters/Anett/AnettAnimations';
@@ -157,8 +159,33 @@ function sampleAt(samples: Sample[], rt: number, out: { a: Sample; b: Sample; k:
 }
 
 /** a friend shown as Anet, in her own outfit, driven by the regular animator */
+/**
+ * Phones and tablets (and the low quality setting) draw friends with the light procedural model:
+ * a second sculpted HD Anet can use up the memory of an older iPad / iPhone, and then Safari stops
+ * the whole 3D view (a blank screen).
+ */
+function useLightFriends() {
+  const low = useGame((s) => s.save.settings.quality === 'low');
+  return low || isIOS();
+}
+
+/** a friend that cannot be drawn is left out, instead of taking the whole world down with it */
+class SafeFriend extends Component<{ children: React.ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch(e: unknown) {
+    console.warn('friend could not be drawn', e);
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
 export function AnetBody({ motion, eq }: { motion: () => BodyMotion; eq: Record<string, string> }) {
   const rig = useRef<AnettRig>(null);
+  const light = useLightFriends();
   const animator = useMemo(() => new AnettAnimator(), []);
   useFrame((_, rawDt) => {
     const dt = Math.min(rawDt, 1 / 20);
@@ -174,7 +201,7 @@ export function AnetBody({ motion, eq }: { motion: () => BodyMotion; eq: Record<
   });
   return (
     <EquippedContext.Provider value={eq}>
-      <AnettModel ref={rig} />
+      <AnettModel ref={rig} hd={!light} />
     </EquippedContext.Provider>
   );
 }
@@ -313,9 +340,13 @@ export function RemotePlayers() {
   return (
     <>
       {Object.values(friends).map((f) => (
-        <FriendAnet key={f.id} friend={f} />
+        <SafeFriend key={f.id}>
+          <FriendAnet friend={f} />
+        </SafeFriend>
       ))}
-      <OwnBubble />
+      <SafeFriend>
+        <OwnBubble />
+      </SafeFriend>
     </>
   );
 }

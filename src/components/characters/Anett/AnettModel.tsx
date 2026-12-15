@@ -449,9 +449,11 @@ export interface AnettModelProps {
   rightHandItem?: React.ReactNode;
   /** the player's own body: publishes hand anchors for held props */
   ownHands?: boolean;
+  /** false: only the light procedural model (friends on phones and tablets, to save memory) */
+  hd?: boolean;
 }
 
-export const AnettModel = forwardRef<AnettRig, AnettModelProps>(function AnettModel({ scale = 1, rightHandItem, ownHands }, ref) {
+export const AnettModel = forwardRef<AnettRig, AnettModelProps>(function AnettModel({ scale = 1, rightHandItem, ownHands, hd = true }, ref) {
   const m = useMaterials();
   const r = {
     root: useRef<THREE.Group>(null!),
@@ -701,7 +703,7 @@ export const AnettModel = forwardRef<AnettRig, AnettModelProps>(function AnettMo
   return (
     <group ref={r.root} scale={scale}>
       <group ref={r.body}>
-        {ANET_HD_ENABLED && (
+        {ANET_HD_ENABLED && hd && (
           <HDBoundary>
             <Suspense fallback={null}>
               <AnettHD joints={r as unknown as Record<string, React.RefObject<THREE.Object3D | null>>} rightHandItem={hdReady ? rightHandItem : null} onReady={onHdReady} backpack={hdPack} ownHands={ownHands} />
