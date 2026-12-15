@@ -8,6 +8,30 @@ import { LOOKS, playerLook, ANIMALS, animalInfo, friendName, hostRoom, joinRoom,
 import { useT } from '../../i18n/useT';
 import { followFriend, worldLabel } from './FriendsHud';
 
+/** the full web version, where the browser may talk to the meeting server freely */
+const WEB_URL = 'https://syannuri.github.io/Adventure-Game/';
+/** running inside another page (such as a preview in Claude) that can block Play Together */
+const EMBEDDED = (() => {
+  try {
+    return window.self !== window.top || !/github\.io$|localhost$|127\.0\.0\.1$/.test(location.hostname);
+  } catch {
+    return true;
+  }
+})();
+
+function WebLink({ note }: { note?: string }) {
+  const tt = useT().together;
+  if (!EMBEDDED) return null;
+  return (
+    <div className="tg-web">
+      {note && <p className="tg-hint">{note}</p>}
+      <a className="btn pink" href={WEB_URL} target="_blank" rel="noopener noreferrer">
+        {tt.openWeb}
+      </a>
+    </div>
+  );
+}
+
 const PORTRAIT = (look: Look) => `${import.meta.env.BASE_URL}portraits/${LOOKS.includes(look) ? look : 'kusut'}.webp`;
 
 /** Anet or Greg: how friends (and the player, while in a room) see you */
@@ -66,6 +90,7 @@ export function TogetherPanel({ onClose }: { onClose: () => void }) {
           🙈
         </div>
         <p className="tg-err">{tt.errors[net.error ?? 'network']}</p>
+        {(net.error === 'server' || net.error === 'network') && <WebLink />}
         <button
           className="btn yellow"
           onClick={() => {
@@ -178,6 +203,7 @@ export function TogetherPanel({ onClose }: { onClose: () => void }) {
     body = (
       <>
         <p className="tg-intro">{tt.intro}</p>
+        <WebLink note={tt.embedNote} />
         <LookPicker />
         <div className="tg-pick-label">{tt.pick}</div>
         <div className="tg-animals">

@@ -17,7 +17,7 @@ export interface Link {
   onClose: () => void;
 }
 
-export type NetError = 'notfound' | 'taken' | 'network' | 'full' | 'lost';
+export type NetError = 'notfound' | 'taken' | 'network' | 'full' | 'lost' | 'server';
 
 export interface Transport {
   /** claim a room code and accept friends (rejects with 'taken' or 'network') */
@@ -77,6 +77,12 @@ function peerOptions(): Record<string, unknown> {
           username: 'peerjs',
           credential: 'peerjsp',
         },
+        // a second free relay on the web ports (80/443) that almost every network lets through
+        {
+          urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443', 'turn:openrelay.metered.ca:443?transport=tcp'],
+          username: 'openrelayproject',
+          credential: 'openrelayproject',
+        },
       ],
       sdpSemantics: 'unified-plan',
     },
@@ -126,15 +132,28 @@ function peerTransport(): Transport {
         const p = new Peer(PREFIX + code, peerOptions());
         peer = p;
         let opened = false;
+        // the meeting server never answered (blocked network, or the game runs inside a page
+        // that may not talk to other sites)
+        const slow = window.setTimeout(() => {
+          if (opened) return;
+          note('host: broker timeout');
+          opened = true;
+          p.destroy();
+          reject('server');
+        }, 15000);
         p.on('open', () => {
           note('host: broker open');
+          window.clearTimeout(slow);
           opened = true;
           resolve();
         });
         p.on('error', (e: { type?: string }) => {
+          note('host: peer error ' + e?.type);
           if (opened) return;
+          opened = true;
+          window.clearTimeout(slow);
           p.destroy();
-          reject(e?.type === 'unavailable-id' ? 'taken' : 'network');
+          reject(e?.type === 'unavailable-id' ? 'taken' : 'server');
         });
         p.on('connection', (c: PjsConn) => {
           note('host: friend knocking');
@@ -176,6 +195,7 @@ function peerTransport(): Transport {
         peer = p;
         let done = false;
         let missing = false;
+        let brokerSeen = false;
         let attempt: { c: PjsConn; timer: number } | null = null;
         const t0 = performance.now();
         const fail = (why: NetError) => {
@@ -188,7 +208,7 @@ function peerTransport(): Transport {
         };
         // keep trying until time runs out: a room that is "not found" may just have its host
         // away for a moment, and a connection that stalls often works on the next try
-        const overall = window.setTimeout(() => fail(missing ? 'notfound' : 'network'), JOIN_TOTAL_MS);
+        const overall = window.setTimeout(() => fail(missing ? 'notfound' : brokerSeen ? 'network' : 'server'), JOIN_TOTAL_MS);
         const again = (wait: number) => {
           if (done) return;
           if (attempt) {
@@ -200,7 +220,7 @@ function peerTransport(): Transport {
             }
             attempt = null;
           }
-          if (performance.now() - t0 + wait > JOIN_TOTAL_MS) return fail(missing ? 'notfound' : 'network');
+          if (performance.now() - t0 + wait > JOIN_TOTAL_MS) return fail(missing ? 'notfound' : brokerSeen ? 'network' : 'server');
           window.setTimeout(tryOnce, wait);
         };
         const tryOnce = () => {
@@ -247,6 +267,7 @@ function peerTransport(): Transport {
         };
         p.on('open', () => {
           note('join: broker open');
+          brokerSeen = true;
           tryOnce();
         });
         p.on('error', (e: { type?: string }) => {
@@ -258,7 +279,7 @@ function peerTransport(): Transport {
             again(2500);
           } else if (e?.type === 'network' || e?.type === 'server-error' || e?.type === 'socket-error' || e?.type === 'socket-closed') {
             again(2000);
-          } else fail('network');
+          } else fail(brokerSeen ? 'network' : 'server');
         });
       });
     },
