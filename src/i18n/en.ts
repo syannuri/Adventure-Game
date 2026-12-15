@@ -3,6 +3,10 @@ export const en = {
   title: 'Anet: The Magical Adventure',
   logo: { subtitle: 'The Magical Adventure' },
   menu: {
+    fullscreen: 'Full screen',
+    exitFullscreen: 'Leave full screen',
+    iosHint: 'Want full screen? Tap the Share button <share/> in Safari, then choose “Add to Home Screen”. Open Anet from that icon.',
+    gotIt: 'OK',
     playAs: 'Play as',
     play: 'Play',
     worlds: 'Worlds',

@@ -5,6 +5,10 @@ export const id: Dict = {
   title: 'Anet: Petualangan Ajaib',
   logo: { subtitle: 'Petualangan Ajaib' },
   menu: {
+    fullscreen: 'Layar penuh',
+    exitFullscreen: 'Keluar dari layar penuh',
+    iosHint: 'Mau layar penuh? Ketuk tombol Bagikan <share/> di Safari, lalu pilih “Tambah ke Layar Utama”. Buka Anet dari ikon itu.',
+    gotIt: 'Oke',
     playAs: 'Main sebagai',
     play: 'Main',
     worlds: 'Peta Dunia',
