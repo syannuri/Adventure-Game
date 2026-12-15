@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { useGame } from '../../systems/store';
 import { LOOKS, playerLook, ANIMALS, animalInfo, friendName, hostRoom, joinRoom, leaveRoom, myAnimal, setMyAnimal, setMyLook, useNet, type Animal, type Look } from '../../systems/net/session';
 import { useT } from '../../i18n/useT';
+import { netLog } from '../../systems/net/transport';
 import { followFriend, worldLabel } from './FriendsHud';
 
 /** the full web version, where the browser may talk to the meeting server freely */
@@ -91,6 +92,7 @@ export function TogetherPanel({ onClose }: { onClose: () => void }) {
         </div>
         <p className="tg-err">{tt.errors[net.error ?? 'network']}</p>
         {(net.error === 'server' || net.error === 'network') && <WebLink />}
+        <p className="tg-diag">{(net.error ?? '?') + ' · ' + netLog.slice(-4).map((l) => l.replace(/^[\d.]+ /, '')).join(' › ')}</p>
         <button
           className="btn yellow"
           onClick={() => {

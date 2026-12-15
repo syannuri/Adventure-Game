@@ -7,7 +7,11 @@
  *
  * `?mp=local` swaps in a BroadcastChannel transport: two tabs of the same browser can play
  * together without any network (used by the automated tests).
+ *
+ * When the direct route fails (routers that keep devices on one Wi-Fi apart, networks that block
+ * the broker), messages go through a public MQTT relay instead (see relay.ts).
  */
+import { brokers, Mqtt, firstBroker } from './relay';
 
 /** One open connection to another player. */
 export interface Link {
@@ -38,8 +42,246 @@ function note(t: string) {
 if (typeof window !== 'undefined') (window as unknown as { __anettNetLog: string[] }).__anettNetLog = netLog;
 
 export function makeTransport(): Transport {
-  const local = typeof location !== 'undefined' && new URLSearchParams(location.search).get('mp') === 'local';
-  return local ? localTransport() : peerTransport();
+  // ?mp=local (same-browser tabs), ?mp=p2p (direct only), ?mp=relay (relay only): for tests
+  const mode = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('mp') : null;
+  if (mode === 'local') return localTransport();
+  if (mode === 'p2p') return peerTransport();
+  if (mode === 'relay') return relayTransport();
+  return bothTransport();
+}
+
+// ------------------------------------------------------------------ direct first, relay as backup
+/** a friend waits this long for the direct route before also trying the relay */
+const RELAY_AFTER_MS = 5000;
+
+function bothTransport(): Transport {
+  const p2p = peerTransport();
+  const relay = relayTransport();
+  return {
+    host(code, onLink) {
+      // open the room on both routes; the direct one decides whether the code is free
+      const r = relay.host(code, onLink).then(
+        () => true,
+        () => false,
+      );
+      return p2p.host(code, onLink).then(
+        () => {},
+        async (e) => {
+          if (e === 'taken') {
+            relay.destroy();
+            throw e;
+          }
+          // the PeerJS broker is out of reach: the room still works through the relay
+          if (await r) {
+            note('host: relay only');
+            return;
+          }
+          throw e;
+        },
+      );
+    },
+    join(code) {
+      return new Promise<Link>((resolve, reject) => {
+        let won = false;
+        const fails: NetError[] = [];
+        const lose = (why: NetError) => {
+          fails.push(why);
+          if (fails.length < 2 || won) return;
+          won = true;
+          reject(fails.includes('notfound') ? 'notfound' : fails.includes('network') ? 'network' : fails[0]);
+        };
+        const win = (l: Link, other: Transport, via: string) => {
+          if (won) return l.close();
+          won = true;
+          note('join: connected via ' + via);
+          other.destroy();
+          resolve(l);
+        };
+        let relayStarted = false;
+        const startRelay = () => {
+          if (relayStarted || won) return;
+          relayStarted = true;
+          relay.join(code).then((l) => win(l, p2p, 'relay'), (e) => lose(e as NetError));
+        };
+        p2p.join(code).then(
+          (l) => win(l, relay, 'direct'),
+          (e) => {
+            startRelay();
+            lose(e as NetError);
+          },
+        );
+        window.setTimeout(startRelay, RELAY_AFTER_MS);
+      });
+    },
+    destroy() {
+      p2p.destroy();
+      relay.destroy();
+    },
+  };
+}
+
+// ------------------------------------------------------------------ public MQTT relay
+const TOPIC = 'anet-magical-adventure/v1/';
+/** how long a friend keeps knocking on the relay before giving up */
+const RELAY_JOIN_MS = 30000;
+
+interface RelayMsg {
+  /** guest id (guest -> host) */
+  f?: string;
+  /** control: open / ack / close */
+  x?: 'open' | 'ack' | 'close';
+  /** game message */
+  m?: unknown;
+}
+
+function relayTransport(): Transport {
+  const clients: Mqtt[] = [];
+  let stopped = false;
+  return {
+    async host(code, onLink) {
+      const room = TOPIC + code + '/h';
+      const links = new Map<string, Link>();
+      const results = await Promise.all(
+        brokers().map(async (u) => {
+          const m = new Mqtt(u);
+          try {
+            await m.connect();
+          } catch {
+            return false;
+          }
+          if (stopped) {
+            m.close();
+            return false;
+          }
+          clients.push(m);
+          m.onLost = () => {
+            note('host: relay lost ' + u);
+            for (const [gid, l] of links) if (gid.startsWith(u + '|')) l.onClose();
+          };
+          m.subscribe(room, (text) => {
+            let r: RelayMsg;
+            try {
+              r = JSON.parse(text);
+            } catch {
+              return;
+            }
+            if (!r.f || typeof r.f !== 'string') return;
+            const key = u + '|' + r.f;
+            const out = TOPIC + code + '/g/' + r.f;
+            let l = links.get(key);
+            if (r.x === 'open') {
+              m.publish(out, JSON.stringify({ x: 'ack' }));
+              if (l) return;
+              note('host: friend via relay');
+              let closed = false;
+              l = {
+                send: (msg) => !closed && m.publish(out, JSON.stringify({ m: msg })),
+                close: () => {
+                  if (closed) return;
+                  closed = true;
+                  m.publish(out, JSON.stringify({ x: 'close' }));
+                  links.delete(key);
+                },
+                onData: () => {},
+                onClose: () => {},
+              };
+              links.set(key, l);
+              onLink(l);
+            } else if (r.x === 'close') {
+              if (l) {
+                links.delete(key);
+                l.onClose();
+              }
+            } else if (l && 'm' in r) l.onData(r.m);
+          });
+          note('host: relay ready ' + u.split('/')[2]);
+          return true;
+        }),
+      );
+      if (!results.some(Boolean)) {
+        note('host: relay unreachable');
+        throw 'server';
+      }
+    },
+    async join(code) {
+      const me = Math.random().toString(36).slice(2, 12);
+      const inbox = TOPIC + code + '/g/' + me;
+      const room = TOPIC + code + '/h';
+      let m: Mqtt;
+      try {
+        m = await firstBroker();
+      } catch {
+        note('join: relay unreachable');
+        throw 'server';
+      }
+      if (stopped) {
+        m.close();
+        throw 'network';
+      }
+      clients.push(m);
+      note('join: relay broker ' + m.url.split('/')[2]);
+      return new Promise<Link>((resolve, reject) => {
+        let linked = false;
+        let closed = false;
+        const link: Link = {
+          send: (msg) => !closed && m.publish(room, JSON.stringify({ f: me, m: msg })),
+          close: () => {
+            if (closed) return;
+            closed = true;
+            m.publish(room, JSON.stringify({ f: me, x: 'close' }));
+            window.setTimeout(() => m.close(), 300);
+          },
+          onData: () => {},
+          onClose: () => {},
+        };
+        const end = () => {
+          if (closed) return;
+          closed = true;
+          link.onClose();
+        };
+        m.onLost = () => {
+          if (linked) end();
+        };
+        m.subscribe(inbox, (text) => {
+          let r: RelayMsg;
+          try {
+            r = JSON.parse(text);
+          } catch {
+            return;
+          }
+          if (r.x === 'ack' && !linked) {
+            linked = true;
+            window.clearInterval(knock);
+            window.clearTimeout(give);
+            note('join: relay open');
+            resolve(link);
+          } else if (r.x === 'close') end();
+          else if (linked && 'm' in r) link.onData(r.m);
+        });
+        const hello = () => {
+          if (stopped) {
+            window.clearInterval(knock);
+            window.clearTimeout(give);
+            return;
+          }
+          m.publish(room, JSON.stringify({ f: me, x: 'open' }));
+        };
+        const knock = window.setInterval(hello, 1000);
+        window.setTimeout(hello, 150);
+        const give = window.setTimeout(() => {
+          window.clearInterval(knock);
+          if (linked) return;
+          note('join: relay no answer');
+          m.close();
+          reject('notfound');
+        }, RELAY_JOIN_MS);
+      });
+    },
+    destroy() {
+      stopped = true;
+      for (const c of clients.splice(0)) c.close();
+    },
+  };
 }
 
 // ------------------------------------------------------------------ PeerJS (WebRTC)
