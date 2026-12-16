@@ -17,7 +17,7 @@ import { spawnBurst } from '../../effects/Bursts';
 import { writeSave } from '../../../systems/save';
 import { tr } from '../../../i18n';
 import { OUTFITS, outfitOf, type OutfitId } from '../../characters/Anett/outfits';
-import { DEFAULT_WALLS, F2, HOME, HOME_Y, PAINT_SPOTS, SEATS, SHEET_BASKET, SHEET_COLORS, toLocal, toWorld, toWorldHeading, TV, WALL_COLORS, WARDROBE, type Seat } from './houseLayout';
+import { BED, DEFAULT_WALLS, F2, FENCE_Z, YARD, HOME, HOME_Y, PAINT_SPOTS, SEATS, SHEET_BASKET, SHEET_COLORS, toLocal, toWorld, toWorldHeading, TV, WALL_COLORS, WARDROBE, type Seat } from './houseLayout';
 import { house } from './houseState';
 
 const g = () => useGame.getState();
@@ -134,7 +134,7 @@ function Zzz() {
     const on = house.act === 'bed' && house.t > 1;
     ref.current.visible = on;
     if (!on) return;
-    const w = toWorld(-3.2, -4.0);
+    const w = toWorld(BED.x, BED.z - 0.8);
     ref.current.position.set(w.x, HOME_Y + F2 + 1.1, w.z);
     ref.current.children.forEach((s, i) => {
       const k = (clock.elapsedTime * 0.45 + i / 3) % 1;
@@ -273,7 +273,7 @@ export function HouseLife() {
     // first visit: a little welcome
     if (!st.current.welcomed) {
       const l = toLocal(player.position.x, player.position.z);
-      if (Math.abs(l.x) < 10 && l.z > -8 && l.z < 16) {
+      if (Math.abs(l.x) < YARD.x1 && l.z > YARD.z0 && l.z < FENCE_Z) {
         st.current.welcomed = true;
         if (!gs.save.home?.visited) {
           saveHome({ visited: true });
