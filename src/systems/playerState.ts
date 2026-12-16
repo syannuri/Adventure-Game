@@ -16,7 +16,7 @@ export const player = {
   /** Point Anett should turn toward (talking to an NPC). */
   lookAt: null as null | { x: number; z: number },
   /** riding something (the leaf race): the controller just places Anet here, no walking physics */
-  ride: null as null | { x: number; y: number; z: number; facing: number; pose?: AnimState; phase?: number },
+  ride: null as null | { x: number; y: number; z: number; facing: number; pose?: AnimState; phase?: number; tilt?: number },
   /** the vehicle Anet is driving (shared with friends in online play) */
   vehicle: null as null | { kind: 'jeep'; x: number; y: number; z: number; heading: number },
   /** bumped by something (the party rope): the controller throws Anet this way once */
@@ -38,4 +38,6 @@ export const cameraState = {
   orbit: null as null | { x: number; z: number },
   /** when set, the camera stays inside this round room (the secret grotto) */
   room: null as null | { x: number; z: number; r: number; floor: number; ceil: number },
+  /** indoors (Anet's house): look down from at least this pitch, from no further than dist */
+  indoor: null as null | { pitch: number; dist: number },
 };

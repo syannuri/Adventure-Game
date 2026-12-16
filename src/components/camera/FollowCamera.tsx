@@ -15,6 +15,7 @@ import { getWorldPhysics, segmentHitFraction } from '../../systems/physics';
 import { useGame } from '../../systems/store';
 import { angleDelta, clamp, damp, easeInOut, smoothstep } from '../../utils/math';
 
+const lerpN = (a: number, b: number, t: number) => a + (b - a) * t;
 const tmpTarget = new THREE.Vector3();
 const desired = new THREE.Vector3();
 const lookPoint = new THREE.Vector3();
@@ -23,7 +24,7 @@ const cinePos = new THREE.Vector3();
 
 export function FollowCamera({ introCenter = new THREE.Vector3(0, 1, -2) }: { introCenter?: THREE.Vector3 }) {
   const { camera, gl } = useThree();
-  const st = useRef({ init: false, snapped: false, frames: 0, idle: 0, groundY: 0, groundInit: false, recenter: 0, dist: 6, target: new THREE.Vector3(), look: new THREE.Vector3() });
+  const st = useRef({ init: false, snapped: false, frames: 0, idle: 0, groundY: 0, groundInit: false, recenter: 0, indoorK: 0, dist: 6, target: new THREE.Vector3(), look: new THREE.Vector3() });
 
   // ---- pointer orbit & zoom (attached to the canvas only, so UI buttons never rotate the camera)
   useEffect(() => {
@@ -154,15 +155,19 @@ export function FollowCamera({ introCenter = new THREE.Vector3(0, 1, -2) }: { in
     const wantY = player.grounded ? tmpTarget.y : clamp(s.groundY, tmpTarget.y - 1.3, tmpTarget.y);
     s.target.y += (wantY - s.target.y) * damp(player.grounded ? 6 : 4, dt);
 
-    const cp = Math.cos(cameraState.pitch);
-    let dist = cameraState.distance;
+    // indoors the camera looks down from higher up and stays closer (the house opens like a doll's house)
+    const ind = cameraState.indoor;
+    s.indoorK += ((ind ? 1 : 0) - s.indoorK) * damp(4, dt);
+    const pitch = ind ? Math.max(cameraState.pitch, lerpN(cameraState.pitch, ind.pitch, s.indoorK)) : lerpN(cameraState.pitch, Math.max(cameraState.pitch, 0.62), s.indoorK);
+    const cp = Math.cos(pitch);
+    let dist = ind ? Math.min(cameraState.distance, lerpN(cameraState.distance, ind.dist, s.indoorK)) : cameraState.distance;
     const ox = Math.sin(cameraState.yaw) * cp;
     const oz = Math.cos(cameraState.yaw) * cp;
-    const oy = Math.sin(cameraState.pitch);
+    const oy = Math.sin(pitch);
     // collision with trees / rocks (the colliders are flat circles on the ground, so up high, on
     // the ferris wheel for one, there is nothing to bump into)
     const high = s.target.y - world.height(s.target.x, s.target.z) > 3;
-    const frac = high ? 1 : segmentHitFraction(s.target.x, s.target.z, s.target.x + ox * dist, s.target.z + oz * dist);
+    const frac = high || ind ? 1 : segmentHitFraction(s.target.x, s.target.z, s.target.x + ox * dist, s.target.z + oz * dist);
     // pull in fast when something is in the way, ease back out slowly (no popping past trees)
     const want = dist * frac;
     s.dist = want < s.dist ? s.dist + (want - s.dist) * damp(18, dt) : s.dist + (want - s.dist) * damp(2.5, dt);
