@@ -74,9 +74,24 @@ export type AnimState =
   | 'sleep'
   | 'shower'
   | 'brush'
+  | 'comb'
   | 'bathe';
 
 const S = Math.sin;
+/** smooth 0..1 ramp of x between a and b */
+const sm = (x: number, a: number, b: number) => {
+  const k = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return k * k * (3 - 2 * k);
+};
+
+/** the teeth routine at the mirror (12 s): scrub 0-6, rinse 6-10.5, grin 10.5-12; u = 0..1 in the stage */
+export const BRUSH_CYCLE = 12;
+export function brushStage(t: number): { stage: 'scrub' | 'rinse' | 'grin'; u: number } {
+  const c = t % BRUSH_CYCLE;
+  if (c < 6) return { stage: 'scrub', u: c / 6 };
+  if (c < 10.5) return { stage: 'rinse', u: (c - 6) / 4.5 };
+  return { stage: 'grin', u: (c - 10.5) / 1.5 };
+}
 const C = Math.cos;
 
 export function emptyPose(): Pose {
@@ -651,24 +666,58 @@ export const POSES: Record<AnimState, (t: number, phase: number) => Pose> = {
   },
 
   /**
-   * brushing her teeth at the mirror: the right hand scrubs side to side at her mouth, the left holds
-   * the cup at the basin; every few seconds a big toothy grin at the mirror with a little head tilt
+   * at the mirror, a little routine driven by the ride's clock (`ph`, see brushStage): scrub the teeth
+   * side to side, then rinse (cup up to the mouth, head back to gargle, lean over the basin to spit),
+   * then a big toothy grin at the mirror with a head tilt
    */
-  brush: (t) => {
+  brush: (t, ph) => {
     const p = base(t);
-    const cyc = t % 7;
-    const grin = cyc > 5 ? Math.sin(((cyc - 5) / 2) * Math.PI) : 0;
-    const scrub = S(t * 16) * (1 - grin);
-    p.joints.spine = [0.06, 0, 0];
-    p.joints.neck = [-0.08 + grin * 0.05, S(t * 0.8) * 0.06, grin * 0.18];
-    p.joints.shoulderR = [-1.9 + grin * 0.25, 0, 0.75 + scrub * 0.1];
-    p.joints.elbowR = [-1.95 + grin * 0.4 + scrub * 0.08, 0, 0];
-    p.joints.shoulderL = [-0.55 + grin * 0.25, 0, 0.18];
-    p.joints.elbowL = [-1.05 - grin * 0.6, 0, 0];
+    const st = brushStage(ph);
+    const scrub = st.stage === 'scrub' ? S(t * 16) : 0;
+    const grin = st.stage === 'grin' ? Math.sin(st.u * Math.PI) : 0;
+    const r = st.stage === 'rinse' ? st.u : -1;
+    // rinsing: cup up (0-0.25), gargle with the head back (0.25-0.6), spit over the basin (0.6-0.85)
+    const cup = r < 0 ? 0 : sm(r, 0, 0.12) * (1 - sm(r, 0.22, 0.32));
+    const garg = r < 0 ? 0 : sm(r, 0.22, 0.3) * (1 - sm(r, 0.55, 0.62));
+    const spit = r < 0 ? 0 : sm(r, 0.58, 0.66) * (1 - sm(r, 0.82, 0.95));
+    const brushUp = st.stage === 'scrub' ? 1 : st.stage === 'grin' ? 0.6 : 0;
+    p.joints.spine = [0.06 + spit * 0.35 - garg * 0.08, 0, 0];
+    p.joints.neck = [-0.08 + grin * 0.05 - garg * 0.4 + spit * 0.3 + garg * S(t * 22) * 0.04, S(t * 0.8) * 0.06 * (1 - garg), grin * 0.18];
+    // right hand: the toothbrush at her mouth (resting low on the counter while she rinses)
+    p.joints.shoulderR = [-0.55 + (-1.35 + grin * 0.25) * brushUp, 0, -0.05 + (0.8 + scrub * 0.1) * brushUp];
+    p.joints.elbowR = [-1.0 + (-0.95 + grin * 0.4 + scrub * 0.08) * brushUp, 0, 0];
+    // left hand: on the counter, or the cup at her lips
+    p.joints.shoulderL = [-0.55 - cup * 1.35, 0, 0.18 - cup * 0.95];
+    p.joints.elbowL = [-1.05 - cup * 0.9, 0, 0];
     p.joints.hips = [0, S(t * 2) * 0.05, 0];
-    p.mouth = grin > 0.05 ? 0.4 + grin * 0.6 : 0.35 + Math.abs(scrub) * 0.15;
-    p.squint = grin * 0.8;
-    p.brow = 0.25 + grin * 0.5;
+    p.mouth = st.stage === 'grin' ? 0.4 + grin * 0.6 : st.stage === 'scrub' ? 0.35 + Math.abs(scrub) * 0.15 : garg > 0.3 ? 0.05 : 0.2 + spit * 0.5;
+    p.squint = grin * 0.8 + garg * 0.6;
+    p.brow = 0.25 + grin * 0.5 + garg * 0.3;
+    return p;
+  },
+
+  /**
+   * combing her hair at the mirror: long strokes from the crown down past her shoulder, the head tipped
+   * into each stroke, the other hand smoothing the hair; a little twirl of pride now and then
+   */
+  comb: (t, ph) => {
+    const p = base(t);
+    const c = ph % 9;
+    const proud = c > 7.4 ? Math.sin(((c - 7.4) / 1.6) * Math.PI) : 0;
+    // a stroke: quick up to the crown, slow pull down the hair
+    const k = (c % 1.6) / 1.6;
+    const down = k < 0.25 ? 1 - k / 0.25 : (k - 0.25) / 0.75;
+    const work = 1 - proud;
+    p.joints.neck = [0.05, S(t * 0.7) * 0.05, (0.22 + down * 0.08) * work + proud * 0.12];
+    p.joints.spine = [0.04, -0.06 * work, 0.04 * work];
+    p.joints.shoulderR = [(-3.0 + down * 0.9) * work - 0.4 * proud, 0, (0.1 + down * 0.25) * work - 0.2 * proud];
+    p.joints.elbowR = [(-2.3 + down * 0.4) * work - 0.6 * proud, 0, 0];
+    p.joints.shoulderL = [-0.55 * work - 0.4 * proud, 0, 0.18 * work + 0.2 * proud];
+    p.joints.elbowL = [-1.05 * work - 0.6 * proud, 0, 0];
+    p.joints.hips = [0, proud * 0.35 + S(t * 2) * 0.04, 0];
+    p.mouth = 0.25 + proud * 0.6;
+    p.squint = 0.2 + proud * 0.7;
+    p.brow = 0.3 + proud * 0.4;
     return p;
   },
 

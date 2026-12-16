@@ -70,6 +70,7 @@ import {
   YARD_TREES,
 } from './houseLayout';
 import { house } from './houseState';
+import { BRUSH_CYCLE } from '../../characters/Anett/AnettAnimations';
 
 // ------------------------------------------------------------------ building blocks
 
@@ -2252,7 +2253,7 @@ export function House() {
     const inside = insideHouse(lp.x, lp.z) && ly > -0.5 && ly < 7;
     const floor = ly > F2 - 0.6 ? 2 : 1;
     // the camera looks down on her like a doll's house while she is indoors
-    if (inside) cameraState.indoor = house.act === 'brush' ? { pitch: 0.26, dist: 3.4 } : { pitch: 0.64, dist: 7.2 };
+    if (inside) cameraState.indoor = house.act === 'brush' || house.act === 'comb' ? { pitch: 0.26, dist: 3.4 } : { pitch: 0.64, dist: 7.2 };
     else if (s.wasIn) cameraState.indoor = null;
     s.wasIn = inside;
     grp.current.roof.visible = !inside;
@@ -2311,8 +2312,10 @@ export function House() {
         if (d.position.y < F2 + 0.05) d.position.y = F2 + 2.0;
       }
     // tucked in: the blanket comes up over her while she sleeps
-    mirror.visible = house.act === 'brush';
-    tap.current.visible = house.act === 'brush' && house.t % 7 < 1.6;
+    mirror.visible = house.act === 'brush' || house.act === 'comb';
+    // the tap runs to wet the brush, and again to fill the cup and rinse after spitting
+    const bc = house.t % BRUSH_CYCLE;
+    tap.current.visible = house.act === 'brush' && (bc < 1.2 || (bc > 5.6 && bc < 6.5) || (bc > 9.1 && bc < 9.9));
     blanket.current.position.y = F2 + 0.575 + (house.act === 'bed' ? 0.2 : 0);
   });
 

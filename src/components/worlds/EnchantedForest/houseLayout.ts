@@ -442,7 +442,7 @@ export function nearHome(wx: number, wz: number) {
 
 // ------------------------------------------------------------------ seats and spots (local)
 
-export type SeatKind = 'sofa' | 'dining' | 'desk' | 'bench' | 'bed' | 'shower' | 'tub' | 'brush';
+export type SeatKind = 'sofa' | 'dining' | 'desk' | 'bench' | 'bed' | 'shower' | 'tub' | 'brush' | 'comb';
 export interface Seat {
   id: string;
   kind: SeatKind;
@@ -469,6 +469,7 @@ export const SEATS: Seat[] = [
   { id: 'swing', kind: 'bench', x: 3.3, z: PORCH.z0 + 0.62, y: PORCH.top - 0.08, facing: 0, px: 3.3, pz: PORCH.z0 + 1.4, floor: 1 },
   { id: 'bed', kind: 'bed', x: BED.x, z: BED.z + 0.25, y: F2 + 0.68, facing: 0, px: BED.x, pz: BED.z + 2.0, floor: 2 },
   { id: 'shower', kind: 'shower', x: SHOWER.x - 0.03, z: SHOWER.z, y: F2 + 0.08, facing: 0, px: SHOWER.x + 0.15, pz: SHOWER.z + 1.1, floor: 2 },
-  { id: 'brush', kind: 'brush', x: STEP_STOOL.x, z: STEP_STOOL.z, y: F2 + STEP_STOOL.h, facing: Math.PI, px: VANITY.x, pz: VANITY.z + 1.35, floor: 2 },
+  { id: 'brush', kind: 'brush', x: STEP_STOOL.x, z: STEP_STOOL.z, y: F2 + STEP_STOOL.h, facing: Math.PI, px: VANITY.x - 0.5, pz: VANITY.z + 1.3, floor: 2 },
+  { id: 'comb', kind: 'comb', x: STEP_STOOL.x, z: STEP_STOOL.z, y: F2 + STEP_STOOL.h, facing: Math.PI, px: VANITY.x + 0.5, pz: VANITY.z + 1.3, floor: 2 },
   { id: 'tub', kind: 'tub', x: TUB.x, z: TUB.z - 0.65, y: F2 - 0.38, facing: 0, px: TUB.x - 0.95, pz: TUB.z + 0.4, floor: 2 },
 ];
