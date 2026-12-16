@@ -84,6 +84,9 @@ function sitDown(s: Seat) {
   } else if (s.kind === 'comb') {
     toast('🪮', tr().home.combStart, '💖', 3000);
     audio.sfx('pop', { pitch: 1.5 });
+    // the ribbons & clips panel opens beside the mirror
+    house.wantUp = false;
+    g().setOverlay('hair');
   } else {
     audio.sfx('pop', { pitch: 0.9 });
     if (s.kind === 'sofa' && house.tv) toast('📺', tr().home.tvStart, '😄', 2200);
@@ -102,6 +105,8 @@ function standUp() {
   seat = null;
   house.act = null;
   house.shower = false;
+  house.wantUp = false;
+  if (g().overlay === 'hair') g().setOverlay(null);
   rideAction.current = null;
   player.ride = null;
   const w = toWorld(s.px, s.pz);
@@ -401,7 +406,7 @@ export function HouseLife() {
     const dt = Math.min(raw, 1 / 20);
     house.t += dt;
     // pushing the stick gets her up (after a moment, so the press that sat her down does not)
-    if (house.t > 0.8 && Math.hypot(input.move.x, input.move.y) > 0.5 && !gs.dialogue) {
+    if (house.wantUp || (house.t > 0.8 && Math.hypot(input.move.x, input.move.y) > 0.5 && !gs.dialogue)) {
       standUp();
       return;
     }

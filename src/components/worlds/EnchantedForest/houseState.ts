@@ -8,4 +8,6 @@ export const house = {
   act: null as null | 'sofa' | 'dining' | 'desk' | 'bench' | 'bed' | 'shower' | 'tub' | 'brush' | 'comb',
   /** seconds since she started */
   t: 0,
+  /** the mirror panel asked her to step down (its Done button) */
+  wantUp: false,
 };

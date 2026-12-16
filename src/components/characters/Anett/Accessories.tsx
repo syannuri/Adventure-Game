@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { useEquipped } from './equipped';
 import { cosmetic } from '../../../data/cosmetics';
 import { starShapeGeometry } from '../../gameplay/collectibles/Wand';
+import { hairBow, hairClip, type HairBow, type HairClip } from '../../../data/hairPieces';
 
 /** where an item sits (position, rotation, scale) in the bone it is mounted on */
 export interface Place {
@@ -152,7 +153,7 @@ export function HeadAccessories({ places = ANET }: { places?: Record<HeadItem, P
   return (
     <>
       {head?.id === 'clip-star' && <StarClip color={head.color} at={places['clip-star']} />}
-      {head?.id === 'bow-pink' && <PinkBow color={head.color} at={places['bow-pink']} />}
+      {head?.id === 'bow-pink' && !hairBow(equipped.hairBow) && <PinkBow color={head.color} at={places['bow-pink']} />}
       {head?.id === 'crown-flower' && <FlowerCrown at={places['crown-flower']} />}
       {head?.id === 'hat-acorn' && <AcornCap color={head.color} at={places['hat-acorn']} />}
       {face?.id === 'glasses-heart' && <HeartGlasses color={face.color} at={places['glasses-heart']} />}
@@ -182,5 +183,152 @@ export function BagCharm({ at = ANET.charm }: { at?: Place }) {
         </mesh>
       </group>
     </G>
+  );
+}
+
+// ------------------------------------------------------------------ ribbons and clips from the mirror
+
+/** where the mirror's ribbon and clip sit on Anet (neck bone space): the ribbon high on one side, the clip on the other */
+const HAIR_AT: Record<'bow' | 'clip', Place> = {
+  bow: { p: [0.085, 0.34, -0.07], r: [-0.45, 0.55, -0.35], s: 1.05 },
+  clip: { p: [-0.124, 0.265, 0.035], r: [0, -0.75, 0.35], s: 1.3 },
+};
+
+function dotsTexture(color: string) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d')!;
+  g.fillStyle = color;
+  g.fillRect(0, 0, 64, 64);
+  g.fillStyle = '#ffffff';
+  for (const [x, y] of [
+    [16, 16],
+    [48, 16],
+    [32, 40],
+    [0, 40],
+    [64, 40],
+    [16, 62],
+    [48, 62],
+  ]) {
+    g.beginPath();
+    g.arc(x, y, 7, 0, Math.PI * 2);
+    g.fill();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(3, 2);
+  return t;
+}
+
+/** a big satin ribbon: two puffy loops, a knot and two notched tails */
+function Ribbon({ bow, at }: { bow: HairBow; at: Place }) {
+  const dots = useMemo(() => (bow.dots ? dotsTexture(bow.color) : null), [bow.dots, bow.color]);
+  const loop = useMemo(() => new THREE.MeshStandardMaterial({ color: dots ? '#ffffff' : bow.color, roughness: 0.35, metalness: 0.05, map: dots }), [bow.color, dots]);
+  const tail = useMemo(() => new THREE.MeshStandardMaterial({ color: bow.tail, roughness: 0.4 }), [bow.tail]);
+  return (
+    <G at={at}>
+      {[1, -1].map((s) => (
+        <group key={s}>
+          <mesh position={[0.05 * s, 0.004, 0]} rotation={[0, 0, s * 0.25]} scale={[1.25, 0.95, 0.42]} material={loop}>
+            <sphereGeometry args={[0.042, 16, 12]} />
+          </mesh>
+          <mesh position={[0.035 * s, -0.05, -0.004]} rotation={[0, 0, s * 0.35]} scale={[0.5, 1.3, 0.22]} material={tail}>
+            <sphereGeometry args={[0.035, 10, 8]} />
+          </mesh>
+        </group>
+      ))}
+      <mesh scale={[1, 1.1, 0.8]} material={tail}>
+        <sphereGeometry args={[0.022, 12, 10]} />
+      </mesh>
+    </G>
+  );
+}
+
+function ClipBar() {
+  return (
+    <mesh position={[0, -0.012, -0.012]} rotation={[0, 0, 1.2]}>
+      <boxGeometry args={[0.07, 0.01, 0.007]} />
+      <meshStandardMaterial color="#d9d9e6" metalness={0.5} roughness={0.3} />
+    </mesh>
+  );
+}
+
+/** a hair clip with something sweet on it */
+function Clip({ clip, at }: { clip: HairClip; at: Place }) {
+  const star = useMemo(() => starShapeGeometry(0.03, 0.014, 0.012), []);
+  const heart = useMemo(() => heartShapeGeometry(0.026, 0.012), []);
+  const m = (c: string, glow = 0) => <meshStandardMaterial color={c} emissive={c} emissiveIntensity={glow} roughness={0.35} metalness={0.1} />;
+  return (
+    <G at={at}>
+      <ClipBar />
+      {clip.kind === 'star' && <mesh geometry={star}>{m(clip.color, 0.25)}</mesh>}
+      {clip.kind === 'heart' && <mesh geometry={heart}>{m(clip.color, 0.15)}</mesh>}
+      {clip.kind === 'flower' && (
+        <group>
+          {[0, 1, 2, 3, 4].map((k) => (
+            <mesh key={k} position={[Math.cos((k / 5) * Math.PI * 2) * 0.017, Math.sin((k / 5) * Math.PI * 2) * 0.017, 0]} scale={[1, 1, 0.45]}>
+              <sphereGeometry args={[0.013, 10, 8]} />
+              {m(clip.color)}
+            </mesh>
+          ))}
+          <mesh position={[0, 0, 0.004]} scale={[1, 1, 0.6]}>
+            <sphereGeometry args={[0.01, 10, 8]} />
+            {m('#ffd23f', 0.2)}
+          </mesh>
+        </group>
+      )}
+      {clip.kind === 'butterfly' && (
+        <group>
+          {[1, -1].map((s) => (
+            <group key={s}>
+              <mesh position={[0.018 * s, 0.01, 0]} rotation={[0, 0, s * 0.5]} scale={[1, 1.25, 0.25]}>
+                <sphereGeometry args={[0.016, 10, 8]} />
+                {m(clip.color, 0.1)}
+              </mesh>
+              <mesh position={[0.014 * s, -0.012, 0]} rotation={[0, 0, -s * 0.4]} scale={[0.8, 1, 0.25]}>
+                <sphereGeometry args={[0.012, 10, 8]} />
+                {m('#c9a7ff', 0.1)}
+              </mesh>
+            </group>
+          ))}
+          <mesh scale={[0.35, 1.3, 0.35]}>
+            <sphereGeometry args={[0.012, 8, 6]} />
+            {m('#5a4a7a')}
+          </mesh>
+        </group>
+      )}
+      {clip.kind === 'strawberry' && (
+        <group>
+          <mesh position={[0, -0.004, 0]} scale={[1, 1.15, 0.6]}>
+            <sphereGeometry args={[0.02, 12, 10]} />
+            {m(clip.color)}
+          </mesh>
+          {[-0.008, 0.008, 0].map((x, k) => (
+            <mesh key={k} position={[x, k === 2 ? -0.014 : -0.002, 0.012]}>
+              <sphereGeometry args={[0.0025, 4, 3]} />
+              {m('#ffe27a')}
+            </mesh>
+          ))}
+          <mesh position={[0, 0.019, 0]} scale={[1.3, 0.4, 0.6]}>
+            <sphereGeometry args={[0.012, 8, 6]} />
+            {m('#4caf50')}
+          </mesh>
+        </group>
+      )}
+    </G>
+  );
+}
+
+/** the ribbon and clip Anet picked at the mirror (mount under the HD model's neck bone) */
+export function HairPieces() {
+  const equipped = useEquipped();
+  const bow = hairBow(equipped.hairBow);
+  const clip = hairClip(equipped.hairClip);
+  return (
+    <>
+      {bow && <Ribbon bow={bow} at={HAIR_AT.bow} />}
+      {clip && <Clip clip={clip} at={HAIR_AT.clip} />}
+    </>
   );
 }

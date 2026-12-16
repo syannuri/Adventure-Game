@@ -16,7 +16,7 @@ import { useGLTF } from '@react-three/drei';
 import { DecalGeometry } from 'three/examples/jsm/geometries/DecalGeometry.js';
 import type { AnettRig } from './AnettModel';
 import RIG from './anetRig.json';
-import { HeadAccessories } from './Accessories';
+import { HairPieces, HeadAccessories } from './Accessories';
 import { heroHands } from '../../../systems/heroHands';
 import { useEquipped } from './equipped';
 import { outfitOf, OUTFIT_INDEX, outfitUniforms, patchOutfitShader } from './outfits';
@@ -129,6 +129,7 @@ export function AnettHD({ joints, rightHandItem, onReady, backpack, ownHands }: 
         <>
           <Face joints={joints} mesh={mesh} />
           <HeadAccessories />
+          <HairPieces />
         </>,
         bones.neck,
       )}
