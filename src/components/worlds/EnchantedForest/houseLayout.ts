@@ -257,6 +257,10 @@ export const DESK = { x: -3.0, z: 3.4 };
 export const SHEET_BASKET = { x: -4.4, z: -4.6, px: -4.4, pz: -3.9 };
 export const SHOWER = { x: 3.25, z: -6.3 };
 export const TUB = { x: 9.4, z: -4.2 };
+/** the bathroom vanity (basin + mirror) against the back wall */
+export const VANITY = { x: 5.9, z: -6.65 };
+/** the little step stool in front of it, so Anet can see herself in the mirror */
+export const STEP_STOOL = { x: 5.9, z: -5.98, h: 0.22 };
 export const TENT = { x: 8.6, z: 5.6 };
 export const BALL_PIT = { x: 8.4, z: 1.9 };
 export const TEA = { x: 5.4, z: 3.6 };
@@ -311,6 +315,7 @@ export const FURNITURE: SolidBox[] = [
   b(SHOWER.x, SHOWER.z, 1.25, 1.25, F2, 2.2),
   b(6.2, -0.45, 0.5, 0.9, F2, 0.6),
   b(5.9, -6.65, 1.6, 0.55, F2, 0.9),
+  b(STEP_STOOL.x, STEP_STOOL.z, 0.62, 0.42, F2, STEP_STOOL.h),
   b(9.5, -1.0, 0.45, 0.45, F2, 0.55),
   // ---- playroom: teepee, ball pit, tea table, toy shelf, easel
   b(TENT.x, TENT.z, 1.6, 1.6, F2, 1.8),
@@ -437,7 +442,7 @@ export function nearHome(wx: number, wz: number) {
 
 // ------------------------------------------------------------------ seats and spots (local)
 
-export type SeatKind = 'sofa' | 'dining' | 'desk' | 'bench' | 'bed' | 'shower' | 'tub';
+export type SeatKind = 'sofa' | 'dining' | 'desk' | 'bench' | 'bed' | 'shower' | 'tub' | 'brush';
 export interface Seat {
   id: string;
   kind: SeatKind;
@@ -464,5 +469,6 @@ export const SEATS: Seat[] = [
   { id: 'swing', kind: 'bench', x: 3.3, z: PORCH.z0 + 0.62, y: PORCH.top - 0.08, facing: 0, px: 3.3, pz: PORCH.z0 + 1.4, floor: 1 },
   { id: 'bed', kind: 'bed', x: BED.x, z: BED.z + 0.25, y: F2 + 0.68, facing: 0, px: BED.x, pz: BED.z + 2.0, floor: 2 },
   { id: 'shower', kind: 'shower', x: SHOWER.x - 0.03, z: SHOWER.z, y: F2 + 0.08, facing: 0, px: SHOWER.x + 0.15, pz: SHOWER.z + 1.1, floor: 2 },
+  { id: 'brush', kind: 'brush', x: STEP_STOOL.x, z: STEP_STOOL.z, y: F2 + STEP_STOOL.h, facing: Math.PI, px: VANITY.x, pz: VANITY.z + 1.35, floor: 2 },
   { id: 'tub', kind: 'tub', x: TUB.x, z: TUB.z - 0.65, y: F2 - 0.38, facing: 0, px: TUB.x - 0.95, pz: TUB.z + 0.4, floor: 2 },
 ];

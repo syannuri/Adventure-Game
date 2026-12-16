@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useGame } from '../../../systems/store';
+import { handsActive, heroHands } from '../../../systems/heroHands';
 import { cameraState, player } from '../../../systems/playerState';
 import { input } from '../../../systems/input';
 import { registerInteractable, rideAction } from '../../gameplay/interaction/interactions';
@@ -61,7 +62,9 @@ function sitDown(s: Seat) {
   // the camera swings round: behind her at the sofa/desk/bath, in front of her (a little to the side)
   // where a wall or the kitchen counter would be behind her
   const front = s.kind === 'bed' || s.kind === 'bench' || s.kind === 'dining';
-  cameraState.yaw = toWorldHeading(s.facing) + (front ? 0.55 : Math.PI);
+  // at the mirror: from behind, over her shoulder, so her reflection shows beside her
+  cameraState.yaw = toWorldHeading(s.facing) + (front ? 0.55 : s.kind === 'brush' ? Math.PI - 0.45 : Math.PI);
+  if (s.kind === 'brush') cameraState.pitch = 0.26;
   if (s.kind === 'bench') cameraState.pitch = Math.min(cameraState.pitch, 0.22);
   if (s.kind === 'bed') {
     before = currentOutfit();
@@ -74,12 +77,15 @@ function sitDown(s: Seat) {
     if (s.kind === 'shower') house.shower = true;
     toast(s.kind === 'shower' ? '🚿' : '🛁', s.kind === 'shower' ? tr().home.showerStart : tr().home.tubStart, '🫧', 3000);
     audio.sfx('splash', { volume: 0.6 });
+  } else if (s.kind === 'brush') {
+    toast('🪥', tr().home.brushStart, '🫧', 3000);
+    audio.sfx('pop', { pitch: 1.3 });
   } else {
     audio.sfx('pop', { pitch: 0.9 });
     if (s.kind === 'sofa' && house.tv) toast('📺', tr().home.tvStart, '😄', 2200);
   }
   rideAction.current = {
-    label: () => (s.kind === 'bed' ? tr().home.wakeUp : s.kind === 'shower' || s.kind === 'tub' ? tr().home.getOut : tr().home.standUp),
+    label: () => (s.kind === 'bed' ? tr().home.wakeUp : s.kind === 'brush' ? tr().home.brushStop : s.kind === 'shower' || s.kind === 'tub' ? tr().home.getOut : tr().home.standUp),
     verb: 'touch',
     onPress: standUp,
   };
@@ -110,8 +116,55 @@ function standUp() {
       spawnBurst(w.x, y + 1, w.z, '#bfe8ff', 14, { speed: 1.2, up: 1.5, life: 0.8 });
     }
     if (before && before !== 'handuk') wearOutfit(before);
+  } else if (s.kind === 'brush' && t > 2.5) {
+    toast('😁', tr().home.brushDone, '✨', 2600);
+    spawnBurst(w.x, y + 1.1, w.z, '#fff7c2', 16, { speed: 1.3, up: 1.4, life: 0.8 });
+    audio.sfx('star', { pitch: 1.4 });
+    saveHome({ brushed: (g().save.home?.brushed ?? 0) + 1 });
   }
   before = null;
+}
+
+/** the toothbrush in her right hand while she brushes, bristles at her mouth */
+function Toothbrush() {
+  const ref = useRef<THREE.Group>(null!);
+  const v = useMemo(() => ({ a: new THREE.Vector3(), c: new THREE.Vector3() }), []);
+  useFrame(() => {
+    const on = house.act === 'brush';
+    ref.current.visible = on;
+    if (!on) return;
+    const fw = player.facing;
+    if (handsActive()) heroHands.R!.getWorldPosition(v.a);
+    else v.a.set(player.position.x, player.position.y + 1.0, player.position.z);
+    ref.current.position.copy(v.a);
+    // the brush lies level, pointing from her fist sideways across to the middle of her mouth
+    const fx = Math.sin(fw);
+    const fz = Math.cos(fw);
+    let dx = player.position.x - v.a.x;
+    let dz = player.position.z - v.a.z;
+    const along = dx * fx + dz * fz;
+    dx -= along * fx;
+    dz -= along * fz;
+    const n = Math.hypot(dx, dz) || 1;
+    v.c.set(v.a.x + (dx / n) * 0.1 + fx * 0.03, v.a.y + 0.01, v.a.z + (dz / n) * 0.1 + fz * 0.03);
+    ref.current.lookAt(v.c);
+  });
+  return (
+    <group ref={ref} visible={false}>
+      <mesh position={[0, 0, 0.05]} rotation-x={Math.PI / 2}>
+        <cylinderGeometry args={[0.011, 0.013, 0.17, 8]} />
+        <meshStandardMaterial color="#ff6b9a" roughness={0.4} />
+      </mesh>
+      <mesh position={[0, 0.016, 0.12]}>
+        <boxGeometry args={[0.02, 0.022, 0.045]} />
+        <meshStandardMaterial color="#ffffff" roughness={0.8} />
+      </mesh>
+      <mesh position={[0, 0.03, 0.12]}>
+        <boxGeometry args={[0.022, 0.012, 0.04]} />
+        <meshStandardMaterial color="#9be3f8" roughness={0.6} />
+      </mesh>
+    </group>
+  );
 }
 
 /** "Zzz" over the bed while she sleeps */
@@ -292,10 +345,31 @@ export function HouseLife() {
       return;
     }
     const w = toWorld(seat.x, seat.z);
-    const pose = seat.kind === 'bed' ? 'sleep' : seat.kind === 'shower' ? 'shower' : seat.kind === 'tub' ? 'bathe' : seat.kind === 'sofa' && house.tv ? 'watch' : 'sitChair';
+    const pose = seat.kind === 'bed' ? 'sleep' : seat.kind === 'shower' ? 'shower' : seat.kind === 'brush' ? 'brush' : seat.kind === 'tub' ? 'bathe' : seat.kind === 'sofa' && house.tv ? 'watch' : 'sitChair';
     player.ride = { x: w.x, y: HOME_Y + seat.y, z: w.z, facing: toWorldHeading(seat.facing), pose, tilt: seat.kind === 'bed' ? -Math.PI / 2 : undefined };
     if (seat.kind === 'shower' && Math.random() < dt * 4) spawnBurst(w.x, HOME_Y + seat.y + 1.5, w.z, '#ffffff', 2, { speed: 0.5, up: 0.6, life: 0.6 });
+    if (seat.kind === 'brush') {
+      // keep the view over her shoulder so her reflection stays in the mirror (unless the player looks round)
+      if (performance.now() - input.lastLookTime > 1500) {
+        const want = toWorldHeading(seat.facing) + Math.PI - 0.45;
+        const d = Math.atan2(Math.sin(want - cameraState.yaw), Math.cos(want - cameraState.yaw));
+        cameraState.yaw += d * Math.min(1, dt * 3);
+        cameraState.pitch += (0.26 - cameraState.pitch) * Math.min(1, dt * 3);
+      }
+      // a little foam at her mouth while she scrubs, a twinkle when she grins at the mirror
+      const c = house.t % 7;
+      const fw = toWorldHeading(seat.facing);
+      const mx = w.x + Math.sin(fw) * 0.12;
+      const mz = w.z + Math.cos(fw) * 0.12;
+      if (c < 5 && Math.random() < dt * 5) spawnBurst(mx, HOME_Y + seat.y + 1.02, mz, '#ffffff', 1, { speed: 0.25, up: 0.3, life: 0.5 });
+      if (c > 5.4 && c < 5.4 + dt * 1.01) spawnBurst(mx, HOME_Y + seat.y + 1.05, mz, '#fff7c2', 8, { speed: 0.8, up: 0.6, life: 0.6 });
+    }
     if (seat.kind === 'tub' && Math.random() < dt * 2) spawnBurst(w.x, HOME_Y + F2 + 0.6, w.z + 0.3, '#ffffff', 2, { speed: 0.4, up: 0.8, life: 0.8 });
   });
-  return <Zzz />;
+  return (
+    <>
+      <Zzz />
+      <Toothbrush />
+    </>
+  );
 }

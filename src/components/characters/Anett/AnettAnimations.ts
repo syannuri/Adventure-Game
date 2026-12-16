@@ -73,6 +73,7 @@ export type AnimState =
   | 'watch'
   | 'sleep'
   | 'shower'
+  | 'brush'
   | 'bathe';
 
 const S = Math.sin;
@@ -646,6 +647,28 @@ export const POSES: Record<AnimState, (t: number, phase: number) => Pose> = {
     p.mouth = 0.45 + S(t * 6) * 0.35;
     p.squint = 0.8;
     p.brow = 0.5;
+    return p;
+  },
+
+  /**
+   * brushing her teeth at the mirror: the right hand scrubs side to side at her mouth, the left holds
+   * the cup at the basin; every few seconds a big toothy grin at the mirror with a little head tilt
+   */
+  brush: (t) => {
+    const p = base(t);
+    const cyc = t % 7;
+    const grin = cyc > 5 ? Math.sin(((cyc - 5) / 2) * Math.PI) : 0;
+    const scrub = S(t * 16) * (1 - grin);
+    p.joints.spine = [0.06, 0, 0];
+    p.joints.neck = [-0.08 + grin * 0.05, S(t * 0.8) * 0.06, grin * 0.18];
+    p.joints.shoulderR = [-1.9 + grin * 0.25, 0, 0.75 + scrub * 0.1];
+    p.joints.elbowR = [-1.95 + grin * 0.4 + scrub * 0.08, 0, 0];
+    p.joints.shoulderL = [-0.55 + grin * 0.25, 0, 0.18];
+    p.joints.elbowL = [-1.05 - grin * 0.6, 0, 0];
+    p.joints.hips = [0, S(t * 2) * 0.05, 0];
+    p.mouth = grin > 0.05 ? 0.4 + grin * 0.6 : 0.35 + Math.abs(scrub) * 0.15;
+    p.squint = grin * 0.8;
+    p.brow = 0.25 + grin * 0.5;
     return p;
   },
 
