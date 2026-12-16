@@ -11,6 +11,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { mergeColored, type Piece } from '../../../utils/mergeColored';
 import { mulberry32 } from '../../../utils/math';
 import { cameraState, player } from '../../../systems/playerState';
@@ -54,6 +55,8 @@ import {
   TENT,
   toLocal,
   TUB,
+  VANITY,
+  STEP_STOOL,
   TV,
   VEG,
   WALL_H,
@@ -1663,21 +1666,24 @@ function build() {
     rbox(g2, 1.66, 0.05, 0.6, 0.02, WHITE, vx, F2 + 0.86, vz);
     cyl(g2, 0.22, 0.13, 0.14, WHITE, vx, F2 + 0.91, vz + 0.04, 24);
     cyl(g2, 0.19, 0.19, 0.005, '#bfe4ff', vx, F2 + 1.045, vz + 0.04, 24);
-    stick(g2, vx, F2 + 0.91, vz - 0.22, vx, F2 + 1.22, vz - 0.22, 0.035, GOLD);
-    stick(g2, vx, F2 + 1.22, vz - 0.22, vx, F2 + 1.18, vz - 0.07, 0.03, GOLD);
-    for (const sd of [-1, 1]) ball(g2, 0.035, GOLD, vx + sd * 0.12, F2 + 0.94, vz - 0.22);
+    stick(g2, vx, F2 + 0.91, vz - 0.16, vx, F2 + 1.17, vz - 0.16, 0.035, GOLD);
+    stick(g2, vx, F2 + 1.17, vz - 0.16, vx, F2 + 1.13, vz - 0.04, 0.03, GOLD);
+    for (const sd of [-1, 1]) ball(g2, 0.035, GOLD, vx + sd * 0.12, F2 + 0.94, vz - 0.16);
     // mirror: an arched white frame with round bulbs
-    rbox(bw, 1.06, 0.95, 0.04, 0.02, WHITE, vx, F2 + 1.3, -HD + 0.12);
-    bw.push({ geo: cylGeo(1, 1, 32), color: WHITE, pos: [vx, F2 + 2.25, -HD + 0.12], scale: [0.53, 0.04, 0.3], rot: [Math.PI / 2, 0, 0] });
-    rbox(bw, 0.94, 0.85, 0.02, 0.01, '#e8f7ff', vx, F2 + 1.35, -HD + 0.14);
-    bw.push({ geo: cylGeo(1, 1, 32), color: '#e8f7ff', pos: [vx, F2 + 2.2, -HD + 0.14], scale: [0.47, 0.02, 0.24], rot: [Math.PI / 2, 0, 0] });
-    for (let k = 0; k < 9; k++) {
-      const a = (k / 8) * Math.PI;
-      const x = k === 0 || k === 8 ? vx + Math.cos(a) * 0.53 : vx + Math.cos(a) * 0.53;
-      const y = F2 + 1.45 + Math.sin(a) * 0.78;
-      ball(bw, 0.04, '#fff3c4', x, k === 0 || k === 8 ? F2 + 1.45 : y, -HD + 0.17);
+    rbox(bw, 1.06, 0.95, 0.04, 0.02, WHITE, vx, F2 + 1.18, -HD + 0.12);
+    bw.push({ geo: cylGeo(1, 1, 32), color: WHITE, pos: [vx, F2 + 2.13, -HD + 0.12], scale: [0.53, 0.04, 0.3], rot: [Math.PI / 2, 0, 0] });
+    rbox(bw, 0.94, 0.85, 0.02, 0.01, '#e8f7ff', vx, F2 + 1.23, -HD + 0.14);
+    bw.push({ geo: cylGeo(1, 1, 32), color: '#e8f7ff', pos: [vx, F2 + 2.08, -HD + 0.14], scale: [0.47, 0.02, 0.24], rot: [Math.PI / 2, 0, 0] });
+    // round bulbs up both sides and over the arch
+    for (const sd of [-1, 1]) for (let k = 0; k < 4; k++) ball(bw, 0.04, '#fff3c4', vx + sd * 0.53, F2 + 1.3 + k * 0.26, -HD + 0.17);
+    for (let k = 1; k < 6; k++) {
+      const a = (k / 6) * Math.PI;
+      ball(bw, 0.04, '#fff3c4', vx + Math.cos(a) * 0.53, F2 + 2.13 + Math.sin(a) * 0.3, -HD + 0.17);
     }
-    for (const sd of [-1, 1]) ball(bw, 0.04, '#fff3c4', vx + sd * 0.53, F2 + 1.75, -HD + 0.17);
+    // a little pink step stool (with a star) to stand on at the basin
+    rbox(g2, 0.62, 0.05, 0.42, 0.02, '#ff8fb1', STEP_STOOL.x, F2 + STEP_STOOL.h - 0.05, STEP_STOOL.z);
+    for (const sd of [-1, 1]) rbox(g2, 0.05, STEP_STOOL.h - 0.05, 0.38, 0.015, '#ff6b9a', STEP_STOOL.x + sd * 0.27, F2, STEP_STOOL.z);
+    box(g2, 0.1, 0.1, 0.01, '#ffd34d', STEP_STOOL.x, F2 + 0.07, STEP_STOOL.z + 0.19, 0, 0, Math.PI / 4);
     // a cup of toothbrushes, a pump bottle, a little soap dish and a fluffy hand towel
     cyl(g2, 0.05, 0.04, 0.12, '#ff8fb1', vx - 0.55, F2 + 0.885, vz - 0.1, 12);
     for (const [k, c] of [
@@ -2204,6 +2210,14 @@ export function House() {
     for (const r of ROOM_IDS) roomMats[r].color.set(walls?.[r] ?? DEFAULT_WALLS[r]);
   }, [walls, roomMats]);
   const sheetMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#ff8fb1', roughness: 0.9, map: quiltTex(), side: THREE.DoubleSide }), []);
+  // the bathroom mirror really reflects (only while she stands at it brushing her teeth)
+  const mirror = useMemo(() => {
+    const m = new Reflector(new THREE.PlaneGeometry(0.9, 0.82), { textureWidth: 512, textureHeight: 512, color: 0xdfe9ee });
+    m.visible = false;
+    return m;
+  }, []);
+  useEffect(() => () => mirror.dispose(), [mirror]);
+  const tap = useRef<THREE.Mesh>(null!);
   const quilt = useMemo(() => {
     const geo = quiltGeo(1.17, 1.03, -0.98, 0.3);
     const fold = new RoundedBoxGeometry(2.4, 0.06, 0.34, 3, 0.028);
@@ -2238,7 +2252,7 @@ export function House() {
     const inside = insideHouse(lp.x, lp.z) && ly > -0.5 && ly < 7;
     const floor = ly > F2 - 0.6 ? 2 : 1;
     // the camera looks down on her like a doll's house while she is indoors
-    if (inside) cameraState.indoor = { pitch: 0.64, dist: 7.2 };
+    if (inside) cameraState.indoor = house.act === 'brush' ? { pitch: 0.26, dist: 3.4 } : { pitch: 0.64, dist: 7.2 };
     else if (s.wasIn) cameraState.indoor = null;
     s.wasIn = inside;
     grp.current.roof.visible = !inside;
@@ -2297,6 +2311,8 @@ export function House() {
         if (d.position.y < F2 + 0.05) d.position.y = F2 + 2.0;
       }
     // tucked in: the blanket comes up over her while she sleeps
+    mirror.visible = house.act === 'brush';
+    tap.current.visible = house.act === 'brush' && house.t % 7 < 1.6;
     blanket.current.position.y = F2 + 0.575 + (house.act === 'bed' ? 0.2 : 0);
   });
 
@@ -2425,6 +2441,12 @@ export function House() {
         <mesh position={[3.4, F2 + 1.0, 6.14]} rotation={[0.12, Math.PI, 0]}>
           <planeGeometry args={[0.7, 0.6]} />
           <meshStandardMaterial map={pics.drawing} roughness={0.7} side={THREE.DoubleSide} />
+        </mesh>
+        {/* the bathroom mirror (a live reflection while brushing) and the running tap */}
+        <primitive object={mirror} position={[VANITY.x, F2 + 1.655, -HD + 0.162]} />
+        <mesh ref={tap} position={[VANITY.x, F2 + 1.08, VANITY.z - 0.04]} visible={false}>
+          <cylinderGeometry args={[0.012, 0.016, 0.07, 8]} />
+          <meshStandardMaterial color="#bfe8ff" transparent opacity={0.7} roughness={0.05} />
         </mesh>
         {/* the shower's glass walls */}
         <mesh position={[SHOWER.x - 0.3, F2 + 1.1, SHOWER.z + 0.62]} material={data.glass}>

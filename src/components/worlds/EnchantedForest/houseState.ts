@@ -5,7 +5,7 @@ export const house = {
   /** the shower is running */
   shower: false,
   /** what Anet is doing: the seat / spot id kind she is using, or null */
-  act: null as null | 'sofa' | 'dining' | 'desk' | 'bench' | 'bed' | 'shower' | 'tub',
+  act: null as null | 'sofa' | 'dining' | 'desk' | 'bench' | 'bed' | 'shower' | 'tub' | 'brush',
   /** seconds since she started */
   t: 0,
 };
