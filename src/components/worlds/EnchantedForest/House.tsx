@@ -10,6 +10,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeColored, type Piece } from '../../../utils/mergeColored';
 import { mulberry32 } from '../../../utils/math';
 import { cameraState, player } from '../../../systems/playerState';
@@ -99,6 +100,53 @@ function stick(p: Bucket, ax: number, ay: number, az: number, bx: number, by: nu
   p.push({ geo: BOX, color, pos: [(ax + bx) / 2, (ay + by) / 2, (az + bz) / 2], scale: [t, len, t], rot: [e.x, e.y, e.z] });
 }
 
+const rbs = new Map<string, THREE.BufferGeometry>();
+/** a box with rounded edges (r: corner radius) */
+function rbox(p: Bucket, w: number, h: number, d: number, r: number, color: string, x: number, y: number, z: number, ry = 0, rx = 0, rz = 0) {
+  const k = `${w.toFixed(3)}|${h.toFixed(3)}|${d.toFixed(3)}|${r.toFixed(3)}`;
+  let g = rbs.get(k);
+  if (!g) rbs.set(k, (g = new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2, h / 2, d / 2) * 0.98)));
+  p.push({ geo: g, color, pos: [x, y + h / 2, z], scale: 1, rot: [rx, ry, rz] });
+}
+/** a lying cylinder (a roll, a bar) centred at x, y, z along the x or z axis */
+function roll(p: Bucket, r: number, len: number, color: string, x: number, y: number, z: number, axis: 'x' | 'z', seg = 14) {
+  p.push({ geo: cylGeo(1, 1, seg), color, pos: [x, y, z], scale: [r, len, r], rot: axis === 'x' ? [0, 0, Math.PI / 2] : [Math.PI / 2, 0, 0] });
+}
+
+/**
+ * A gathered piece of cloth hanging from a (top) to b (bottom): w0 wide at the top, w1 at the bottom,
+ * rippled in soft pleats.
+ */
+function drape(p: Bucket, ax: number, ay: number, az: number, bx: number, by: number, bz: number, w0: number, w1: number, color: string) {
+  const g = new THREE.PlaneGeometry(1, 1, 10, 8);
+  const pos = g.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < pos.count; i++) {
+    const u = pos.getX(i) + 0.5; // 0..1 across
+    const v = pos.getY(i) + 0.5; // 0 bottom .. 1 top
+    const w = w1 + (w0 - w1) * v;
+    pos.setXYZ(i, (u - 0.5) * w, v - 1, Math.sin(u * Math.PI * 5) * 0.035 * (1 - v * 0.7));
+  }
+  g.computeVertexNormals();
+  const v = new THREE.Vector3(ax - bx, ay - by, az - bz);
+  const len = v.length();
+  g.scale(1, len, 1);
+  g.translate(0, len, 0);
+  const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.normalize());
+  const e = new THREE.Euler().setFromQuaternion(q);
+  // double-sided by hand: a second copy turned round
+  p.push({ geo: g, color, pos: [bx, by, bz], scale: 1, rot: [e.x, e.y, e.z] });
+  const back = g.clone();
+  const ix = back.index!;
+  for (let i = 0; i < ix.count; i += 3) {
+    const a = ix.getX(i);
+    ix.setX(i, ix.getX(i + 1));
+    ix.setX(i + 1, a);
+  }
+  const nm = back.attributes.normal as THREE.BufferAttribute;
+  for (let i = 0; i < nm.count; i++) nm.setXYZ(i, -nm.getX(i), -nm.getY(i), -nm.getZ(i));
+  p.push({ geo: back, color, pos: [bx, by, bz], scale: 1, rot: [e.x, e.y, e.z] });
+}
+
 function canvasTex(w: number, h: number, draw: (g: CanvasRenderingContext2D, w: number, h: number) => void) {
   const c = document.createElement('canvas');
   c.width = w;
@@ -110,6 +158,96 @@ function canvasTex(w: number, h: number, draw: (g: CanvasRenderingContext2D, w: 
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   return t;
 }
+/** a patchwork quilt in soft whites and greys (tinted by the chosen sheet colour), hearts, stars and stitching */
+function quiltTex() {
+  return canvasTex(512, 512, (g, w, h) => {
+    const n = 6;
+    const c = w / n;
+    const tones = ['#ffffff', '#f1f1f1', '#e4e4e4', '#fafafa', '#d9d9d9'];
+    for (let i = 0; i < n; i++)
+      for (let j = 0; j < n; j++) {
+        g.fillStyle = tones[(i * 3 + j * 2) % tones.length];
+        g.fillRect(i * c, j * c, c, c);
+        const cx = i * c + c / 2;
+        const cy = j * c + c / 2;
+        const k = (i + j * 2) % 4;
+        g.fillStyle = k === 0 ? '#c8c8c8' : '#ffffff';
+        if (k === 0 || k === 2) {
+          // a heart
+          g.beginPath();
+          g.moveTo(cx, cy + c * 0.22);
+          g.bezierCurveTo(cx - c * 0.36, cy - c * 0.02, cx - c * 0.16, cy - c * 0.3, cx, cy - c * 0.1);
+          g.bezierCurveTo(cx + c * 0.16, cy - c * 0.3, cx + c * 0.36, cy - c * 0.02, cx, cy + c * 0.22);
+          g.fill();
+        } else if (k === 1) {
+          // a star
+          g.beginPath();
+          for (let m = 0; m < 10; m++) {
+            const r = m % 2 ? c * 0.1 : c * 0.24;
+            const a = (m / 10) * Math.PI * 2 - Math.PI / 2;
+            g.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+          }
+          g.fill();
+        } else {
+          // polka dots
+          g.fillStyle = '#cfcfcf';
+          for (let m = 0; m < 4; m++) for (let q = 0; q < 4; q++) {
+            g.beginPath();
+            g.arc(i * c + (m + 0.5) * c / 4, j * c + (q + 0.5) * c / 4, c * 0.03, 0, Math.PI * 2);
+            g.fill();
+          }
+        }
+      }
+    // stitching between the patches
+    g.strokeStyle = '#a8a8a8';
+    g.lineWidth = 2;
+    g.setLineDash([7, 6]);
+    for (let i = 0; i <= n; i++) {
+      g.beginPath();
+      g.moveTo(i * c + 4, 0);
+      g.lineTo(i * c + 4, h);
+      g.moveTo(0, i * c + 4);
+      g.lineTo(w, i * c + 4);
+      g.stroke();
+    }
+  });
+}
+
+/**
+ * The quilt as a soft draped sheet: flat on the mattress (half-width mw, foot edge at fz), with the
+ * overhang falling down the sides and the foot in gentle folds, little puffs between the stitches.
+ */
+function quiltGeo(mw: number, fz: number, z0: number, drop: number) {
+  const w = mw * 2 + drop * 2;
+  const d = fz - z0 + drop * 0.8;
+  const g = new THREE.PlaneGeometry(w, d, 36, 30);
+  g.rotateX(-Math.PI / 2);
+  g.translate(0, 0, z0 + d / 2);
+  const pos = g.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < pos.count; i++) {
+    let x = pos.getX(i);
+    let z = pos.getZ(i);
+    const ox = Math.max(0, Math.abs(x) - mw);
+    const oz = Math.max(0, z - fz);
+    let y = 0;
+    if (ox > 0) {
+      x = Math.sign(x) * (mw + 0.03 + ox * 0.12) + Math.sin(z * 9) * 0.025 * (ox / drop);
+      y -= ox;
+    }
+    if (oz > 0) {
+      z = fz + 0.02 + oz * 0.06 + Math.sin(x * 8) * 0.02 * (oz / drop);
+      y -= oz;
+    }
+    if (ox === 0 && oz === 0) {
+      // quilted puffs on top, and a soft rumple
+      y += 0.018 * Math.abs(Math.sin(x * 9) * Math.sin(z * 9)) + 0.012 * Math.sin(x * 2.3 + z * 1.7);
+    }
+    pos.setXYZ(i, x, Math.max(y, -drop), z);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
 /** a copy of a tiling texture repeated rx x ry times */
 function rep(t: THREE.Texture, rx: number, ry: number) {
   const c = t.clone();
@@ -532,6 +670,29 @@ function build() {
         onWall(bucket, (s0 + e0) / 2, e0 - s0, y0, y1 - y0, s.side * (WT / 2 + 0.012), 0.01, WHITE);
         if (Math.abs(y0 - base) < 0.01) onWall(walls[i], (s0 + e0) / 2, e0 - s0, base, 0.12, s.side * (WT / 2 + 0.025), 0.03, WHITE);
         if (Math.abs(y1 - (w.y + w.h)) < 0.01 && w.floor === 2) onWall(walls[i], (s0 + e0) / 2, e0 - s0, y1 - 0.1, 0.1, s.side * (WT / 2 + 0.03), 0.05, CREAM);
+        if (s.room === 'bath') {
+          // glossy tiles halfway up the bathroom walls (right up high in the shower corner), with a blue border
+          const tr = mulberry32(i * 31 + 7);
+          const TC = ['#ffffff', '#eef8ff', '#ffffff', '#dff1fd', '#ffffff', '#c9e8fb'];
+          const cuts = s.wall === 's2' ? [[s0, Math.min(e0, 3.95), 2.2], [Math.max(s0, 3.95), e0, 1.2]] : s.wall === 'i2K' ? [[s0, Math.min(e0, -5.6), 2.2], [Math.max(s0, -5.6), e0, 1.2]] : [[s0, e0, 1.2]];
+          for (const [c0, c1, top] of cuts) {
+            if (c1 - c0 < 0.05) continue;
+            const ty0 = Math.max(y0, base + 0.12);
+            const ty1 = Math.min(y1, base + top);
+            if (ty1 - ty0 < 0.05) continue;
+            onWall(walls[i], (c0 + c1) / 2, c1 - c0, ty0, ty1 - ty0, s.side * (WT / 2 + 0.024), 0.008, '#c4d6e2');
+            const cols = Math.max(1, Math.round((c1 - c0) / 0.25));
+            const rows = Math.max(1, Math.round((ty1 - ty0) / 0.2));
+            const cw = (c1 - c0) / cols;
+            const rh = (ty1 - ty0) / rows;
+            for (let r = 0; r < rows; r++)
+              for (let c = 0; c < cols; c++)
+                onWall(walls[i], c0 + (c + 0.5) * cw, cw - 0.018, ty0 + r * rh + 0.009, rh - 0.018, s.side * (WT / 2 + 0.032), 0.012, TC[Math.floor(tr() * TC.length)]);
+            if (ty1 > y1 - 0.01) continue;
+            onWall(walls[i], (c0 + c1) / 2, c1 - c0, ty1 - 0.005, 0.07, s.side * (WT / 2 + 0.036), 0.024, '#7cc8f2');
+            onWall(walls[i], (c0 + c1) / 2, c1 - c0, ty1 + 0.065, 0.025, s.side * (WT / 2 + 0.04), 0.03, WHITE);
+          }
+        }
       }
     }
   });
@@ -856,18 +1017,54 @@ function build() {
     const sz = SOFA.z;
     const S = '#7a5fd0';
     const SL = '#9b84ea';
-    box(g1, 3.8, 0.3, 1.0, S, sx, F1 + 0.05, sz);
-    box(g1, 3.8, 0.65, 0.28, S, sx, F1 + 0.3, sz + 0.4);
-    box(g1, 1.0, 0.3, 1.3, S, sx - 2.35, F1 + 0.05, sz - 0.65);
-    box(g1, 0.28, 0.65, 2.3, S, sx - 2.75, F1 + 0.3, sz - 0.3);
-    box(g1, 0.25, 0.55, 1.0, S, sx + 2.02, F1 + 0.05, sz);
-    for (const x of [sx - 1.85, sx + 1.85]) for (const z of [sz - 0.4, sz + 0.4]) cyl(g1, 0.04, 0.03, 0.08, WOOD_D, x, F1, z, 6);
-    for (const x of [sx - 1.3, sx, sx + 1.3]) box(g1, 1.15, 0.13, 0.85, SL, x, F1 + 0.35, sz - 0.1);
-    box(g1, 0.9, 0.13, 1.2, SL, sx - 2.35, F1 + 0.35, sz - 0.7);
-    for (const x of [sx - 1.3, sx, sx + 1.3]) box(g1, 1.0, 0.45, 0.14, SL, x, F1 + 0.48, sz + 0.23, 0, -0.12);
-    ball(g1, 0.2, '#ffd34d', sx - 1.5, F1 + 0.75, sz + 0.12, 0.75);
-    ball(g1, 0.2, '#ff8fb1', sx + 1.55, F1 + 0.75, sz + 0.12, 0.75);
-    box(g1, 0.9, 0.04, 0.6, '#ffe0ec', sx - 2.5, F1 + 0.95, sz + 0.25, 0, 0.1); // a throw over the back
+    const SD = '#6a50bd';
+    // the frame: a soft rounded base, a deep back and rolled arms, on little wooden feet
+    rbox(g1, 3.8, 0.3, 1.0, 0.07, S, sx, F1 + 0.08, sz);
+    rbox(g1, 1.0, 0.3, 1.3, 0.07, S, sx - 2.35, F1 + 0.08, sz - 0.65);
+    rbox(g1, 3.9, 0.62, 0.28, 0.11, S, sx - 0.05, F1 + 0.32, sz + 0.39);
+    rbox(g1, 0.28, 0.62, 2.35, 0.11, S, sx - 2.74, F1 + 0.32, sz - 0.3);
+    rbox(g1, 0.26, 0.38, 1.0, 0.08, S, sx + 2.0, F1 + 0.12, sz);
+    roll(g1, 0.16, 1.02, S, sx + 2.0, F1 + 0.5, sz, 'z');
+    for (const z of [sz - 0.5, sz + 0.5]) cyl(g1, 0.1, 0.1, 0.02, SD, sx + 2.0, F1 + 0.42, z, 14, [Math.PI / 2, 0, 0]);
+    roll(g1, 0.15, 3.9, SD, sx - 0.05, F1 + 0.94, sz + 0.42, 'x');
+    roll(g1, 0.15, 2.35, SD, sx - 2.74, F1 + 0.94, sz - 0.3, 'z');
+    // piping along the base
+    box(g1, 3.82, 0.025, 0.025, SD, sx, F1 + 0.37, sz - 0.5);
+    box(g1, 1.02, 0.025, 0.025, SD, sx - 2.35, F1 + 0.37, sz - 1.3);
+    for (const [x, z] of [
+      [sx - 1.85, sz - 0.42],
+      [sx + 1.85, sz - 0.42],
+      [sx - 1.85, sz + 0.42],
+      [sx + 1.85, sz + 0.42],
+      [sx - 2.8, sz - 1.25],
+      [sx - 1.9, sz - 1.25],
+    ])
+      cyl(g1, 0.045, 0.03, 0.09, WOOD_D, x, F1, z, 8);
+    // seat cushions (puffy, with a seam), the chaise cushion
+    for (const x of [sx - 1.25, sx, sx + 1.25]) {
+      rbox(g1, 1.2, 0.17, 0.86, 0.075, SL, x, F1 + 0.36, sz - 0.08);
+      box(g1, 1.1, 0.012, 0.012, '#b7a6f2', x, F1 + 0.53, sz - 0.5);
+    }
+    rbox(g1, 0.94, 0.17, 1.24, 0.075, SL, sx - 2.35, F1 + 0.36, sz - 0.68);
+    // back cushions with tufting buttons
+    for (const x of [sx - 1.25, sx, sx + 1.25]) {
+      rbox(g1, 1.16, 0.5, 0.22, 0.1, SL, x, F1 + 0.5, sz + 0.2, 0, -0.14);
+      for (const dx of [-0.32, 0, 0.32]) ball(g1, 0.025, SD, x + dx, F1 + 0.76, sz + 0.07);
+    }
+    for (const z of [sz - 1.0, sz + 0.05]) {
+      rbox(g1, 0.22, 0.5, 1.0, 0.1, SL, sx - 2.53, F1 + 0.5, z, 0, 0, 0.14);
+      for (const dz of [-0.3, 0, 0.3]) ball(g1, 0.025, SD, sx - 2.41, F1 + 0.76, z + dz);
+    }
+    // throw pillows: a yellow star one, a pink one, a round mint bolster
+    rbox(g1, 0.44, 0.44, 0.14, 0.07, '#ffd34d', sx - 1.75, F1 + 0.52, sz + 0.02, 0.5, -0.25);
+    rbox(g1, 0.44, 0.44, 0.14, 0.07, '#ff8fb1', sx + 1.7, F1 + 0.52, sz + 0.02, -0.4, -0.25);
+    for (const dx of [-0.1, 0.1]) ball(g1, 0.05, '#ffffff', sx + 1.7 + dx * 0.9, F1 + 0.77, sz - 0.07, 1, 1);
+    ball(g1, 0.04, '#ffffff', sx + 1.7, F1 + 0.7, sz - 0.08);
+    roll(g1, 0.12, 0.5, '#7bc8a4', sx - 2.35, F1 + 0.65, sz - 1.15, 'x');
+    // a knitted throw folded over the chaise, with a fringe
+    rbox(g1, 0.98, 0.035, 0.62, 0.015, '#ffe0ec', sx - 2.33, F1 + 0.53, sz - 0.55);
+    for (let k = 0; k < 6; k++) box(g1, 0.9, 0.01, 0.012, '#ffc4dc', sx - 2.33, F1 + 0.566, sz - 0.8 + k * 0.1);
+    for (let k = 0; k < 12; k++) box(g1, 0.015, 0.08, 0.015, '#ffc4dc', sx - 2.8 + k * 0.085, F1 + 0.47, sz - 0.86);
     // coffee table
     const tz = sz - 1.6;
     box(g1, 1.8, 0.07, 0.9, TRIM, sx, F1 + 0.48, tz);
@@ -1141,30 +1338,86 @@ function build() {
   {
     const bx = BED.x;
     const bz = BED.z;
-    box(g2, 2.4, 0.35, 3.1, '#e8c39a', bx, F2, bz);
-    box(g2, 2.5, 1.25, 0.15, WOOD, bx, F2, bz - 1.55);
-    box(g2, 2.1, 0.6, 0.04, '#ffb8d0', bx, F2 + 0.55, bz - 1.47);
-    box(g2, 2.5, 0.65, 0.12, WOOD, bx, F2, bz + 1.58);
-    for (const x of [bx - 1.2, bx + 1.2]) {
-      ball(g2, 0.1, '#ffd34d', x, F2 + 1.32, bz - 1.52);
-      ball(g2, 0.08, '#ffd34d', x, F2 + 0.72, bz + 1.58);
+    const BW = '#e8c39a';
+    // turned legs, a rounded frame, a pleated pink skirt under the mattress
+    for (const x of [bx - 1.12, bx + 1.12]) for (const z of [bz - 1.45, bz + 1.45]) cyl(g2, 0.06, 0.045, 0.12, WOOD_D, x, F2, z, 10);
+    rbox(g2, 2.4, 0.22, 3.1, 0.05, BW, bx, F2 + 0.1, bz);
+    for (let k = 0; k < 26; k++) {
+      const z = bz - 1.45 + k * 0.118;
+      for (const sd of [-1, 1]) box(g2, 0.03, 0.2, 0.1, k % 2 ? '#ffd6e6' : '#ffc4dc', bx + sd * (1.215 + (k % 2) * 0.012), F2 + 0.14, z);
     }
-    box(g2, 2.3, 0.22, 3.0, WHITE, bx, F2 + 0.35, bz);
-    box(g2, 0.85, 0.18, 0.45, WHITE, bx - 0.45, F2 + 0.57, bz - 1.1);
-    box(g2, 0.85, 0.18, 0.45, WHITE, bx + 0.45, F2 + 0.57, bz - 1.1);
-    ball(g2, 0.14, '#ffd34d', bx + 0.15, F2 + 0.82, bz - 1.25, 0.5); // a little star cushion
-    // teddy bear
-    ball(g2, 0.18, '#c98c4f', bx + 1.0, F2 + 0.75, bz - 1.0);
-    ball(g2, 0.13, '#c98c4f', bx + 1.0, F2 + 1.0, bz - 0.98);
-    for (const sd of [-1, 1]) ball(g2, 0.05, '#c98c4f', bx + 1.0 + sd * 0.1, F2 + 1.11, bz - 0.98);
-    ball(g2, 0.05, '#f2d1a8', bx + 1.0, F2 + 0.98, bz - 0.86);
-    box(g2, 0.2, 0.06, 0.04, '#ff6b9a', bx + 1.0, F2 + 0.86, bz - 0.86);
-    // the canopy: a crown on the wall and drapes falling to the bed head
-    box(g2, 1.4, 0.18, 0.4, '#ffd34d', bx, F2 + 2.55, -HD + 0.3);
-    for (const k of [-0.5, 0, 0.5]) ball(g2, 0.07, '#ff8fb1', bx + k, F2 + 2.78, -HD + 0.32);
+    for (let k = 0; k < 20; k++) box(g2, 0.1, 0.2, 0.03, k % 2 ? '#ffd6e6' : '#ffc4dc', bx - 1.14 + k * 0.12, F2 + 0.14, bz + 1.535 + (k % 2) * 0.012);
+    // a thick rounded mattress with a stitched edge
+    rbox(g2, 2.3, 0.25, 3.0, 0.08, WHITE, bx, F2 + 0.32, bz);
+    for (const y of [F2 + 0.36, F2 + 0.53]) {
+      box(g2, 2.24, 0.012, 0.012, '#dfe6f0', bx, y, bz + 1.5);
+      for (const sd of [-1, 1]) box(g2, 0.012, 0.012, 2.94, '#dfe6f0', bx + sd * 1.15, y, bz);
+    }
+    // the headboard: an arch with a padded, buttoned pink panel and a little heart at the top
+    rbox(g2, 2.5, 1.0, 0.14, 0.04, WOOD, bx, F2, bz - 1.57);
+    g2.push({ geo: cylGeo(1, 1, 40), color: WOOD, pos: [bx, F2 + 1.0, bz - 1.57], scale: [1.25, 0.14, 0.5], rot: [Math.PI / 2, 0, 0] });
+    rbox(g2, 2.06, 0.7, 0.08, 0.04, '#ffb8d0', bx, F2 + 0.4, bz - 1.49);
+    g2.push({ geo: cylGeo(1, 1, 40), color: '#ffb8d0', pos: [bx, F2 + 1.08, bz - 1.49], scale: [1.03, 0.08, 0.38], rot: [Math.PI / 2, 0, 0] });
+    for (let r = 0; r < 3; r++)
+      for (let c = 0; c < 6 - (r === 2 ? 2 : 0); c++) {
+        const x = bx - 0.8 + c * 0.32 + (r % 2) * 0.16 + (r === 2 ? 0.32 : 0);
+        ball(g2, 0.025, '#e88aab', x, F2 + 0.65 + r * 0.25, bz - 1.44);
+      }
+    ball(g2, 0.09, '#ff6b9a', bx - 0.05, F2 + 1.48, bz - 1.5);
+    ball(g2, 0.09, '#ff6b9a', bx + 0.05, F2 + 1.48, bz - 1.5);
+    box(g2, 0.13, 0.13, 0.06, '#ff6b9a', bx, F2 + 1.36, bz - 1.5, 0, 0, Math.PI / 4);
+    // the footboard with posts and gold knobs; head posts too
+    rbox(g2, 2.5, 0.5, 0.12, 0.04, WOOD, bx, F2 + 0.05, bz + 1.58);
+    rbox(g2, 2.1, 0.3, 0.05, 0.02, '#ffb8d0', bx, F2 + 0.15, bz + 1.63);
     for (const sd of [-1, 1]) {
-      box(g2, 0.06, 2.2, 0.6, '#ffc4dc', bx + sd * 1.15, F2 + 0.35, -HD + 0.4, 0, 0, sd * 0.12);
-      box(g2, 0.5, 0.06, 0.5, '#ffc4dc', bx + sd * 0.75, F2 + 2.45, -HD + 0.4, 0, 0, sd * 0.5);
+      cyl(g2, 0.06, 0.06, 0.72, WOOD, bx + sd * 1.22, F2, bz + 1.58, 12);
+      ball(g2, 0.085, '#ffd34d', bx + sd * 1.22, F2 + 0.78, bz + 1.58);
+      cyl(g2, 0.06, 0.06, 1.3, WOOD, bx + sd * 1.22, F2, bz - 1.57, 12);
+      ball(g2, 0.095, '#ffd34d', bx + sd * 1.22, F2 + 1.38, bz - 1.57);
+    }
+    // pillows in frilly cases, a little cushion, a sleeping mask, a book under the pillow
+    for (const sd of [-1, 1]) {
+      rbox(g2, 0.86, 0.2, 0.5, 0.09, WHITE, bx + sd * 0.46, F2 + 0.55, bz - 1.13, 0, -0.35);
+      box(g2, 0.9, 0.035, 0.02, '#ffb8d0', bx + sd * 0.46, F2 + 0.64, bz - 0.88);
+    }
+    rbox(g2, 0.36, 0.06, 0.14, 0.03, '#c3a6ff', bx - 0.5, F2 + 0.75, bz - 1.07, 0.2, -0.35);
+    // teddy bear (sitting up by the pillows) and a little bunny
+    {
+      const tx = bx + 0.95;
+      const tz = bz - 0.95;
+      ball(g2, 0.17, '#c98c4f', tx, F2 + 0.75, tz, 1.05);
+      ball(g2, 0.09, '#f2d1a8', tx, F2 + 0.74, tz + 0.12);
+      ball(g2, 0.13, '#c98c4f', tx, F2 + 1.0, tz + 0.02);
+      for (const sd of [-1, 1]) {
+        ball(g2, 0.05, '#c98c4f', tx + sd * 0.1, F2 + 1.11, tz);
+        ball(g2, 0.06, '#c98c4f', tx + sd * 0.17, F2 + 0.78, tz + 0.06);
+        ball(g2, 0.065, '#c98c4f', tx + sd * 0.09, F2 + 0.63, tz + 0.14, 0.8);
+        ball(g2, 0.016, '#222222', tx + sd * 0.045, F2 + 1.03, tz + 0.13);
+      }
+      ball(g2, 0.05, '#f2d1a8', tx, F2 + 0.98, tz + 0.12);
+      ball(g2, 0.018, '#222222', tx, F2 + 0.99, tz + 0.17);
+      box(g2, 0.22, 0.05, 0.04, '#ff6b9a', tx, F2 + 0.88, tz + 0.1);
+      const kx = bx - 0.95;
+      ball(g2, 0.13, '#ffffff', kx, F2 + 0.72, tz);
+      ball(g2, 0.1, '#ffffff', kx, F2 + 0.92, tz + 0.02);
+      for (const sd of [-1, 1]) {
+        box(g2, 0.04, 0.18, 0.06, '#ffffff', kx + sd * 0.045, F2 + 1.0, tz, 0, 0, sd * 0.15);
+        box(g2, 0.02, 0.12, 0.03, '#ffb8d0', kx + sd * 0.045, F2 + 1.03, tz + 0.025, 0, 0, sd * 0.15);
+        ball(g2, 0.014, '#222222', kx + sd * 0.035, F2 + 0.94, tz + 0.1);
+      }
+      ball(g2, 0.015, '#ff8fb1', kx, F2 + 0.92, tz + 0.11);
+    }
+    // the canopy: a gold crown on the wall, gathered drapes falling to the head posts, tied with bows
+    g2.push({ geo: cylGeo(1, 1, 24), color: '#ffd34d', pos: [bx, F2 + 2.62, -HD + 0.12], scale: [0.62, 0.3, 0.18], rot: [Math.PI / 2, 0, 0] });
+    for (const k of [-0.42, -0.14, 0.14, 0.42]) {
+      cyl(g2, 0.0, 0.05, 0.14, '#ffd34d', bx + k, F2 + 2.75, -HD + 0.28, 6);
+      ball(g2, 0.035, '#ff8fb1', bx + k, F2 + 2.92, -HD + 0.28);
+    }
+    for (const sd of [-1, 1]) {
+      drape(g2, bx + sd * 0.3, F2 + 2.62, -HD + 0.3, bx + sd * 1.3, F2 + 1.2, bz - 1.42, 0.12, 0.62, '#ffd6e6');
+      drape(g2, bx + sd * 1.3, F2 + 1.2, bz - 1.42, bx + sd * 1.32, F2 + 0.05, bz - 1.4, 0.5, 0.75, '#ffd6e6');
+      ball(g2, 0.06, '#ff6b9a', bx + sd * 1.33, F2 + 1.2, bz - 1.36);
+      for (const t of [-1, 1]) box(g2, 0.14, 0.08, 0.03, '#ff6b9a', bx + sd * 1.33 + t * 0.09, F2 + 1.2, bz - 1.35, 0, 0, t * 0.4);
     }
     // bedside tables + lamps + a clock + a book
     for (const sd of [-1, 1]) {
@@ -1296,77 +1549,180 @@ function build() {
   cyl(g2, 0.01, 0.01, 0.5, '#555555', -1.0, F2 + 2.5, -1.5, 4);
   ball(g2, 0.22, '#fff3c4', -1.0, F2 + 2.45, -1.5);
 
-  // ---- bathroom: tub with bubbles and a duck, shower, toilet, vanity + mirror, towels, shelf
+  // ---- bathroom: a clawfoot tub with bubbles, a glass shower, toilet, vanity + mirror, towels, shelves
+  const GOLD = '#f2c04d';
+  const bw = wallDecor[wallById('s2')];
   {
     const tx = TUB.x;
     const tz = TUB.z;
-    box(g2, 0.95, 0.6, 1.85, WHITE, tx, F2, tz);
-    box(g2, 1.0, 0.06, 1.9, '#e8f4fb', tx, F2 + 0.58, tz);
-    for (let k = 0; k < 4; k++) cyl(g2, 0.04, 0.05, 0.1, '#ffd34d', tx + (k < 2 ? -0.38 : 0.38), F2 - 0.08, tz + (k % 2 ? -0.8 : 0.8), 6);
-    for (let i = 0; i < 12; i++) ball(g2, 0.1 + (i % 3) * 0.025, WHITE, tx - 0.25 + (i % 3) * 0.25, F2 + 0.56, tz - 0.75 + Math.floor(i / 3) * 0.33);
-    ball(g2, 0.08, '#ffd34d', tx - 0.15, F2 + 0.6, tz + 0.6);
-    ball(g2, 0.05, '#ffd34d', tx - 0.15, F2 + 0.69, tz + 0.66);
-    box(g2, 0.05, 0.02, 0.06, '#ff8f3b', tx - 0.15, F2 + 0.68, tz + 0.73);
-    stick(g2, tx, F2 + 0.6, tz - 0.88, tx, F2 + 0.95, tz - 0.88, 0.04, '#aaaaaa');
-    stick(g2, tx, F2 + 0.95, tz - 0.88, tx, F2 + 0.92, tz - 0.7, 0.035, '#aaaaaa');
-    // shelf of bath toys over the tub, and the bath mat beside it
-    box(g2, 0.25, 0.04, 1.0, WHITE, HW - 0.2, F2 + 1.4, tz);
-    for (let i = 0; i < 3; i++) ball(g2, 0.06, ['#ff8fb1', '#ffd34d', '#69db7c'][i], HW - 0.22, F2 + 1.5, tz - 0.3 + i * 0.3);
+    // a hollow tub: rounded sides on golden claw feet, a rolled rim, pink outside
+    rbox(g2, 0.95, 0.1, 1.85, 0.05, WHITE, tx, F2 + 0.14, tz);
+    for (const sd of [-1, 1]) {
+      rbox(g2, 0.08, 0.5, 1.85, 0.04, '#ffd6e6', tx + sd * 0.435, F2 + 0.14, tz);
+      rbox(g2, 0.95, 0.5, 0.08, 0.04, '#ffd6e6', tx, F2 + 0.14, tz + sd * 0.885);
+      rbox(g2, 0.012, 0.44, 1.7, 0.005, WHITE, tx + sd * 0.39, F2 + 0.2, tz);
+      rbox(g2, 0.8, 0.44, 0.012, 0.005, WHITE, tx, F2 + 0.2, tz + sd * 0.84);
+      roll(g2, 0.04, 1.9, WHITE, tx + sd * 0.45, F2 + 0.65, tz, 'z');
+      roll(g2, 0.04, 0.95, WHITE, tx, F2 + 0.65, tz + sd * 0.9, 'x');
+    }
+    for (const x of [tx - 0.34, tx + 0.34])
+      for (const z of [tz - 0.74, tz + 0.74]) {
+        cyl(g2, 0.035, 0.05, 0.12, GOLD, x, F2 + 0.04, z, 8);
+        ball(g2, 0.055, GOLD, x + Math.sign(x - tx) * 0.03, F2 + 0.04, z + Math.sign(z - tz) * 0.03, 0.6);
+      }
+    // bubbles heaped up, and a rubber duck family
+    const br = mulberry32(51);
+    for (let i = 0; i < 22; i++) ball(g2, 0.07 + br() * 0.07, WHITE, tx - 0.3 + br() * 0.6, F2 + 0.55 + br() * 0.05, tz - 0.2 + br() * 0.95);
+    for (const [k, dz] of [
+      [1, 0.55],
+      [0.6, 0.35],
+    ] as const) {
+      ball(g2, 0.08 * k, '#ffd34d', tx - 0.18, F2 + 0.58, tz + dz, 0.8);
+      ball(g2, 0.05 * k, '#ffd34d', tx - 0.18, F2 + 0.58 + 0.08 * k, tz + dz - 0.04 * k);
+      box(g2, 0.04 * k, 0.015, 0.05 * k, '#ff8f3b', tx - 0.18, F2 + 0.58 + 0.07 * k, tz + dz - 0.1 * k);
+    }
+    // a golden faucet and two cross handles at the head end
+    stick(g2, tx, F2 + 0.6, tz - 0.92, tx, F2 + 1.0, tz - 0.92, 0.045, GOLD);
+    roll(g2, 0.025, 0.25, GOLD, tx, F2 + 1.0, tz - 0.81, 'z');
+    cyl(g2, 0.03, 0.02, 0.06, GOLD, tx, F2 + 0.92, tz - 0.69, 8);
+    for (const sd of [-1, 1]) {
+      cyl(g2, 0.02, 0.02, 0.12, GOLD, tx + sd * 0.18, F2 + 0.66, tz - 0.92, 6);
+      box(g2, 0.12, 0.02, 0.02, GOLD, tx + sd * 0.18, F2 + 0.78, tz - 0.92);
+      box(g2, 0.02, 0.02, 0.12, GOLD, tx + sd * 0.18, F2 + 0.78, tz - 0.92);
+      ball(g2, 0.022, sd < 0 ? '#ff6b6b' : '#4dabf7', tx + sd * 0.18, F2 + 0.8, tz - 0.92);
+    }
+    // a wooden caddy across the tub with a sponge, soap and a little bottle
+    rbox(g2, 1.06, 0.03, 0.22, 0.012, '#d9a066', tx, F2 + 0.69, tz + 0.25);
+    rbox(g2, 0.16, 0.07, 0.1, 0.03, '#ffd34d', tx - 0.26, F2 + 0.72, tz + 0.25);
+    rbox(g2, 0.1, 0.04, 0.07, 0.02, '#ff8fb1', tx + 0.02, F2 + 0.72, tz + 0.25);
+    cyl(g2, 0.035, 0.035, 0.13, '#c3a6ff', tx + 0.25, F2 + 0.72, tz + 0.25, 10);
+    ball(g2, 0.02, WHITE, tx + 0.25, F2 + 0.87, tz + 0.25);
+    // a shelf of bath toys and candles above the tub
+    rbox(g2, 0.25, 0.04, 1.2, 0.015, WHITE, HW - 0.21, F2 + 1.4, tz);
+    for (let i = 0; i < 3; i++) ball(g2, 0.06, ['#ff8fb1', '#ffd34d', '#69db7c'][i], HW - 0.22, F2 + 1.5, tz - 0.4 + i * 0.3);
+    for (const z of [tz + 0.35, tz + 0.5]) {
+      cyl(g2, 0.035, 0.035, 0.09, '#fff3c4', HW - 0.22, F2 + 1.44, z, 10);
+      ball(g2, 0.012, '#ffb347', HW - 0.22, F2 + 1.55, z, 1.6);
+    }
   }
   {
     const sx = SHOWER.x;
     const sz = SHOWER.z;
-    box(g2, 1.2, 0.06, 1.2, '#dceaf2', sx, F2, sz);
-    cyl(g2, 0.015, 0.015, 2.1, '#aaaaaa', sx - 0.57, F2, -HD + 0.14, 6);
-    box(g2, 0.5, 0.03, 0.03, '#aaaaaa', sx - 0.32, F2 + 2.08, -HD + 0.14);
-    cyl(g2, 0.16, 0.16, 0.04, '#aaaaaa', sx - 0.03, F2 + 2.06, sz);
-    box(g2, 0.03, 0.3, 0.03, '#aaaaaa', sx - 0.03, F2 + 2.08, sz - 0.3);
-    box(g2, 0.03, 0.03, 0.3, '#aaaaaa', sx - 0.03, F2 + 2.36, sz - 0.45);
-    box(g2, 0.25, 0.04, 0.12, '#aaaaaa', sx - 0.45, F2 + 1.1, -HD + 0.14);
-    cyl(g2, 0.04, 0.04, 0.16, '#ff8fb1', sx - 0.5, F2 + 1.12, -HD + 0.14, 8);
-    cyl(g2, 0.04, 0.04, 0.12, '#69db7c', sx - 0.38, F2 + 1.12, -HD + 0.14, 8);
+    // a tiled tray with a drain, golden frames on the glass, a big rain head, a niche with bottles
+    rbox(g2, 1.24, 0.08, 1.24, 0.03, '#dceaf2', sx, F2, sz);
+    rbox(g2, 1.1, 0.012, 1.1, 0.004, '#eef6fb', sx, F2 + 0.075, sz);
+    cyl(g2, 0.06, 0.06, 0.006, '#9aa5ad', sx, F2 + 0.087, sz, 12);
+    stick(g2, sx - 0.65, F2 + 2.2, sz + 0.62, sx + 0.05, F2 + 2.2, sz + 0.62, 0.03, GOLD);
+    stick(g2, sx + 0.05, F2 + 0.05, sz + 0.62, sx + 0.05, F2 + 2.2, sz + 0.62, 0.03, GOLD);
+    stick(g2, sx + 0.62, F2 + 2.2, sz - 0.6, sx + 0.62, F2 + 2.2, sz + 0.6, 0.03, GOLD);
+    stick(g2, sx + 0.62, F2 + 0.05, sz + 0.6, sx + 0.62, F2 + 2.2, sz + 0.6, 0.03, GOLD);
+    cyl(g2, 0.015, 0.015, 0.6, GOLD, sx + 0.03, F2 + 1.0, sz + 0.62, 8, [Math.PI / 2, 0, 0]); // a handle
+    cyl(bw, 0.018, 0.018, 2.2, GOLD, sx - 0.57, F2, -HD + 0.14, 8);
+    stick(bw, sx - 0.57, F2 + 2.2, -HD + 0.14, sx - 0.03, F2 + 2.2, sz - 0.1, 0.03, GOLD);
+    cyl(g2, 0.22, 0.2, 0.04, GOLD, sx - 0.03, F2 + 2.15, sz, 24);
+    cyl(g2, 0.19, 0.19, 0.008, '#d9d9d9', sx - 0.03, F2 + 2.145, sz, 24);
+    // the mixer and a hand shower on its hose
+    cyl(bw, 0.07, 0.07, 0.03, GOLD, sx - 0.57, F2 + 1.0, -HD + 0.16, 16, [Math.PI / 2, 0, 0]);
+    box(bw, 0.03, 0.12, 0.04, GOLD, sx - 0.57, F2 + 1.02, -HD + 0.19, 0, 0, 0.5);
+    cyl(bw, 0.035, 0.025, 0.2, GOLD, sx - 0.38, F2 + 1.25, -HD + 0.16, 10);
+    // the niche: a little recessed white shelf with shampoo and a sponge
+    rbox(bw, 0.5, 0.03, 0.13, 0.01, WHITE, sx - 0.05, F2 + 1.15, -HD + 0.16);
+    cyl(bw, 0.04, 0.04, 0.17, '#ff8fb1', sx - 0.2, F2 + 1.18, -HD + 0.16, 10);
+    cyl(bw, 0.015, 0.015, 0.04, WHITE, sx - 0.2, F2 + 1.35, -HD + 0.16, 6);
+    cyl(bw, 0.04, 0.04, 0.13, '#69db7c', sx - 0.08, F2 + 1.18, -HD + 0.16, 10);
+    rbox(bw, 0.12, 0.07, 0.08, 0.03, '#ffd34d', sx + 0.08, F2 + 1.18, -HD + 0.16);
   }
   // toilet against the bath | playroom wall
   {
     const tx = 6.2;
-    box(g2, 0.42, 0.4, 0.5, WHITE, tx, F2, -0.62);
-    box(g2, 0.5, 0.6, 0.2, WHITE, tx, F2 + 0.2, -0.17);
-    cyl(g2, 0.24, 0.22, 0.08, WHITE, tx, F2 + 0.4, -0.65);
-    box(g2, 0.42, 0.04, 0.5, '#9be3f8', tx, F2 + 0.47, -0.62);
-    box(g2, 0.12, 0.04, 0.04, '#aaaaaa', tx + 0.15, F2 + 0.8, -0.2);
-    cyl(g2, 0.06, 0.06, 0.12, WHITE, tx + 0.55, F2 + 0.7, -0.12, 10, [0, 0, Math.PI / 2]);
+    const tz = -0.65;
+    cyl(g2, 0.13, 0.17, 0.3, WHITE, tx, F2, tz + 0.02, 18);
+    ball(g2, 0.26, WHITE, tx, F2 + 0.3, tz - 0.02, 0.42, 0.85);
+    g2.push({ geo: new THREE.TorusGeometry(0.19, 0.045, 8, 22), color: '#9be3f8', pos: [tx, F2 + 0.43, tz - 0.02], scale: [0.95, 1.18, 1], rot: [Math.PI / 2, 0, 0] });
+    g2.push({ geo: cylGeo(1, 1, 22), color: '#b8ecfb', pos: [tx, F2 + 0.75, tz + 0.37], scale: [0.21, 0.04, 0.24], rot: [-1.45, 0, 0] }); // lid, up
+    rbox(g2, 0.5, 0.5, 0.2, 0.06, WHITE, tx, F2 + 0.4, -0.17);
+    rbox(g2, 0.54, 0.05, 0.23, 0.02, WHITE, tx, F2 + 0.9, -0.17);
+    cyl(g2, 0.035, 0.035, 0.02, GOLD, tx, F2 + 0.95, -0.17, 12);
+    // a toilet-roll holder and a little brush
+    stick(g2, tx + 0.48, F2 + 0.7, -0.1, tx + 0.48, F2 + 0.7, -0.25, 0.02, GOLD);
+    cyl(g2, 0.06, 0.06, 0.12, WHITE, tx + 0.55, F2 + 0.7, -0.2, 12, [0, 0, Math.PI / 2]);
+    cyl(g2, 0.06, 0.05, 0.14, '#c3a6ff', tx - 0.45, F2, -0.25, 10);
+    cyl(g2, 0.012, 0.012, 0.18, GOLD, tx - 0.45, F2 + 0.14, -0.25, 6);
   }
-  // vanity with a basin, mirror, toothbrushes; a towel rail with towels; the laundry basket
+  // vanity: a cabinet with drawers, a bowl basin, a golden tap, a mirror ringed with bulbs
   {
     const vx = 5.9;
     const vz = -6.65;
-    box(g2, 1.6, 0.85, 0.55, '#7cc8f2', vx, F2, vz);
-    box(g2, 1.64, 0.05, 0.59, WHITE, vx, F2 + 0.85, vz);
+    for (const x of [vx - 0.72, vx + 0.72]) for (const z of [vz - 0.2, vz + 0.2]) cyl(g2, 0.025, 0.02, 0.1, GOLD, x, F2, z, 8);
+    rbox(g2, 1.6, 0.76, 0.55, 0.04, '#7cc8f2', vx, F2 + 0.1, vz);
     for (const x of [vx - 0.4, vx + 0.4]) {
-      box(g2, 0.72, 0.68, 0.02, '#9fd8f7', x, F2 + 0.1, vz + 0.28);
-      ball(g2, 0.03, WHITE, x, F2 + 0.6, vz + 0.3);
+      rbox(g2, 0.72, 0.3, 0.03, 0.012, '#9fd8f7', x, F2 + 0.18, vz + 0.275);
+      rbox(g2, 0.72, 0.3, 0.03, 0.012, '#9fd8f7', x, F2 + 0.52, vz + 0.275);
+      for (const y of [F2 + 0.33, F2 + 0.67]) box(g2, 0.16, 0.025, 0.03, GOLD, x, y, vz + 0.3);
     }
-    cyl(g2, 0.25, 0.18, 0.12, WHITE, vx, F2 + 0.88, vz + 0.02);
-    stick(g2, vx, F2 + 0.9, vz - 0.22, vx, F2 + 1.1, vz - 0.22, 0.035, '#aaaaaa');
-    box(g2, 1.0, 0.9, 0.03, '#e8f7ff', vx, F2 + 1.3, -HD + 0.12);
-    box(g2, 1.12, 1.02, 0.02, '#7cc8f2', vx, F2 + 1.24, -HD + 0.1);
-    cyl(g2, 0.05, 0.04, 0.12, '#ff8fb1', vx - 0.55, F2 + 0.88, vz - 0.1, 8);
+    rbox(g2, 1.66, 0.05, 0.6, 0.02, WHITE, vx, F2 + 0.86, vz);
+    cyl(g2, 0.22, 0.13, 0.14, WHITE, vx, F2 + 0.91, vz + 0.04, 24);
+    cyl(g2, 0.19, 0.19, 0.005, '#bfe4ff', vx, F2 + 1.045, vz + 0.04, 24);
+    stick(g2, vx, F2 + 0.91, vz - 0.22, vx, F2 + 1.22, vz - 0.22, 0.035, GOLD);
+    stick(g2, vx, F2 + 1.22, vz - 0.22, vx, F2 + 1.18, vz - 0.07, 0.03, GOLD);
+    for (const sd of [-1, 1]) ball(g2, 0.035, GOLD, vx + sd * 0.12, F2 + 0.94, vz - 0.22);
+    // mirror: an arched white frame with round bulbs
+    rbox(bw, 1.06, 0.95, 0.04, 0.02, WHITE, vx, F2 + 1.3, -HD + 0.12);
+    bw.push({ geo: cylGeo(1, 1, 32), color: WHITE, pos: [vx, F2 + 2.25, -HD + 0.12], scale: [0.53, 0.04, 0.3], rot: [Math.PI / 2, 0, 0] });
+    rbox(bw, 0.94, 0.85, 0.02, 0.01, '#e8f7ff', vx, F2 + 1.35, -HD + 0.14);
+    bw.push({ geo: cylGeo(1, 1, 32), color: '#e8f7ff', pos: [vx, F2 + 2.2, -HD + 0.14], scale: [0.47, 0.02, 0.24], rot: [Math.PI / 2, 0, 0] });
+    for (let k = 0; k < 9; k++) {
+      const a = (k / 8) * Math.PI;
+      const x = k === 0 || k === 8 ? vx + Math.cos(a) * 0.53 : vx + Math.cos(a) * 0.53;
+      const y = F2 + 1.45 + Math.sin(a) * 0.78;
+      ball(bw, 0.04, '#fff3c4', x, k === 0 || k === 8 ? F2 + 1.45 : y, -HD + 0.17);
+    }
+    for (const sd of [-1, 1]) ball(bw, 0.04, '#fff3c4', vx + sd * 0.53, F2 + 1.75, -HD + 0.17);
+    // a cup of toothbrushes, a pump bottle, a little soap dish and a fluffy hand towel
+    cyl(g2, 0.05, 0.04, 0.12, '#ff8fb1', vx - 0.55, F2 + 0.885, vz - 0.1, 12);
     for (const [k, c] of [
       [-0.02, '#4dabf7'],
       [0.02, '#ff6b9a'],
     ] as const)
       box(g2, 0.015, 0.18, 0.015, c, vx - 0.55 + k, F2 + 0.95, vz - 0.1, 0, 0, k * 6);
-    cyl(g2, 0.04, 0.04, 0.15, '#69db7c', vx + 0.6, F2 + 0.88, vz - 0.1, 8);
+    cyl(g2, 0.04, 0.045, 0.14, '#69db7c', vx + 0.55, F2 + 0.885, vz - 0.12, 12);
+    box(g2, 0.015, 0.05, 0.015, WHITE, vx + 0.55, F2 + 1.025, vz - 0.12);
+    box(g2, 0.06, 0.012, 0.015, WHITE, vx + 0.575, F2 + 1.07, vz - 0.12);
+    cyl(g2, 0.07, 0.06, 0.02, WHITE, vx + 0.55, F2 + 0.885, vz + 0.12, 14);
+    rbox(g2, 0.08, 0.03, 0.05, 0.015, '#ffd6e6', vx + 0.55, F2 + 0.905, vz + 0.12);
+    stick(g2, vx - 0.9, F2 + 0.75, vz - 0.2, vx - 0.9, F2 + 0.75, vz + 0.2, 0.02, GOLD);
+    rbox(g2, 0.04, 0.4, 0.3, 0.015, '#ffd6e6', vx - 0.9, F2 + 0.4, vz);
   }
-  box(g2, 0.04, 0.04, 1.0, '#aaaaaa', HW - 0.15, F2 + 1.3, -1.8);
-  box(g2, 0.06, 0.75, 0.42, '#ff8fb1', HW - 0.15, F2 + 0.6, -2.05);
-  box(g2, 0.06, 0.6, 0.38, '#8fb6ff', HW - 0.17, F2 + 0.75, -1.55);
-  cyl(g2, 0.22, 0.2, 0.55, '#e8c39a', 9.5, F2, -1.0, 12);
-  box(g2, 0.3, 0.1, 0.2, '#ffd34d', 9.5, F2 + 0.52, -1.0, 0.5);
-  // a little plant and a stool
-  cyl(g2, 0.12, 0.1, 0.25, '#ffffff', 4.5, F2, -6.7);
-  ball(g2, 0.2, '#5bbf63', 4.5, F2 + 0.4, -6.7);
-  cyl(g2, 0.2, 0.2, 0.3, '#ffd34d', 7.8, F2, -5.8, 14);
+  // a golden towel ladder with fluffy striped towels, the wicker laundry basket
+  for (const z of [-2.3, -1.3]) stick(g2, HW - 0.18, F2, z, HW - 0.12, F2 + 1.6, z, 0.035, GOLD);
+  for (let k = 0; k < 4; k++) stick(g2, HW - 0.17 + k * 0.012, F2 + 0.35 + k * 0.38, -2.3, HW - 0.17 + k * 0.012, F2 + 0.35 + k * 0.38, -1.3, 0.025, GOLD);
+  rbox(g2, 0.07, 0.75, 0.42, 0.03, '#ff8fb1', HW - 0.13, F2 + 0.66, -2.05);
+  box(g2, 0.075, 0.05, 0.42, WHITE, HW - 0.13, F2 + 0.75, -2.05);
+  rbox(g2, 0.07, 0.6, 0.38, 0.03, '#8fb6ff', HW - 0.12, F2 + 0.82, -1.55);
+  box(g2, 0.075, 0.05, 0.38, WHITE, HW - 0.12, F2 + 0.92, -1.55);
+  {
+    cyl(g2, 0.22, 0.19, 0.55, '#d9a066', 9.5, F2, -1.0, 16);
+    for (let k = 0; k < 6; k++) cyl(g2, 0.225 - k * 0.005, 0.225 - k * 0.005, 0.025, '#b9824a', 9.5, F2 + 0.06 + k * 0.09, -1.0, 16);
+    for (const sd of [-1, 1]) g2.push({ geo: new THREE.TorusGeometry(0.06, 0.015, 6, 10, Math.PI), color: '#b9824a', pos: [9.5 + sd * 0.22, F2 + 0.5, -1.0], scale: 1, rot: [0, Math.PI / 2, 0] });
+    rbox(g2, 0.3, 0.1, 0.22, 0.04, '#ffd34d', 9.48, F2 + 0.5, -1.02, 0.5);
+    rbox(g2, 0.22, 0.08, 0.18, 0.04, '#ff8fb1', 9.55, F2 + 0.55, -0.95, -0.4, 0.3);
+  }
+  // shelves with plants, jars and a little lamp; a potted plant and a stool
+  for (const y of [F2 + 1.45, F2 + 1.8]) rbox(g2, 0.9, 0.035, 0.2, 0.012, WHITE, 3.1, y, -0.2);
+  cyl(g2, 0.07, 0.06, 0.12, '#ffd6e6', 2.85, F2 + 1.485, -0.2, 10);
+  ball(g2, 0.1, '#5bbf63', 2.85, F2 + 1.66, -0.2);
+  for (const [x, c] of [
+    [3.15, '#bfe4ff'],
+    [3.35, '#fff3c4'],
+  ] as const) {
+    cyl(g2, 0.05, 0.05, 0.13, c, x, F2 + 1.485, -0.2, 10);
+    cyl(g2, 0.052, 0.052, 0.03, GOLD, x, F2 + 1.615, -0.2, 10);
+  }
+  for (let k = 0; k < 3; k++) rbox(g2, 0.22, 0.06, 0.16, 0.025, ['#ffffff', '#ffd6e6', '#bfe4ff'][k], 3.1, F2 + 1.835 + k * 0.06, -0.2);
+  cyl(g2, 0.12, 0.1, 0.25, '#ffffff', 4.5, F2, -6.7, 14);
+  for (let k = 0; k < 6; k++) stick(g2, 4.5, F2 + 0.22, -6.7, 4.5 + Math.cos(k) * 0.18, F2 + 0.6 + (k % 2) * 0.1, -6.7 + Math.sin(k) * 0.18, 0.05, '#5bbf63');
+  cyl(g2, 0.2, 0.2, 0.06, '#ffd34d', 7.8, F2 + 0.28, -5.8, 18);
+  for (let k = 0; k < 3; k++) stick(g2, 7.8 + Math.cos(k * 2.1) * 0.13, F2, -5.8 + Math.sin(k * 2.1) * 0.13, 7.8 + Math.cos(k * 2.1) * 0.08, F2 + 0.28, -5.8 + Math.sin(k * 2.1) * 0.08, 0.035, WOOD);
   // the bathroom ceiling lamp
   cyl(g2, 0.3, 0.3, 0.08, '#fff3c4', 6.2, F2 + 2.9, -3.4, 16);
 
@@ -1783,7 +2139,7 @@ export function House() {
   const door = useRef<THREE.Group>(null!);
   const tvScreen = useRef<THREE.Mesh>(null!);
   const drops = useRef<THREE.Group>(null!);
-  const blanket = useRef<THREE.Mesh>(null!);
+  const blanket = useRef<THREE.Group>(null!);
   const fire = useRef<THREE.Group>(null!);
   const tv = useMemo(tvPainter, []);
   const pics = useMemo(paintings, []);
@@ -1847,7 +2203,13 @@ export function House() {
   useEffect(() => {
     for (const r of ROOM_IDS) roomMats[r].color.set(walls?.[r] ?? DEFAULT_WALLS[r]);
   }, [walls, roomMats]);
-  const sheetMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#ff8fb1', roughness: 0.85 }), []);
+  const sheetMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#ff8fb1', roughness: 0.9, map: quiltTex(), side: THREE.DoubleSide }), []);
+  const quilt = useMemo(() => {
+    const geo = quiltGeo(1.17, 1.03, -0.98, 0.3);
+    const fold = new RoundedBoxGeometry(2.4, 0.06, 0.34, 3, 0.028);
+    const foldMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.85 });
+    return { geo, fold, foldMat };
+  }, []);
   useEffect(() => void sheetMat.color.set(sheet), [sheet, sheetMat]);
   const paintMats = useMemo(() => PAINT_SPOTS.map(() => new THREE.MeshStandardMaterial({ roughness: 0.5 })), []);
   useEffect(() => PAINT_SPOTS.forEach((s, i) => paintMats[i].color.set(walls?.[s.room] ?? DEFAULT_WALLS[s.room])), [walls, paintMats]);
@@ -1935,8 +2297,7 @@ export function House() {
         if (d.position.y < F2 + 0.05) d.position.y = F2 + 2.0;
       }
     // tucked in: the blanket comes up over her while she sleeps
-    blanket.current.position.y = F2 + 0.57 + (house.act === 'bed' ? 0.34 : 0);
-    blanket.current.scale.y = house.act === 'bed' ? 1.6 : 1;
+    blanket.current.position.y = F2 + 0.575 + (house.act === 'bed' ? 0.2 : 0);
   });
 
   return (
@@ -2055,12 +2416,11 @@ export function House() {
           ))}
         {data.g2 && <mesh geometry={data.g2} material={data.mat} castShadow receiveShadow />}
         {PAINT_SPOTS.map((s, i) => (s.y > 1 ? paintDisc(i) : null))}
-        <mesh ref={blanket} position={[BED.x, F2 + 0.57, BED.z + 0.68]} material={sheetMat} castShadow>
-          <boxGeometry args={[2.36, 0.1, 1.72]} />
-        </mesh>
-        <mesh position={[BED.x, F2 + 0.4, BED.z + 1.53]} material={sheetMat}>
-          <boxGeometry args={[2.36, 0.3, 0.05]} />
-        </mesh>
+        <group ref={blanket} position={[BED.x, F2 + 0.575, BED.z + 0.47]}>
+          <mesh geometry={quilt.geo} material={sheetMat} castShadow receiveShadow />
+          {/* the white sheet folded back over the top of the quilt */}
+          <mesh geometry={quilt.fold} material={quilt.foldMat} position={[0, 0.02, -0.86]} rotation={[0.04, 0, 0]} castShadow />
+        </group>
         {/* the easel's painting */}
         <mesh position={[3.4, F2 + 1.0, 6.14]} rotation={[0.12, Math.PI, 0]}>
           <planeGeometry args={[0.7, 0.6]} />
@@ -2075,7 +2435,7 @@ export function House() {
         </mesh>
         {/* bath water */}
         <mesh position={[TUB.x, F2 + 0.52, TUB.z]} rotation-x={-Math.PI / 2}>
-          <planeGeometry args={[0.8, 1.7]} />
+          <planeGeometry args={[0.8, 1.69]} />
           <meshStandardMaterial color="#7cc8f2" transparent opacity={0.8} roughness={0.05} />
         </mesh>
         <group ref={drops} visible={false}>
