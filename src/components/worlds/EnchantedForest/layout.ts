@@ -4,7 +4,7 @@
  */
 import { lerp, mulberry32, smoothstep } from '../../../utils/math';
 import type { CircleCollider, Platform, WorldPhysics } from '../../../systems/physics';
-import { F2, HOME, HOME_CLEAR, HOME_LANE, HOME_Y, houseCollide, houseGround, insideHouse, nearHome, toLocal, toWorld, YARD_TREES } from './houseLayout';
+import { F2, FENCE_Z, HOME, HOME_CLEAR, HOME_LANE, HOME_Y, houseCollide, houseGround, insideHouse, nearHome, onPorch, toLocal, toWorld, YARD, YARD_TREES } from './houseLayout';
 
 /**
  * The forest was laid out on a smaller map; every hand-placed spot is spread out by K so the
@@ -170,10 +170,10 @@ export const homeE = (x: number, z: number) => Math.hypot((x - HOME_CLEAR.x) / H
 export const inHome = (x: number, z: number, pad = 0) => Math.hypot((x - HOME_CLEAR.x) / (HOME_CLEAR.rx + pad), (z - HOME_CLEAR.z) / (HOME_CLEAR.rz + pad)) < 1;
 /** 0..1: the flat garden round the house (1 inside the fence, fading out over a few metres) */
 export function homeFlat(x: number, z: number) {
-  if (Math.abs(x - HOME.x) > 20 || Math.abs(z - HOME.z) > 26) return 0;
+  if (Math.abs(x - HOME.x) > 24 || Math.abs(z - HOME.z) > 34) return 0;
   const l = toLocal(x, z);
-  const dx = Math.max(0, Math.abs(l.x) - 11);
-  const dz = Math.max(0, -9 - l.z, l.z - 17.5);
+  const dx = Math.max(0, Math.abs(l.x) - (YARD.x1 + 1));
+  const dz = Math.max(0, YARD.z0 - 1 - l.z, l.z - (FENCE_Z + 1.5));
   return 1 - smoothstep(0, 5, Math.hypot(dx, dz));
 }
 
@@ -2019,7 +2019,7 @@ export const SIGNPOSTS: Signpost[] = [
 
 const insideHouseW = (x: number, z: number) => {
   const l = toLocal(x, z);
-  return insideHouse(l.x, l.z) || (l.x > -4.9 && l.x < 1.1 && l.z > 5 && l.z < 7.5);
+  return insideHouse(l.x, l.z) || onPorch(l.x, l.z);
 };
 /** the house's floors, stairs and porch (world) */
 export function houseGroundWorld(x: number, z: number, feetY: number) {
