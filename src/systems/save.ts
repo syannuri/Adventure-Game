@@ -78,6 +78,8 @@ export interface SaveData {
   agilityMedal?: 'gold' | 'silver' | 'bronze';
   /** marshmallows toasted at the campfire */
   marshmallows?: number;
+  /** Anet's house: the wall colour of each room and the bed sheet's colour */
+  home?: { walls?: Record<string, string>; sheet?: string; visited?: boolean; slept?: number };
   /** best time (s) down the rapids river from the pond to the lower lake */
   rapidsBest?: number;
   /** the Candy Slide Park: which slides Anet has been down */

@@ -35,6 +35,10 @@ export interface WorldPhysics {
   clampBounds?: (pos: { x: number; z: number }) => void;
   /** what the ground is made of (for footstep sounds) */
   surfaceAt?: (x: number, z: number) => Surface;
+  /** walkable surfaces that are not circles (a house's floors and stairs): the height under (x, z) for feet at y, or -Infinity */
+  extraGround?: (x: number, z: number, feetY: number) => number;
+  /** solid shapes that are not circles (a house's walls and furniture): push the circle out */
+  extraCollide?: (pos: { x: number; y: number; z: number }, radius: number) => void;
 }
 
 export type Surface = 'grass' | 'dirt' | 'wood';
@@ -64,6 +68,7 @@ export function groundHeightAt(x: number, z: number, feetY: number) {
     const dz = z - p.z;
     if (dx * dx + dz * dz < p.r * p.r && feetY >= p.top - STEP && p.top > g) g = p.top;
   }
+  if (world.extraGround) g = Math.max(g, world.extraGround(x, z, feetY));
   return g;
 }
 
@@ -94,6 +99,7 @@ export function resolveCollisions(pos: { x: number; y: number; z: number }, radi
   for (const p of world.platforms) {
     if (pos.y < p.top - STEP && (p.bottom === undefined || pos.y + 1.5 > p.bottom)) pushOut(pos, p.x, p.z, p.r + radius * 0.6);
   }
+  world.extraCollide?.(pos, radius);
   if (world.clampBounds) {
     world.clampBounds(pos);
     return;

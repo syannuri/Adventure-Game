@@ -163,9 +163,12 @@ export function AnettController({ spawn, onAfterMove }: AnettControllerProps) {
       player.grounded = true;
       player.speed = 0;
       group.current.position.copy(pos);
+      group.current.rotation.order = 'YXZ';
       group.current.rotation.y = player.facing;
+      // lying down (asleep in bed): the whole body tips over onto its back
+      group.current.rotation.x = r.tilt ?? 0;
       blob.current.position.y = 0.02;
-      blob.current.scale.setScalar(0.8);
+      blob.current.scale.setScalar(r.tilt ? 0.001 : 0.8);
       landing.current.visible = false;
       onAfterMove?.(dt);
       return;
@@ -366,6 +369,7 @@ export function AnettController({ spawn, onAfterMove }: AnettControllerProps) {
     player.speed = hs;
     group.current.position.copy(pos);
     group.current.rotation.y = player.facing;
+    group.current.rotation.x = 0;
     // contact shadow stays on the ground under her feet, shrinking and fading as she jumps up
     const gy = groundHeightAt(pos.x, pos.z, pos.y + 0.05);
     const air = Math.max(0, pos.y - gy);

@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import * as THREE from 'three';
-import { LOW_POOL, POND_Y, rapidsLevel, rapidsQuery, campMask, CAMP_HILL, CAMP_PATH_HALF, CAMP_POND, CAMP_ROCK, CAMPFIRE, cliffMask, distToCampPath, RIVER_HALF, riverQuery, BROOK_GLADE, BROOK_HALF, brookDist, hippoMask, OVAL, ovalQuery, STAND, BUG_MEADOW, COURSE_HALF, creekDepth, GIANT, distToCourse, distToPath, distToRoad, distToTrail, LAKE, MAIN_R, MEADOW, mudAt, parkMask, PARTY, PLAZA, POND, ROAD_HALF, STREAM_HALF, streamQuery, terrainHeight, TRACK_HALF, trackQuery, VALLEY, WILD } from './layout';
+import { toLocal } from './houseLayout';
+import { homeFlat, LOW_POOL, POND_Y, rapidsLevel, rapidsQuery, campMask, CAMP_HILL, CAMP_PATH_HALF, CAMP_POND, CAMP_ROCK, CAMPFIRE, cliffMask, distToCampPath, RIVER_HALF, riverQuery, BROOK_GLADE, BROOK_HALF, brookDist, hippoMask, OVAL, ovalQuery, STAND, BUG_MEADOW, COURSE_HALF, creekDepth, GIANT, distToCourse, distToPath, distToRoad, distToTrail, LAKE, MAIN_R, MEADOW, mudAt, parkMask, PARTY, PLAZA, POND, ROAD_HALF, STREAM_HALF, streamQuery, terrainHeight, TRACK_HALF, trackQuery, VALLEY, WILD } from './layout';
 import { mulberry32, smoothstep } from '../../../utils/math';
 
 /** Adds natural variation to the ground colour: soft grass patches, mossy spots and fine speckle. */
@@ -185,6 +186,9 @@ export function Terrain({ low = false }: { low?: boolean }) {
         const drk = Math.hypot(x - CAMP_ROCK.x, z - CAMP_ROCK.z);
         c.lerp(n2 > 0.5 ? rock : rockDark, (1 - smoothstep(CAMP_ROCK.r - 0.5, CAMP_ROCK.r + 0.8, drk)) * 0.92);
       }
+      // Anet's garden: a bright, neatly mown lawn
+      const hf = homeFlat(x, z);
+      if (hf > 0) c.lerp(Math.floor((toLocal(x, z).z + 40) / 2.2) % 2 ? turfA : turfB, hf * 0.55).lerp(grassA, hf * 0.2);
       // the edge of the world: grassy hills, and bare rock on the cliffs behind the camp
       const cl = cliffMask(x, z);
       if (cl > 0) c.lerp(Math.floor(y * 1.3) % 2 ? rock : rockDark, cl * 0.9);

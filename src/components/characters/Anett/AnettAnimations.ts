@@ -68,7 +68,12 @@ export type AnimState =
   | 'groom'
   | 'feed'
   | 'braid'
-  | 'pour';
+  | 'pour'
+  | 'sitChair'
+  | 'watch'
+  | 'sleep'
+  | 'shower'
+  | 'bathe';
 
 const S = Math.sin;
 const C = Math.cos;
@@ -561,6 +566,106 @@ export const POSES: Record<AnimState, (t: number, phase: number) => Pose> = {
     p.mouth = 0.7;
     p.squint = 0.5;
     p.brow = 0.5;
+    return p;
+  },
+
+  /** sitting nicely on a chair or sofa: knees bent over the edge, hands in the lap, looking about */
+  sitChair: (t) => {
+    const p = emptyPose();
+    const look = S(t * 0.45);
+    const swing = S(t * 1.6) * 0.12;
+    p.joints.legL = [-1.5, 0, 0.06];
+    p.joints.kneeL = [1.45 + swing, 0, 0];
+    p.joints.legR = [-1.5, 0, -0.06];
+    p.joints.kneeR = [1.45 - swing, 0, 0];
+    p.joints.shoulderL = [-0.45, 0, 0.12];
+    p.joints.elbowL = [-1.0, 0, 0];
+    p.joints.shoulderR = [-0.45, 0, -0.12];
+    p.joints.elbowR = [-1.0, 0, 0];
+    p.joints.spine = [0.03 + S(t * 2.1) * 0.02, look * 0.12, 0];
+    p.joints.neck = [-0.05, look * 0.4, 0];
+    p.mouth = 0.15;
+    p.brow = 0.2;
+    return p;
+  },
+
+  /** watching TV from the sofa: leaning back, giggling now and then, clapping at the funny bits */
+  watch: (t) => {
+    const p = emptyPose();
+    const laugh = Math.max(0, S(t * 0.8 - 1.5)) ** 4;
+    const clap = laugh > 0.3 ? Math.abs(S(t * 12)) : 0;
+    p.joints.legL = [-1.5, 0, 0.08];
+    p.joints.kneeL = [1.4, 0, 0];
+    p.joints.legR = [-1.5, 0, -0.08];
+    p.joints.kneeR = [1.4, 0, 0];
+    p.joints.spine = [0.12 - laugh * 0.1, 0, 0];
+    p.joints.neck = [-0.12 + S(t * 9) * laugh * 0.05, 0, 0];
+    p.joints.shoulderL = [-0.5 - laugh * 0.5, 0, 0.15 + clap * 0.25];
+    p.joints.elbowL = [-1.1 - laugh * 0.4, 0, 0];
+    p.joints.shoulderR = [-0.5 - laugh * 0.5, 0, -0.15 - clap * 0.25];
+    p.joints.elbowR = [-1.1 - laugh * 0.4, 0, 0];
+    p.bodyY = laugh * Math.abs(S(t * 10)) * 0.01;
+    p.mouth = 0.2 + laugh * 0.8;
+    p.squint = laugh * 0.9;
+    p.brow = 0.3 + laugh * 0.4;
+    return p;
+  },
+
+  /** asleep on her back (the body is tipped over by the ride): arms by her sides, slow breathing */
+  sleep: (t) => {
+    const p = emptyPose();
+    const br = S(t * 1.3);
+    p.joints.spine = [br * 0.03, 0, 0];
+    p.joints.neck = [0.12, 0.15, 0];
+    p.joints.shoulderL = [0.05, 0, 0.28];
+    p.joints.elbowL = [-0.5, 0, 0];
+    p.joints.shoulderR = [0.05, 0, -0.28];
+    p.joints.elbowR = [-0.5, 0, 0];
+    p.joints.legL = [0, 0, 0.06];
+    p.joints.kneeL = [0.08, 0, 0];
+    p.joints.legR = [0, 0, -0.06];
+    p.joints.kneeR = [0.12, 0, 0];
+    p.bodyY = br * 0.006;
+    p.squint = 1;
+    p.mouth = 0;
+    return p;
+  },
+
+  /** under the shower: scrubbing her hair with both hands, swaying and singing */
+  shower: (t) => {
+    const p = base(t);
+    const a = S(t * 9);
+    const sway = S(t * 2.2);
+    p.joints.hips = [0, sway * 0.12, sway * 0.05];
+    p.joints.spine = [-0.08, -sway * 0.1, 0];
+    p.joints.neck = [-0.25, sway * 0.2, 0];
+    p.joints.shoulderL = [-2.5 + a * 0.12, 0, 0.55];
+    p.joints.shoulderR = [-2.5 - a * 0.12, 0, -0.55];
+    p.joints.elbowL = [-1.5 + a * 0.2, 0, 0];
+    p.joints.elbowR = [-1.5 - a * 0.2, 0, 0];
+    p.mouth = 0.45 + S(t * 6) * 0.35;
+    p.squint = 0.8;
+    p.brow = 0.5;
+    return p;
+  },
+
+  /** sitting in the bath, legs stretched out under the bubbles, arms resting on the rim, splashing */
+  bathe: (t) => {
+    const p = emptyPose();
+    const splash = Math.max(0, S(t * 1.1)) ** 6;
+    p.joints.legL = [-1.45, 0, 0.08];
+    p.joints.kneeL = [0.15, 0, 0];
+    p.joints.legR = [-1.45, 0, -0.08];
+    p.joints.kneeR = [0.15, 0, 0];
+    p.joints.spine = [0.25, 0, 0];
+    p.joints.neck = [-0.2, S(t * 0.6) * 0.3, 0];
+    p.joints.shoulderL = [-0.35 - splash * 1.2, 0, 0.9];
+    p.joints.elbowL = [-0.4, 0, 0];
+    p.joints.shoulderR = [-0.35, 0, -0.9];
+    p.joints.elbowR = [-0.4 - S(t * 13) * splash * 0.4, 0, 0];
+    p.mouth = 0.35 + splash * 0.6;
+    p.squint = 0.4 + splash * 0.5;
+    p.brow = 0.3;
     return p;
   },
 

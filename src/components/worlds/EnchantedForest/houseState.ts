@@ -1,0 +1,11 @@
+/** What is going on in Anet's house right now (shared by the house, its activities and the camera). */
+export const house = {
+  /** the TV is on */
+  tv: false,
+  /** the shower is running */
+  shower: false,
+  /** what Anet is doing: the seat / spot id kind she is using, or null */
+  act: null as null | 'sofa' | 'dining' | 'desk' | 'bench' | 'bed' | 'shower' | 'tub',
+  /** seconds since she started */
+  t: 0,
+};

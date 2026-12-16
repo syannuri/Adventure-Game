@@ -18,6 +18,8 @@ import type { AnettRig } from './AnettModel';
 import RIG from './anetRig.json';
 import { HeadAccessories } from './Accessories';
 import { heroHands } from '../../../systems/heroHands';
+import { useEquipped } from './equipped';
+import { outfitOf, OUTFIT_INDEX, outfitUniforms, patchOutfitShader } from './outfits';
 
 export const ANET_HD_URL = `${import.meta.env.BASE_URL}models/anet.glb`;
 export const ANET_HD_ENABLED = typeof location === 'undefined' || !new URLSearchParams(location.search).has('procedural');
@@ -63,6 +65,9 @@ export function AnettHD({ joints, rightHandItem, onReady, backpack, ownHands }: 
     material.side = THREE.FrontSide; // double-sided rendering shows hatching where back faces sit right behind the skin
     material.roughness = 0.82;
     material.envMapIntensity = 0.9;
+    const ou = outfitUniforms();
+    patchOutfitShader(material, ou);
+    material.userData.outfit = ou;
     const mesh = new THREE.SkinnedMesh(source.geometry, material);
     mesh.name = 'anet-hd';
     mesh.add(bones[0]);
@@ -89,6 +94,13 @@ export function AnettHD({ joints, rightHandItem, onReady, backpack, ownHands }: 
       };
     }
   }, [bones, joints]);
+
+  // the clothes she has on (painted in the shader, plus a few extra pieces)
+  const outfit = outfitOf(useEquipped());
+  useEffect(() => {
+    const u = (mesh.material as THREE.Material).userData.outfit as ReturnType<typeof outfitUniforms>;
+    u.uOutfit.value = OUTFIT_INDEX[outfit];
+  }, [outfit, mesh]);
 
   useEffect(() => {
     onReady(true);
@@ -120,8 +132,70 @@ export function AnettHD({ joints, rightHandItem, onReady, backpack, ownHands }: 
         </>,
         bones.neck,
       )}
-      {backpack && createPortal(<group position={RIG.backpack as [number, number, number]}>{backpack}</group>, bones.spine)}
+      {outfit === 'kimono' && createPortal(<ObiBow />, bones.spine)}
+      {outfit === 'handuk' && createPortal(<HairTowel />, bones.neck)}
+      {outfit === 'piyama' && createPortal(<NightCap />, bones.neck)}
+      {backpack && outfit === 'main' && createPortal(<group position={RIG.backpack as [number, number, number]}>{backpack}</group>, bones.spine)}
     </>
+  );
+}
+
+// ---- outfit extras, in the bones' spaces (sculpt units)
+const obiMat = new THREE.MeshStandardMaterial({ color: '#7a5fd0', roughness: 0.6 });
+const obiGold = new THREE.MeshStandardMaterial({ color: '#ffd34d', roughness: 0.45 });
+/** the kimono's big bow on her back, at the waist */
+function ObiBow() {
+  return (
+    <group position={[0, 0.06, -0.13]}>
+      <mesh material={obiMat} scale={[0.05, 0.05, 0.035]}>
+        <sphereGeometry args={[1, 12, 8]} />
+      </mesh>
+      {[-1, 1].map((s) => (
+        <mesh key={s} material={obiMat} position={[s * 0.075, 0.01, -0.01]} rotation={[0, 0, s * 0.35]} scale={[0.075, 0.048, 0.03]}>
+          <sphereGeometry args={[1, 12, 8]} />
+        </mesh>
+      ))}
+      {[-1, 1].map((s) => (
+        <mesh key={`t${s}`} material={obiMat} position={[s * 0.035, -0.07, -0.005]} rotation={[0, 0, s * 0.25]} scale={[0.028, 0.07, 0.015]}>
+          <boxGeometry args={[1, 1, 1]} />
+        </mesh>
+      ))}
+      <mesh material={obiGold} position={[0, 0, 0.012]} scale={[0.022, 0.03, 0.03]}>
+        <sphereGeometry args={[1, 10, 8]} />
+      </mesh>
+    </group>
+  );
+}
+const towelMat = new THREE.MeshStandardMaterial({ color: '#ffe0ea', roughness: 0.95 });
+/** a towel wrapped round her hair after the bath */
+function HairTowel() {
+  return (
+    <group position={[0, 0.27, -0.02]} rotation={[-0.25, 0, 0]}>
+      <mesh material={towelMat} scale={[0.135, 0.085, 0.14]}>
+        <sphereGeometry args={[1, 16, 12]} />
+      </mesh>
+      <mesh material={towelMat} position={[0, 0.06, -0.03]} rotation={[0.5, 0, 0]} scale={[0.07, 0.06, 0.07]}>
+        <sphereGeometry args={[1, 12, 10]} />
+      </mesh>
+    </group>
+  );
+}
+const capMat = new THREE.MeshStandardMaterial({ color: '#8fb6ff', roughness: 0.9 });
+const capWhite = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.95 });
+/** a floppy night cap with a pom-pom */
+function NightCap() {
+  return (
+    <group position={[0, 0.29, -0.03]} rotation={[-0.35, 0, 0.3]}>
+      <mesh material={capWhite}>
+        <cylinderGeometry args={[0.132, 0.135, 0.05, 20]} />
+      </mesh>
+      <mesh material={capMat} position={[0, 0.07, 0]} rotation={[0, 0, -0.5]}>
+        <coneGeometry args={[0.125, 0.22, 16]} />
+      </mesh>
+      <mesh material={capWhite} position={[0.075, 0.15, 0]}>
+        <sphereGeometry args={[0.03, 10, 8]} />
+      </mesh>
+    </group>
   );
 }
 

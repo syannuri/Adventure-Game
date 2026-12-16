@@ -25,6 +25,7 @@ import { smoothstep } from '../../../utils/math';
 import { ANET_HD_ENABLED, AnettHD } from './AnettHD';
 import { BagCharm } from './Accessories';
 import { useEquipped } from './equipped';
+import { outfitOf } from './outfits';
 import { cosmetic } from '../../../data/cosmetics';
 
 /** If the HD model fails to load, quietly keep the procedural Anet. */
@@ -494,6 +495,24 @@ export const AnettModel = forwardRef<AnettRig, AnettModelProps>(function AnettMo
     m.packDark.color.copy(c ? base.clone().offsetHSL(0, 0, -0.08) : new THREE.Color(ANETT_PALETTE.packDark));
     m.packLight.color.copy(c ? base.clone().offsetHSL(0, -0.05, 0.07) : new THREE.Color(ANETT_PALETTE.packLight));
   }, [bagId, m]);
+
+  // home clothes on the simple model: recolour the pinafore, the shirt and the boots
+  const outfit = outfitOf(useEquipped());
+  useLayoutEffect(() => {
+    const look = {
+      main: [ANETT_PALETTE.overall, '#ffffff', ANETT_PALETTE.boot, ANETT_PALETTE.sock],
+      piyama: ['#8fb6ff', '#b8d0ff', '#ff9fbf', '#8fb6ff'],
+      kimono: ['#ff8fb8', '#ffd0e0', '#f4f4f4', '#ffffff'],
+      handuk: ['#ffe0ea', '#f3c9ad', '#ff9fbf', ANETT_PALETTE.skin],
+    }[outfit];
+    m.overall.color.set(look[0]);
+    m.shirt.color.set(look[1]);
+    if (!m.shirt.userData.stripes && m.shirt.map) m.shirt.userData.stripes = m.shirt.map;
+    m.shirt.map = outfit === 'main' ? (m.shirt.userData.stripes ?? null) : null;
+    m.shirt.needsUpdate = true;
+    m.boot.color.set(look[2]);
+    m.sock.color.set(look[3]);
+  }, [outfit, m]);
 
   // sculpted HD model (loads in the background; the procedural model shows until it's ready)
   const [hdReady, setHdReady] = useState(false);

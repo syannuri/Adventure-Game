@@ -4,6 +4,7 @@
  */
 import { lerp, mulberry32, smoothstep } from '../../../utils/math';
 import type { CircleCollider, Platform, WorldPhysics } from '../../../systems/physics';
+import { F2, HOME, HOME_CLEAR, HOME_LANE, HOME_Y, houseCollide, houseGround, insideHouse, nearHome, toLocal, toWorld, YARD_TREES } from './houseLayout';
 
 /**
  * The forest was laid out on a smaller map; every hand-placed spot is spread out by K so the
@@ -161,12 +162,32 @@ PATHS.push([
 
 // the trail to Taman Rimba is a footpath too
 PATHS.push(TRAIL);
+// and the lane down to Anet's house
+PATHS.push(HOME_LANE);
+
+/** how far round the house's clearing (x, z) is: < 1 inside */
+export const homeE = (x: number, z: number) => Math.hypot((x - HOME_CLEAR.x) / HOME_CLEAR.rx, (z - HOME_CLEAR.z) / HOME_CLEAR.rz);
+export const inHome = (x: number, z: number, pad = 0) => Math.hypot((x - HOME_CLEAR.x) / (HOME_CLEAR.rx + pad), (z - HOME_CLEAR.z) / (HOME_CLEAR.rz + pad)) < 1;
+/** 0..1: the flat garden round the house (1 inside the fence, fading out over a few metres) */
+export function homeFlat(x: number, z: number) {
+  if (Math.abs(x - HOME.x) > 20 || Math.abs(z - HOME.z) > 26) return 0;
+  const l = toLocal(x, z);
+  const dx = Math.max(0, Math.abs(l.x) - 11);
+  const dz = Math.max(0, -9 - l.z, l.z - 17.5);
+  return 1 - smoothstep(0, 5, Math.hypot(dx, dz));
+}
 
 function distToSegment(px: number, pz: number, ax: number, az: number, bx: number, bz: number) {
   const dx = bx - ax;
   const dz = bz - az;
   const t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz)));
   return Math.hypot(px - (ax + dx * t), pz - (az + dz * t));
+}
+
+export function distToHomeLane(x: number, z: number) {
+  let d = Infinity;
+  for (let i = 0; i < HOME_LANE.length - 1; i++) d = Math.min(d, distToSegment(x, z, HOME_LANE[i][0], HOME_LANE[i][1], HOME_LANE[i + 1][0], HOME_LANE[i + 1][1]));
+  return d;
 }
 
 export function distToPath(x: number, z: number) {
@@ -1001,6 +1022,8 @@ function baseHeight(x: number, z: number) {
       r > S(30) ? smoothstep(3.2, 14, distToTrail(x, z)) : 1,
       smoothstep(0.95, 1.45, cE),
       r > S(30) ? smoothstep(3.2, 14, distToCampPath(x, z)) : 1,
+      r > S(30) ? smoothstep(3.6, 15, distToHomeLane(x, z)) : 1,
+      smoothstep(0.9, 1.6, homeE(x, z)),
     ) * (1 - pm);
   h += hill * 9;
   // Taman Rimba is a gentle, nearly flat clearing; Fern Lake sits in a hollow, the Root Run over a mud pit
@@ -1035,6 +1058,9 @@ function baseHeight(x: number, z: number) {
     const dpd = Math.hypot(x - CAMP_POND.x, z - CAMP_POND.z);
     h = lerp(h, -1.05, 1 - smoothstep(CAMP_POND.r - 2, CAMP_POND.r + 1.2, dpd));
   }
+  // Anet's house and garden stand on flat ground
+  const hf = homeFlat(x, z);
+  if (hf > 0) h = lerp(h, HOME_Y - 0.02 + Math.sin(x * 0.7) * Math.cos(z * 0.6) * 0.02 * (1 - hf), hf);
   // the edge of the world: hills, or a wall of rock behind the camp
   h += rimHeight(x, z);
   // the circuit: earth ramps, and the puddles sit a little lower
@@ -1581,7 +1607,43 @@ function genCampTrees(): TreeDef[] {
 }
 export const CAMP_TREES = genCampTrees();
 
-export const TREES = [...TREES_ALL.filter((t) => clearOfStream(t.x, t.z, 0.8 + 0.45 * t.s) && clearOfRoad(t.x, t.z, 0.45 * t.s)), ...VALLEY_TREES, ...WILD_TREES, ...CAMP_TREES];
+/** keep the house's garden and its lane free of the forest's trees */
+const clearOfHome = (x: number, z: number, r: number) => homeE(x, z) > 1.02 + r * 0.06 && distToHomeLane(x, z) > 2.8 + r;
+/** woods round Anet's garden and along her lane */
+function genHomeTrees(): TreeDef[] {
+  const rnd = mulberry32(307);
+  const out: TreeDef[] = [];
+  const add = (x: number, z: number, s: number, gap: number) => {
+    if (z > WORLD_BOX.z1 - 1) return;
+    if (!clearOfHome(x, z, s * 0.6)) return;
+    if (inCamp(x, z) || parkMask(x, z) > 0.05 || Math.hypot(x - PARTY.x, z - PARTY.z) < PARTY.r + 4) return;
+    if (distToCampPath(x, z) < CAMP_PATH_HALF + 2 + s) return;
+    if (out.some((t) => Math.hypot(t.x - x, t.z - z) < gap * (t.s + s) * 0.5)) return;
+    out.push({ x, z, s, hue: rnd(), variant: Math.floor(rnd() * 5), rot: rnd() * Math.PI * 2 });
+  };
+  for (let i = 0; i < 520; i++) {
+    const a = rnd() * Math.PI * 2;
+    const e = 1.06 + rnd() * 0.6;
+    add(HOME_CLEAR.x + Math.cos(a) * HOME_CLEAR.rx * e, HOME_CLEAR.z + Math.sin(a) * HOME_CLEAR.rz * e, 1.0 + rnd() * 0.9, 3.7);
+  }
+  for (let i = 0; i < 160; i++) {
+    const k = Math.floor(rnd() * (HOME_LANE.length - 1));
+    const t = rnd();
+    const [ax, az] = HOME_LANE[k];
+    const [bx, bz] = HOME_LANE[k + 1];
+    const side = rnd() < 0.5 ? -1 : 1;
+    const off = 3.4 + rnd() * 11;
+    const l = Math.hypot(bx - ax, bz - az);
+    const x = ax + (bx - ax) * t + (-(bz - az) / l) * off * side;
+    const z = az + (bz - az) * t + ((bx - ax) / l) * off * side;
+    if (Math.hypot(x, z) < MAIN_R + 2) continue;
+    add(x, z, 0.9 + rnd() * 0.9, 3.8);
+  }
+  return out;
+}
+export const HOME_TREES = genHomeTrees();
+
+export const TREES = [...TREES_ALL.filter((t) => clearOfStream(t.x, t.z, 0.8 + 0.45 * t.s) && clearOfRoad(t.x, t.z, 0.45 * t.s)), ...VALLEY_TREES, ...WILD_TREES, ...CAMP_TREES].filter((t) => clearOfHome(t.x, t.z, t.s * 0.6)).concat(HOME_TREES);
 
 /** Hand-placed giant "hero" trees with glowing lanterns. */
 export const HERO_TREES = [
@@ -1744,13 +1806,42 @@ function giantScatter(seed: number, count: number, gap = 0) {
   }
   return out;
 }
+/** grass and flowers round Anet's garden fence and along her lane (never inside the fence) */
+function homeScatter(seed: number, count: number, gap = 0) {
+  const rnd = mulberry32(seed);
+  const out: { x: number; z: number; s: number; r: number; c: number }[] = [];
+  let guard = 0;
+  while (out.length < count && guard++ < count * 20) {
+    let x: number;
+    let z: number;
+    if (rnd() < 0.4) {
+      const k = Math.floor(rnd() * (HOME_LANE.length - 1));
+      const t = rnd();
+      x = HOME_LANE[k][0] + (HOME_LANE[k + 1][0] - HOME_LANE[k][0]) * t + (rnd() - 0.5) * 9;
+      z = HOME_LANE[k][1] + (HOME_LANE[k + 1][1] - HOME_LANE[k][1]) * t + (rnd() - 0.5) * 9;
+    } else {
+      const a = rnd() * Math.PI * 2;
+      const e = 0.55 + rnd() * 0.65;
+      x = HOME_CLEAR.x + Math.cos(a) * HOME_CLEAR.rx * e;
+      z = HOME_CLEAR.z + Math.sin(a) * HOME_CLEAR.rz * e;
+    }
+    if (Math.hypot(x, z) < MAIN_R + 2) continue;
+    const l = toLocal(x, z);
+    if (Math.abs(l.x) < 10.6 + gap && l.z > -8.6 - gap && l.z < 16.7 + gap) continue;
+    if (distToHomeLane(x, z) < 1.4 + gap) continue;
+    if (inCamp(x, z) || parkMask(x, z) > 0.05) continue;
+    if (HOME_TREES.some((t) => Math.hypot(t.x - x, t.z - z) < 0.9 * t.s)) continue;
+    out.push({ x, z, s: 0.6 + rnd() * 0.8, r: rnd() * Math.PI * 2, c: rnd() });
+  }
+  return out;
+}
 const FR = MAIN_R + 2;
-export const FLOWERS = [...notInGarden(scatter(11, 1250, 2, FR)), ...valleyScatter(13, 520), ...parkScatter(17, 260), ...wildScatter(19, 380), ...wildScatter(21, 260, 0, true), ...giantScatter(25, 120, 0.4)];
-export const GRASS = [...notInGarden(scatter(23, 5800, 0, FR + 3, -0.4), -1.2), ...valleyScatter(29, 2400, -0.4), ...parkScatter(37, 900, -0.6), ...wildScatter(39, 2200, -0.4), ...giantScatter(27, 700, -0.4), ...campScatter(213, 2400, -0.4)];
+export const FLOWERS = [...notInGarden(scatter(11, 1250, 2, FR)), ...valleyScatter(13, 520), ...parkScatter(17, 260), ...wildScatter(19, 380), ...wildScatter(21, 260, 0, true), ...giantScatter(25, 120, 0.4), ...homeScatter(331, 260)];
+export const GRASS = [...notInGarden(scatter(23, 5800, 0, FR + 3, -0.4), -1.2), ...valleyScatter(29, 2400, -0.4), ...parkScatter(37, 900, -0.6), ...wildScatter(39, 2200, -0.4), ...giantScatter(27, 700, -0.4), ...campScatter(213, 2400, -0.4), ...homeScatter(337, 1300, -0.4)];
 export const MUSHROOMS = notInGarden(scatter(31, 95, 4, S(36), 0.2));
 export const ROCKS = [...notInGarden(scatter(41, 34, 6, S(38), 0.6), 0.6), ...valleyScatter(43, 14, 1.5), ...parkScatter(47, 10, 2.5), ...wildScatter(49, 12, 2.5), ...campScatter(217, 34, 1.5, true)];
 /** Ground detail: bushes, pebbles, ferns and fallen leaves. */
-export const BUSHES = [...notInGarden(scatter(53, 160, 5, S(38), 0.5), 0.6), ...valleyScatter(57, 60, 1.2), ...parkScatter(59, 30, 2), ...wildScatter(63, 40, 2), ...campScatter(219, 60, 1.5)];
+export const BUSHES = [...notInGarden(scatter(53, 160, 5, S(38), 0.5), 0.6), ...valleyScatter(57, 60, 1.2), ...parkScatter(59, 30, 2), ...wildScatter(63, 40, 2), ...campScatter(219, 60, 1.5), ...homeScatter(341, 30, 1.5)];
 export const PEBBLES = notInGarden(scatter(61, 440, 1, FR, -0.7));
 export const FERNS = notInGarden(scatter(67, 220, 4, FR, 0.3));
 export const LEAVES = notInGarden(scatter(71, 900, 1, FR, -1.2), -1);
@@ -1797,6 +1888,7 @@ export const PLACE_POS = {
   canoe: { x: CAMP_POND.x, z: CAMP_POND.z },
   hill: { x: CAMP_HILL.x, z: CAMP_HILL.z },
   lowlake: { x: LOW_POOL.x, z: LOW_POOL.z },
+  home: { x: HOME.x, z: HOME.z - 2 },
 };
 export type PlaceId = keyof typeof PLACE_POS;
 /**
@@ -1877,6 +1969,7 @@ export const SIGNPOSTS: Signpost[] = [
     z: 36.6,
     arrows: [
       { to: ['camp', 'canoe'], ax: -42, az: 49 },
+      { to: ['home'], ax: -31, az: 47 },
       { to: ['party'], ax: -27, az: 33 },
       { to: ['heart'], ax: -19.5, az: 26.5 },
     ],
@@ -1890,6 +1983,15 @@ export const SIGNPOSTS: Signpost[] = [
       { to: ['hill'], ax: -91, az: 95 },
       { to: ['lowlake'], ax: -100, az: 80 },
       { to: ['party', 'heart'], ax: -73.6, az: 80.8 },
+    ],
+  },
+  // halfway down the lane to Anet's house
+  {
+    x: -28.7,
+    z: 58.6,
+    arrows: [
+      { to: ['home'], ax: -24.5, az: 63 },
+      { to: ['party', 'camp'], ax: -27.5, az: 55 },
     ],
   },
   // the start of the lane to the racecourse (south of the stream)
@@ -1914,6 +2016,31 @@ export const SIGNPOSTS: Signpost[] = [
     ],
   },
 ];
+
+const insideHouseW = (x: number, z: number) => {
+  const l = toLocal(x, z);
+  return insideHouse(l.x, l.z) || (l.x > -4.9 && l.x < 1.1 && l.z > 5 && l.z < 7.5);
+};
+/** the house's floors, stairs and porch (world) */
+export function houseGroundWorld(x: number, z: number, feetY: number) {
+  if (!nearHome(x, z)) return -Infinity;
+  const l = toLocal(x, z);
+  const g = houseGround(l.x, l.z, feetY - HOME_Y);
+  return g === -Infinity ? g : g + HOME_Y;
+}
+const _hp = { x: 0, z: 0 };
+/** the house's walls, furniture and the garden fence (world) */
+export function houseCollideWorld(pos: { x: number; y: number; z: number }, r: number) {
+  if (!nearHome(pos.x, pos.z)) return;
+  const l = toLocal(pos.x, pos.z);
+  _hp.x = l.x;
+  _hp.z = l.z;
+  houseCollide(_hp, pos.y - HOME_Y, r);
+  const w = toWorld(_hp.x, _hp.z);
+  pos.x = w.x;
+  pos.z = w.z;
+}
+export { F2 as HOUSE_F2, YARD_TREES };
 
 export function buildForestPhysics(): WorldPhysics {
   const colliders: CircleCollider[] = [
@@ -1950,5 +2077,13 @@ export function buildForestPhysics(): WorldPhysics {
     { x: TELESCOPE.x, z: TELESCOPE.z, r: 0.35 },
     ...SIGNPOSTS.map((s) => ({ x: s.x, z: s.z, r: 0.22 })),
   ];
-  return { height: terrainHeight, colliders, platforms: [...PLATFORMS, ...LILY_PLATFORMS, ...SPRING_PLATFORMS, ...PIER_PLATFORMS, ...COURSE_PLATFORMS, ...BRIDGE_PLATFORMS], boundaryRadius: MAIN_R, clampBounds: clampForestBounds, surfaceAt: (x, z) => (player_onBridge(x, z) ? 'wood' : distToPath(x, z) < 1.6 || distToCampPath(x, z) < CAMP_PATH_HALF || distToCourse(x, z) < COURSE_HALF || distToRoad(x, z) < ROAD_HALF || (trackQuery(x, z, 1)?.d ?? 99) < TRACK_HALF ? 'dirt' : 'grass') };
+  return {
+    height: terrainHeight,
+    colliders,
+    platforms: [...PLATFORMS, ...LILY_PLATFORMS, ...SPRING_PLATFORMS, ...PIER_PLATFORMS, ...COURSE_PLATFORMS, ...BRIDGE_PLATFORMS],
+    boundaryRadius: MAIN_R,
+    clampBounds: clampForestBounds,
+    extraGround: houseGroundWorld,
+    extraCollide: houseCollideWorld,
+    surfaceAt: (x, z) => (player_onBridge(x, z) || (nearHome(x, z) && insideHouseW(x, z)) ? 'wood' : distToPath(x, z) < 1.6 || distToCampPath(x, z) < CAMP_PATH_HALF || distToCourse(x, z) < COURSE_HALF || distToRoad(x, z) < ROAD_HALF || (trackQuery(x, z, 1)?.d ?? 99) < TRACK_HALF ? 'dirt' : 'grass') };
 }

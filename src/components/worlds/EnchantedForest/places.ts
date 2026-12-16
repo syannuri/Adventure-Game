@@ -33,6 +33,7 @@ export const PLACE_TEXT: Record<PlaceId, PlaceText> = {
   camp: { icon: '🏕️', color: '#ff7a2f', id: ['Bumi Perkemahan', 'Tenda, api unggun, dan marshmallow.'], en: ['Campground', 'Tents, a campfire and marshmallows.'] },
   canoe: { icon: '🛶', color: '#3fb7e0', id: ['Kolam Kano', 'Dayung kano bersama Kwek si bebek.'], en: ['Canoe Pond', 'Paddle the canoe with Kwek the duckling.'] },
   hill: { icon: '🔭', color: '#8fcf62', id: ['Bukit Teropong', 'Lihat bintang dari puncak bukit.'], en: ['Telescope Hill', 'Watch the stars from the hilltop.'] },
+  home: { icon: '🏡', color: '#e0605e', id: ['Rumah Anet', 'Rumah besar Anet: duduk, tidur, mandi, dan ganti baju.'], en: ["Anet's House", "Anet's big house: sit, sleep, bathe and change clothes."] },
   lowlake: { icon: '🌊', color: '#5fc8e8', id: ['Telaga Bawah', 'Ujung Sungai Jeram, tujuan lomba kano.'], en: ['Lower Lake', 'The end of the rapids river and the canoe run.'] },
 };
 
