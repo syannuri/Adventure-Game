@@ -25,6 +25,9 @@ export const player = {
   rideJump: false,
   /** holding something while standing (the fishing rod): an upper-body pose the controller plays */
   hold: null as null | AnimState,
+  /** carrying something in both hands in front of her (a dish to the table): arms stay forward, even
+   *  while she walks */
+  carry: false,
   /** reset hook set by the controller */
   teleport: (_x: number, _y: number, _z: number, _facing: number) => {},
 };

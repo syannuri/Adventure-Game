@@ -25,6 +25,8 @@ export interface AnimInput {
   crouch?: number;
   /** horizontal speed while in the air (a running jump becomes a long leap) */
   airSpeed?: number;
+  /** carrying a dish in both hands (an upper-body overlay that holds through walking) */
+  carry?: boolean;
 }
 
 export class AnettAnimator {
@@ -37,6 +39,7 @@ export class AnettAnimator {
   private blinkTimer = 2;
   private blinkT = -1;
   private actionWeight = 0;
+  private carryW = 0;
   private lastAction: AnimState = 'wave';
   private actionTime = 0;
   /** last value of the mouth parameter, used by face rendering */
@@ -92,6 +95,18 @@ export class AnettAnimator {
       }
       this.target.mouth = Math.max(this.target.mouth, ov.mouth * inp.overlay);
       this.target.brow = Math.max(this.target.brow, ov.brow * inp.overlay);
+    }
+
+    // ---- carrying a dish: forearms forward and level, hands either side of it
+    this.carryW += ((inp.carry && !inp.action ? 1 : 0) - this.carryW) * damp(10, dt);
+    if (this.carryW > 0.001) {
+      const ov = POSES.carry(t, this.phase);
+      for (const j of UPPER_BODY) {
+        const a = this.target.joints[j];
+        const b = ov.joints[j];
+        for (let i = 0; i < 3; i++) a[i] += (b[i] - a[i]) * this.carryW;
+      }
+      this.target.mouth = Math.max(this.target.mouth, ov.mouth * this.carryW);
     }
 
     // ---- damp current toward target

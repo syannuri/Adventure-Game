@@ -19,8 +19,8 @@ import { spawnBurst } from '../../effects/Bursts';
 import { writeSave } from '../../../systems/save';
 import { tr } from '../../../i18n';
 import { OUTFITS, outfitOf, type OutfitId } from '../../characters/Anett/outfits';
-import { BED, DEFAULT_WALLS, F2, FENCE_Z, YARD, HOME, HOME_Y, PAINT_SPOTS, SEATS, SHEET_BASKET, SHEET_COLORS, toLocal, VANITY, FIREPLACE, PIANO, F1, HOB, toWorld, toWorldHeading, TV, WALL_COLORS, WARDROBE, type Seat } from './houseLayout';
-import { house } from './houseState';
+import { BED, DEFAULT_WALLS, F2, FENCE_Z, YARD, HOME, HOME_Y, PAINT_SPOTS, SEATS, SHEET_BASKET, SHEET_COLORS, toLocal, VANITY, FIREPLACE, PIANO, F1, HOB, OVEN, BLENDER, DINING, toWorld, toWorldHeading, TV, WALL_COLORS, WARDROBE, type Seat } from './houseLayout';
+import { house, type Dish } from './houseState';
 import { BEAT, SONGS } from '../../../data/pianoTune';
 
 const g = () => useGame.getState();
@@ -125,6 +125,14 @@ function sitDown(s: Seat) {
     window.setTimeout(() => setFire(true), 300);
     toast('🍡', tr().home.marshStart, '🔥', 3000);
     audio.sfx('pop', { pitch: 1.2 });
+  } else if (s.kind === 'bake') {
+    Object.assign(house.bake, { stage: 'mix', stir: 0, t0: 0, deco: 0 });
+    toast('🎂', tr().home.bakeStart, '🥣', 3000);
+    audio.sfx('pop', { pitch: 1.1 });
+  } else if (s.kind === 'juice') {
+    Object.assign(house.juice, { stage: 'fruit', fruits: [], t0: 0 });
+    toast('🧃', tr().home.juiceStart, '🍓', 3000);
+    audio.sfx('pop', { pitch: 1.2 });
   } else if (s.kind === 'cook') {
     Object.assign(house.cook, { stage: 'empty', k1: 0, k2: 0, flipAt: 0 });
     toast('🥞', tr().home.cookStart, '🍳', 3000);
@@ -149,8 +157,8 @@ function sitDown(s: Seat) {
     audio.sfx('pop', { pitch: 0.9 });
     if (s.kind === 'sofa' && house.tv) toast('📺', tr().home.tvStart, '😄', 2200);
   }
-  if (s.kind === 'cook') {
-    rideAction.current = { label: cookLabel, verb: 'touch', onPress: cookPress };
+  if (s.kind === 'cook' || s.kind === 'bake' || s.kind === 'juice') {
+    rideAction.current = s.kind === 'cook' ? { label: cookLabel, verb: 'touch', onPress: cookPress } : s.kind === 'bake' ? { label: bakeLabel, verb: 'touch', onPress: bakePress } : { label: juiceLabel, verb: 'touch', onPress: juicePress };
     return;
   }
   rideAction.current = {
@@ -233,18 +241,117 @@ function cookPress() {
     audio.sfx('pop', { pitch: 1.4 });
   } else if (c.stage === 'side2' && c.k2 >= 1) {
     c.stage = 'empty';
-    c.stack = Math.min(5, c.stack + 1);
+    c.stack = Math.min(3, c.stack + 1);
     const n = (g().save.home?.pancakes ?? 0) + 1;
     saveHome({ pancakes: n });
     audio.sfx('star', { pitch: 1.2 + c.stack * 0.05 });
     const pl = toWorld(PLATE.x, PLATE.z);
     spawnBurst(pl.x, HOME_Y + F1 + 1.1 + c.stack * 0.04, pl.z, '#ffd34d', 12, { speed: 0.9, up: 1.0, life: 0.7 });
-    if (c.stack >= 5) {
-      toast('🥞', tr().home.cookDone, '💖', 3000);
-      standUp();
+    if (c.stack >= 3) {
+      c.stack = 0;
+      pickUp('pancake');
     } else toast('🥞', tr().home.cookServed(c.stack), '🍓', 2200);
   } else audio.sfx('tap', { volume: 0.4, pitch: 1.2 });
 }
+/** the fruits for the juice (the button offers them in turn), with their colours */
+export const FRUIT_COLORS = ['#ff4d6d', '#ffe066', '#ff9f1c', '#8bd450'];
+const fruitOffered = () => Math.floor(performance.now() / 1400) % FRUIT_COLORS.length;
+
+/** the dish is ready: she picks it up and carries it to the dining table */
+function pickUp(d: Dish) {
+  house.dish = d;
+  standUp();
+  player.carry = true;
+  audio.sfx('star', { pitch: 1.3 });
+  spawnBurst(player.position.x, player.position.y + 1.0, player.position.z, '#ffd34d', 14, { speed: 1.0, up: 1.1, life: 0.7 });
+  toast(d === 'cake' ? '🎂' : d === 'juice' ? '🧃' : '🥞', tr().home.carry(tr().home.dishes[d]), '🍽️', 3200);
+}
+/** set the dish on the dining table */
+function serveDish() {
+  const d = house.dish;
+  if (!d) return;
+  house.dish = null;
+  player.carry = false;
+  if (!house.table.includes(d)) house.table.push(d);
+  const sp = toWorld(DINING.x + TABLE_SPOT[d][0], DINING.z + TABLE_SPOT[d][1]);
+  spawnBurst(sp.x, HOME_Y + F1 + 1.0, sp.z, '#ffd34d', 18, { speed: 1.1, up: 1.2, life: 0.8 });
+  audio.sfx('star', { pitch: 1.5 });
+  toast('🍽️', tr().home.served(tr().home.dishes[d]), '😋', 2800);
+  saveHome({ served: (g().save.home?.served ?? 0) + 1 });
+}
+/** where each dish goes on the table (local offsets from its middle) */
+export const TABLE_SPOT: Record<Dish, [number, number]> = { pancake: [-0.6, 0.02], cake: [0.6, 0.02], juice: [-0.25, 0.08] };
+
+const BAKE_TIME = 5;
+function bakeLabel() {
+  const b = house.bake;
+  const h = tr().home;
+  if (b.stage === 'mix') return h.bakeStir;
+  if (b.stage === 'ready') return h.bakeIn;
+  if (b.stage === 'baking') return h.bakeWait;
+  if (b.stage === 'baked') return h.bakeOut;
+  return h.bakeDeco[Math.min(2, b.deco)];
+}
+function bakePress() {
+  const b = house.bake;
+  const p = toWorld(OVEN.x - 0.2, OVEN.z - 0.55);
+  if (b.stage === 'mix') {
+    b.stir++;
+    b.t0 = house.t;
+    audio.sfx('tap', { volume: 0.5, pitch: 0.9 + b.stir * 0.1 });
+    spawnBurst(p.x, HOME_Y + F1 + 1.1, p.z, '#7a4a2a', 4, { speed: 0.4, up: 0.5, life: 0.4 });
+    if (b.stir >= 4) b.stage = 'ready';
+  } else if (b.stage === 'ready') {
+    b.stage = 'baking';
+    b.t0 = house.t;
+    audio.sfx('magic', { volume: 0.4, pitch: 0.8 });
+  } else if (b.stage === 'baked') {
+    b.stage = 'deco';
+    b.deco = 0;
+    audio.sfx('pop', { pitch: 1.2 });
+  } else if (b.stage === 'deco') {
+    b.deco++;
+    const c = toWorld(OVEN.x, OVEN.z - 0.6);
+    spawnBurst(c.x, HOME_Y + F1 + 1.15, c.z, ['#ffd6e6', '#ff4d6d', '#ffd34d'][b.deco - 1], 10, { speed: 0.7, up: 0.8, life: 0.6 });
+    audio.sfx('pop', { pitch: 1.3 + b.deco * 0.15 });
+    if (b.deco >= 3) {
+      saveHome({ cakes: (g().save.home?.cakes ?? 0) + 1 });
+      pickUp('cake');
+    }
+  } else audio.sfx('tap', { volume: 0.4, pitch: 1.2 });
+}
+
+const BLEND_TIME = 2.6;
+function juiceLabel() {
+  const j = house.juice;
+  const h = tr().home;
+  if (j.stage === 'fruit') return h.juiceFruit(h.fruits[fruitOffered()]);
+  if (j.stage === 'blend') return j.t0 > 0 ? h.juiceWait : h.juiceBlend;
+  if (j.stage === 'pour') return h.juicePour;
+  return h.juiceWait;
+}
+function juicePress() {
+  const j = house.juice;
+  const p = toWorld(BLENDER.x, BLENDER.z - 0.6);
+  if (j.stage === 'fruit') {
+    const f = fruitOffered();
+    j.fruits.push(f);
+    audio.sfx('pop', { pitch: 1.0 + j.fruits.length * 0.15 });
+    spawnBurst(p.x, HOME_Y + F1 + 1.35, p.z, FRUIT_COLORS[f], 6, { speed: 0.5, up: 0.6, life: 0.5 });
+    if (j.fruits.length >= 3) {
+      j.stage = 'blend';
+      j.t0 = 0;
+    }
+  } else if (j.stage === 'blend' && j.t0 === 0) {
+    j.t0 = house.t;
+    audio.sfx('magic', { volume: 0.5, pitch: 0.6 });
+  } else if (j.stage === 'pour') {
+    j.stage = 'poured';
+    j.t0 = house.t;
+    audio.sfx('splash', { volume: 0.4, pitch: 1.5 });
+  } else audio.sfx('tap', { volume: 0.4, pitch: 1.2 });
+}
+
 /** the roast pose's clock: how toasted (0..1), then 1+ while she nibbles it */
 const marshPhase = (t: number) => {
   const c = t % MARSH_CYCLE;
@@ -468,6 +575,7 @@ function Pancakes() {
   useFrame(() => {
     const c = house.cook;
     const cooking = house.act === 'cook';
+    const stirring = house.act === 'bake' && (house.bake.stage === 'mix' || house.bake.stage === 'deco');
     // the stack on the plate (stays there while she is home)
     stack.current.children.forEach((m, i) => {
       if (m.userData.cake) m.visible = i < c.stack;
@@ -496,12 +604,12 @@ function Pancakes() {
       mats[0].color.copy(v.raw).lerp(v.gold, Math.max(c.k1, c.k2) * 0.6);
     }
     // the spatula in her right hand, its blade toward the pan
-    spat.current.visible = cooking;
-    if (cooking) {
+    spat.current.visible = cooking || stirring;
+    if (cooking || stirring) {
       if (handsActive()) heroHands.R!.getWorldPosition(v.a);
       else v.a.set(player.position.x, player.position.y + 0.9, player.position.z);
       spat.current.position.copy(v.a);
-      const p = toWorld(HOB.x, HOB.z - 0.63);
+      const p = cooking ? toWorld(HOB.x, HOB.z - 0.63) : toWorld(BOWL.x, BOWL.z);
       spat.current.lookAt(p.x, HOME_Y + F1 + 1.04, p.z);
     }
   });
@@ -555,6 +663,278 @@ function Pancakes() {
   );
 }
 
+/** where the mixing bowl / the cake stand on the counter, by the oven */
+const BOWL = { x: OVEN.x, z: -6.45 };
+/** the blender on the counter and the glass beside it */
+const JAR = { x: BLENDER.x, z: -6.5 };
+const GLASS = { x: BLENDER.x + 0.26, z: -6.4 };
+const mixColor = (fr: number[]) => {
+  const c = new THREE.Color(0, 0, 0);
+  const t = new THREE.Color();
+  fr.forEach((f) => c.add(t.set(FRUIT_COLORS[f]).multiplyScalar(1 / Math.max(1, fr.length))));
+  return c;
+};
+
+/**
+ * A finished dish, drawn the same wherever it is (on the counter, on her tray, on the table): a plate
+ * of pancakes, the chocolate cake (`deco` 0-3: cream, strawberries, candle) or a glass of juice.
+ * `get` is read every frame.
+ */
+function DishModel({ get }: { get: () => { kind: Dish | null; deco?: number; color?: THREE.Color; fill?: number } }) {
+  const pan = useRef<THREE.Group>(null!);
+  const cake = useRef<THREE.Group>(null!);
+  const cream = useRef<THREE.Group>(null!);
+  const berries = useRef<THREE.Group>(null!);
+  const candle = useRef<THREE.Group>(null!);
+  const flame = useRef<THREE.Mesh>(null!);
+  const glass = useRef<THREE.Group>(null!);
+  const liquid = useRef<THREE.Mesh>(null!);
+  const liqMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#ff8fb1', roughness: 0.3 }), []);
+  useFrame(({ clock }) => {
+    const d = get();
+    pan.current.visible = d.kind === 'pancake';
+    cake.current.visible = d.kind === 'cake';
+    glass.current.visible = d.kind === 'juice';
+    if (d.kind === 'cake') {
+      const k = d.deco ?? 3;
+      cream.current.visible = k >= 1;
+      berries.current.visible = k >= 2;
+      candle.current.visible = k >= 3;
+      flame.current.scale.setScalar(1 + Math.sin(clock.elapsedTime * 18) * 0.15);
+    }
+    if (d.kind === 'juice') {
+      const f = Math.max(0.02, d.fill ?? 1);
+      liquid.current.scale.y = f;
+      liquid.current.position.y = 0.012 + 0.075 * f;
+      if (d.color) liqMat.color.copy(d.color);
+    }
+  });
+  return (
+    <>
+      <group ref={pan} visible={false}>
+        <mesh position={[0, 0.006, 0]}>
+          <cylinderGeometry args={[0.2, 0.17, 0.014, 22]} />
+          <meshStandardMaterial color="#ffffff" roughness={0.35} />
+        </mesh>
+        {[0, 1, 2].map((i) => (
+          <mesh key={i} position={[Math.sin(i * 2.3) * 0.008, 0.027 + i * 0.032, 0]}>
+            <cylinderGeometry args={[0.13, 0.13, 0.03, 20]} />
+            <meshStandardMaterial color="#d9963d" roughness={0.75} />
+          </mesh>
+        ))}
+        <mesh position={[0, 0.115, 0]}>
+          <boxGeometry args={[0.05, 0.022, 0.05]} />
+          <meshStandardMaterial color="#fff1a8" />
+        </mesh>
+        {[0, 1, 2].map((i) => (
+          <mesh key={i} position={[Math.cos(i * 2.1 + 0.5) * 0.08, 0.12, Math.sin(i * 2.1 + 0.5) * 0.08]} scale={[1, 1.25, 1]}>
+            <sphereGeometry args={[0.022, 10, 8]} />
+            <meshStandardMaterial color="#ff4d6d" roughness={0.4} />
+          </mesh>
+        ))}
+      </group>
+      <group ref={cake} visible={false}>
+        <mesh position={[0, 0.008, 0]}>
+          <cylinderGeometry args={[0.2, 0.2, 0.016, 24]} />
+          <meshStandardMaterial color="#ffffff" roughness={0.35} />
+        </mesh>
+        <mesh position={[0, 0.085, 0]}>
+          <cylinderGeometry args={[0.15, 0.15, 0.14, 24]} />
+          <meshStandardMaterial color="#6b3a1f" roughness={0.8} />
+        </mesh>
+        <group ref={cream}>
+          <mesh position={[0, 0.16, 0]}>
+            <cylinderGeometry args={[0.155, 0.155, 0.02, 24]} />
+            <meshStandardMaterial color="#ffd6e6" roughness={0.5} />
+          </mesh>
+          {Array.from({ length: 10 }, (_, i) => (
+            <mesh key={i} position={[Math.cos((i / 10) * Math.PI * 2) * 0.13, 0.17, Math.sin((i / 10) * Math.PI * 2) * 0.13]}>
+              <sphereGeometry args={[0.022, 8, 6]} />
+              <meshStandardMaterial color="#fff0f6" roughness={0.5} />
+            </mesh>
+          ))}
+        </group>
+        <group ref={berries}>
+          {Array.from({ length: 5 }, (_, i) => (
+            <mesh key={i} position={[Math.cos((i / 5) * Math.PI * 2 + 0.3) * 0.075, 0.19, Math.sin((i / 5) * Math.PI * 2 + 0.3) * 0.075]} scale={[1, 1.25, 1]}>
+              <sphereGeometry args={[0.024, 10, 8]} />
+              <meshStandardMaterial color="#ff4d6d" roughness={0.4} />
+            </mesh>
+          ))}
+        </group>
+        <group ref={candle}>
+          <mesh position={[0, 0.22, 0]}>
+            <cylinderGeometry args={[0.012, 0.012, 0.09, 8]} />
+            <meshStandardMaterial color="#7cc8f2" />
+          </mesh>
+          <mesh ref={flame} position={[0, 0.28, 0]} scale={[1, 1.6, 1]}>
+            <sphereGeometry args={[0.014, 8, 6]} />
+            <meshBasicMaterial color="#ffcf4d" />
+          </mesh>
+        </group>
+      </group>
+      <group ref={glass} visible={false}>
+        <mesh position={[0, 0.09, 0]}>
+          <cylinderGeometry args={[0.05, 0.042, 0.18, 14, 1, true]} />
+          <meshStandardMaterial color="#ffffff" transparent opacity={0.35} roughness={0.05} side={THREE.DoubleSide} />
+        </mesh>
+        <mesh ref={liquid} material={liqMat} position={[0, 0.087, 0]}>
+          <cylinderGeometry args={[0.046, 0.04, 0.15, 14]} />
+        </mesh>
+        <mesh position={[0.018, 0.17, 0]} rotation-z={-0.2}>
+          <cylinderGeometry args={[0.007, 0.007, 0.2, 6]} />
+          <meshStandardMaterial color="#ff6b9a" />
+        </mesh>
+        <mesh position={[-0.045, 0.17, 0]} rotation-x={Math.PI / 2}>
+          <torusGeometry args={[0.02, 0.008, 6, 12, Math.PI]} />
+          <meshStandardMaterial color="#ffb347" />
+        </mesh>
+      </group>
+    </>
+  );
+}
+
+/** the kitchen bits for the cake and the juice, the dish on her tray, and the dishes on the table */
+function KitchenProps() {
+  const bowl = useRef<THREE.Group>(null!);
+  const batter = useRef<THREE.Mesh>(null!);
+  const glow = useRef<THREE.MeshBasicMaterial>(null!);
+  const glowMesh = useRef<THREE.Mesh>(null!);
+  const cakeAt = useRef<THREE.Group>(null!);
+  const blender = useRef<THREE.Group>(null!);
+  const fruits = useRef<THREE.Group>(null!);
+  const jarLiquid = useRef<THREE.Mesh>(null!);
+  const glassAt = useRef<THREE.Group>(null!);
+  const tray = useRef<THREE.Group>(null!);
+  const spots = useRef<THREE.Group[]>([]);
+  const jarMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#ff8fb1', roughness: 0.3 }), []);
+  const v = useMemo(() => ({ a: new THREE.Vector3(), b: new THREE.Vector3(), col: new THREE.Color('#ff8fb1') }), []);
+  const juiceCol = () => (house.juice.fruits.length ? mixColor(house.juice.fruits) : v.col);
+  useEffect(() => {
+    const place = (o: THREE.Object3D, lx: number, lz: number, y: number) => {
+      const w = toWorld(lx, lz);
+      o.position.set(w.x, HOME_Y + y, w.z);
+      o.rotation.y = HOME.rot;
+    };
+    place(bowl.current, BOWL.x, BOWL.z, F1 + 0.96);
+    place(cakeAt.current, BOWL.x, BOWL.z, F1 + 0.96);
+    place(blender.current, JAR.x, JAR.z, F1 + 0.96);
+    blender.current.scale.setScalar(1.45);
+    place(glassAt.current, GLASS.x, GLASS.z, F1 + 0.96);
+    place(glowMesh.current, OVEN.x, -6.6 + 0.41, F1 + 0.38);
+    (['pancake', 'cake', 'juice'] as Dish[]).forEach((d, i) => place(spots.current[i], DINING.x + TABLE_SPOT[d][0], DINING.z + TABLE_SPOT[d][1], F1 + 0.79));
+  }, []);
+  useFrame(({ clock }) => {
+    const b = house.bake;
+    const baking = house.act === 'bake';
+    bowl.current.visible = baking && (b.stage === 'mix' || b.stage === 'ready');
+    batter.current.rotation.y = b.stir * 1.3 + (b.stage === 'mix' ? clock.elapsedTime * 0.5 : 0);
+    const hot = baking && b.stage === "baking" ? 0.85 + Math.sin(clock.elapsedTime * 6) * 0.1 : baking && b.stage === "baked" ? 0.45 : 0;
+    glow.current.opacity += (hot - glow.current.opacity) * 0.1;
+    glowMesh.current.visible = glow.current.opacity > 0.01;
+    cakeAt.current.visible = baking && (b.stage === 'baked' || b.stage === 'deco');
+    // the blender: fruits drop in, whizz round as it blends, then a jug of juice that pours into the glass
+    const j = house.juice;
+    const juicing = house.act === 'juice';
+    fruits.current.children.forEach((m, i) => {
+      const on = juicing && i < j.fruits.length && (j.stage === 'fruit' || (j.stage === 'blend' && (j.t0 === 0 || house.t - j.t0 < 0.8)));
+      m.visible = on;
+      if (on) {
+        ((m as THREE.Mesh).material as THREE.MeshStandardMaterial).color.set(FRUIT_COLORS[j.fruits[i]]);
+        const spin = j.stage === 'blend' && j.t0 > 0 ? (house.t - j.t0) * 14 : 0;
+        m.position.set(Math.cos(i * 2.1 + spin) * 0.03, 0.12 + i * 0.05, Math.sin(i * 2.1 + spin) * 0.03);
+      }
+    });
+    const blending = juicing && j.stage === 'blend' && j.t0 > 0;
+    const level = !juicing ? 0 : j.stage === 'pour' ? 1 : j.stage === 'poured' ? Math.max(0, 1 - (house.t - j.t0)) : blending ? Math.min(1, (house.t - j.t0) / BLEND_TIME) : 0;
+    jarLiquid.current.visible = level > 0.02;
+    jarLiquid.current.scale.y = Math.max(0.02, level);
+    jarLiquid.current.position.y = 0.09 + 0.1 * level;
+    jarLiquid.current.rotation.y = clock.elapsedTime * (blending ? 20 : 0);
+    jarMat.color.copy(juiceCol());
+    blender.current.rotation.z = blending ? Math.sin(clock.elapsedTime * 60) * 0.02 : 0;
+    glassAt.current.visible = juicing && (j.stage === 'pour' || j.stage === 'poured');
+    // the tray in her hands
+    const carrying = !!house.dish && player.carry;
+    tray.current.visible = carrying;
+    if (carrying) {
+      if (handsActive()) {
+        heroHands.L!.getWorldPosition(v.a);
+        heroHands.R!.getWorldPosition(v.b);
+        v.a.add(v.b).multiplyScalar(0.5);
+      } else v.a.set(player.position.x + Math.sin(player.facing) * 0.3, player.position.y + 0.7, player.position.z + Math.cos(player.facing) * 0.3);
+      tray.current.position.set(v.a.x + Math.sin(player.facing) * 0.08, v.a.y - 0.02, v.a.z + Math.cos(player.facing) * 0.08);
+      tray.current.rotation.set(0, player.facing, 0);
+    }
+    (['pancake', 'cake', 'juice'] as Dish[]).forEach((d, i) => (spots.current[i].visible = house.table.includes(d)));
+  });
+  return (
+    <>
+      <group ref={bowl} visible={false}>
+        <mesh position={[0, 0.07, 0]}>
+          <sphereGeometry args={[0.15, 18, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2]} />
+          <meshStandardMaterial color="#9be3f8" roughness={0.3} side={THREE.DoubleSide} />
+        </mesh>
+        <mesh ref={batter} position={[0, 0.045, 0]}>
+          <cylinderGeometry args={[0.125, 0.125, 0.01, 18]} />
+          <meshStandardMaterial color="#7a4a2a" roughness={0.5} />
+        </mesh>
+      </group>
+      <mesh ref={glowMesh} visible={false}>
+        <planeGeometry args={[0.58, 0.34]} />
+        <meshBasicMaterial ref={glow} color="#ffbf5e" transparent opacity={0} depthWrite={false} side={THREE.DoubleSide} />
+      </mesh>
+      <group ref={cakeAt} visible={false}>
+        <DishModel get={() => ({ kind: 'cake', deco: house.bake.stage === 'deco' ? house.bake.deco : 0 })} />
+      </group>
+      <group ref={blender}>
+        <mesh position={[0, 0.04, 0]}>
+          <boxGeometry args={[0.16, 0.08, 0.16]} />
+          <meshStandardMaterial color="#ff8fb1" roughness={0.5} />
+        </mesh>
+        <mesh position={[0, 0.06, 0.082]}>
+          <cylinderGeometry args={[0.015, 0.015, 0.01, 10]} />
+          <meshStandardMaterial color="#ffffff" />
+        </mesh>
+        <mesh position={[0, 0.21, 0]}>
+          <cylinderGeometry args={[0.08, 0.065, 0.26, 14, 1, true]} />
+          <meshStandardMaterial color="#ffffff" transparent opacity={0.3} roughness={0.05} side={THREE.DoubleSide} />
+        </mesh>
+        <mesh position={[0, 0.345, 0]}>
+          <cylinderGeometry args={[0.083, 0.083, 0.02, 14]} />
+          <meshStandardMaterial color="#ff6b9a" />
+        </mesh>
+        <mesh ref={jarLiquid} material={jarMat} visible={false}>
+          <cylinderGeometry args={[0.072, 0.064, 0.2, 14]} />
+        </mesh>
+        <group ref={fruits}>
+          {[0, 1, 2].map((i) => (
+            <mesh key={i} visible={false}>
+              <sphereGeometry args={[0.035, 10, 8]} />
+              <meshStandardMaterial color="#ff4d6d" roughness={0.4} />
+            </mesh>
+          ))}
+        </group>
+      </group>
+      <group ref={glassAt} visible={false}>
+        <DishModel get={() => ({ kind: 'juice', color: juiceCol(), fill: house.juice.stage === 'poured' ? Math.min(1, house.t - house.juice.t0) : 0 })} />
+      </group>
+      <group ref={tray} visible={false}>
+        <mesh position={[0, -0.01, 0]}>
+          <boxGeometry args={[0.46, 0.02, 0.32]} />
+          <meshStandardMaterial color="#e8c39a" roughness={0.6} />
+        </mesh>
+        <DishModel get={() => ({ kind: house.dish, deco: 3, color: juiceCol(), fill: 1 })} />
+      </group>
+      {(['pancake', 'cake', 'juice'] as Dish[]).map((d, i) => (
+        <group key={d} ref={(o) => void (o && (spots.current[i] = o))} visible={false}>
+          <DishModel get={() => ({ kind: d, deco: 3, color: juiceCol(), fill: 1 })} />
+        </group>
+      ))}
+    </>
+  );
+}
+
 /** "Zzz" over the bed while she sleeps */
 function Zzz() {
   const ref = useRef<THREE.Group>(null!);
@@ -595,7 +975,7 @@ function Zzz() {
 
 export function HouseLife() {
   useEffect(() => {
-    const onFloor = (f: 1 | 2) => () => !house.act && !player.ride && floorOf(player.position.y) === f && player.position.y - HOME_Y < 6.5;
+    const onFloor = (f: 1 | 2) => () => !house.act && !house.dish && !player.ride && floorOf(player.position.y) === f && player.position.y - HOME_Y < 6.5;
     const offs = [
       ...SEATS.map((s) => {
         const p = near(s.px, s.pz, s.floor);
@@ -627,6 +1007,21 @@ export function HouseLife() {
             setFire(on);
             toast('🔥', on ? tr().home.fireLit : tr().home.fireOut, on ? '✨' : '💨', 1800);
           },
+        });
+      })(),
+      (() => {
+        // carrying a dish: set it out on the dining table (from anywhere round it)
+        const p = near(DINING.x, DINING.z, 1);
+        return registerInteractable({
+          id: 'home-serve',
+          x: p.x,
+          z: p.z,
+          radius: 2.1,
+          approach: 2.1,
+          label: () => tr().home.serve,
+          verb: 'touch',
+          enabled: () => !!house.dish && !house.act && floorOf(player.position.y) === 1,
+          onInteract: serveDish,
         });
       })(),
       (() => {
@@ -712,7 +1107,7 @@ export function HouseLife() {
         });
       })(),
     ];
-    (window as unknown as { __anettHouse: unknown }).__anettHouse = { house, SEATS, sitDown, standUp, cookPress, wearOutfit, toWorld, toLocal, HOME, HOME_Y };
+    (window as unknown as { __anettHouse: unknown }).__anettHouse = { house, SEATS, sitDown, standUp, cookPress, bakePress, juicePress, serveDish, wearOutfit, toWorld, toLocal, HOME, HOME_Y };
     return () => {
       offs.forEach((o) => o());
       if (house.act) {
@@ -726,6 +1121,9 @@ export function HouseLife() {
       house.fire = false;
       house.cook.stack = 0;
       house.cook.stage = 'empty';
+      house.dish = null;
+      house.table.length = 0;
+      player.carry = false;
     };
   }, []);
 
@@ -754,8 +1152,8 @@ export function HouseLife() {
       return;
     }
     const w = toWorld(seat.x, seat.z);
-    const pose = seat.kind === 'bed' ? 'sleep' : seat.kind === 'shower' ? 'shower' : seat.kind === 'brush' ? 'brush' : seat.kind === 'comb' ? 'comb' : seat.kind === 'piano' ? 'piano' : seat.kind === 'stool' ? 'snack' : seat.kind === 'fireside' ? 'warm' : seat.kind === 'marsh' ? 'roast' : seat.kind === 'cook' ? 'cook' : seat.kind === 'tub' ? 'bathe' : seat.kind === 'sofa' && house.tv ? 'watch' : 'sitChair';
-    player.ride = { x: w.x, y: HOME_Y + seat.y, z: w.z, facing: toWorldHeading(seat.facing), pose, phase: seat.kind === 'brush' || seat.kind === 'comb' ? house.t : seat.kind === 'piano' ? (house.piano.mode === 'listen' ? pianoPhase(house.t) : house.piano.hits + Math.min(0.99, (house.t - house.piano.hitAt) / BEAT)) : seat.kind === 'marsh' ? marshPhase(house.t) : seat.kind === 'cook' ? (house.cook.stage === 'flip' ? (house.t - house.cook.flipAt) / FLIP : 0) : undefined, tilt: seat.kind === 'bed' ? -Math.PI / 2 : undefined };
+    const pose = seat.kind === 'bed' ? 'sleep' : seat.kind === 'shower' ? 'shower' : seat.kind === 'brush' ? 'brush' : seat.kind === 'comb' ? 'comb' : seat.kind === 'piano' ? 'piano' : seat.kind === 'stool' ? 'snack' : seat.kind === 'fireside' ? 'warm' : seat.kind === 'marsh' ? 'roast' : seat.kind === 'cook' || seat.kind === 'bake' || seat.kind === 'juice' ? 'cook' : seat.kind === 'tub' ? 'bathe' : seat.kind === 'sofa' && house.tv ? 'watch' : 'sitChair';
+    player.ride = { x: w.x, y: HOME_Y + seat.y, z: w.z, facing: toWorldHeading(seat.facing), pose, phase: seat.kind === 'brush' || seat.kind === 'comb' ? house.t : seat.kind === 'piano' ? (house.piano.mode === 'listen' ? pianoPhase(house.t) : house.piano.hits + Math.min(0.99, (house.t - house.piano.hitAt) / BEAT)) : seat.kind === 'marsh' ? marshPhase(house.t) : seat.kind === 'cook' ? (house.cook.stage === 'flip' ? (house.t - house.cook.flipAt) / FLIP : 0) : seat.kind === 'bake' ? (house.bake.stage === 'mix' && house.bake.stir > 0 ? Math.min(1, (house.t - house.bake.t0) / 0.6) : 0) : seat.kind === 'juice' ? (house.juice.stage === 'poured' ? Math.min(0.99, house.t - house.juice.t0) : 0) : undefined, tilt: seat.kind === 'bed' ? -Math.PI / 2 : undefined };
     if (seat.kind === 'shower' && Math.random() < dt * 4) spawnBurst(w.x, HOME_Y + seat.y + 1.5, w.z, '#ffffff', 2, { speed: 0.5, up: 0.6, life: 0.6 });
     if (seat.kind === 'brush' || seat.kind === 'comb') {
       // keep the view over her shoulder so her reflection stays in the mirror (unless the player looks round)
@@ -814,6 +1212,31 @@ export function HouseLife() {
         audio.sfx('star', { pitch: 1.25 });
         spawnBurst(w.x, HOME_Y + seat.y + 0.9, w.z, '#ffe6a8', 12, { speed: 0.9, up: 1.0, life: 0.7 });
         toast('🍡', tr().home.marshDone(n), '😋', 2400);
+      }
+    }
+    if (seat.kind === 'bake') {
+      const b = house.bake;
+      if (b.stage === 'baking') {
+        const o = toWorld(OVEN.x, OVEN.z - 0.4);
+        if (Math.random() < dt * 2) spawnBurst(o.x, HOME_Y + F1 + 0.75, o.z, '#ffe6b0', 1, { speed: 0.2, up: 0.5, life: 0.6 });
+        if (house.t - b.t0 > BAKE_TIME) {
+          b.stage = 'baked';
+          toast('🎂', tr().home.bakeReady, '✨', 2400);
+          audio.sfx('magic', { volume: 0.5, pitch: 1.6 });
+        }
+      }
+    }
+    if (seat.kind === 'juice') {
+      const j = house.juice;
+      if (j.stage === 'blend' && j.t0 > 0) {
+        if (Math.random() < dt * 6) audio.sfx('tap', { volume: 0.15, pitch: 0.5 + Math.random() * 0.2 });
+        if (house.t - j.t0 > BLEND_TIME) {
+          j.stage = 'pour';
+          audio.sfx('pop', { pitch: 1.5 });
+        }
+      } else if (j.stage === 'poured' && house.t - j.t0 > 1.1) {
+        pickUp('juice');
+        return;
       }
     }
     if (seat.kind === 'cook') {
@@ -879,6 +1302,7 @@ export function HouseLife() {
       <Snack />
       <MarshStick />
       <Pancakes />
+      <KitchenProps />
     </>
   );
 }

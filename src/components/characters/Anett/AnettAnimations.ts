@@ -80,6 +80,7 @@ export type AnimState =
   | 'warm'
   | 'roast'
   | 'cook'
+  | 'carry'
   | 'bathe';
 
 const S = Math.sin;
@@ -721,6 +722,19 @@ export const POSES: Record<AnimState, (t: number, phase: number) => Pose> = {
     p.mouth = 0.25 + f * 0.45;
     p.squint = 0.3;
     p.brow = 0.35 + f * 0.3;
+    return p;
+  },
+
+  /** (upper body only) carrying a dish in front of her with both hands, proud and careful */
+  carry: (t) => {
+    const p = emptyPose();
+    p.joints.spine = [-0.04, 0, 0];
+    p.joints.neck = [0.12, 0, S(t * 2) * 0.03];
+    p.joints.shoulderL = [-0.62, 0, 0.3];
+    p.joints.elbowL = [-1.15, 0, 0];
+    p.joints.shoulderR = [-0.62, 0, -0.3];
+    p.joints.elbowR = [-1.15, 0, 0];
+    p.mouth = 0.3;
     return p;
   },
 
