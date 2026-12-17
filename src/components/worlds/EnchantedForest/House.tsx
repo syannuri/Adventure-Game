@@ -2148,6 +2148,7 @@ export function House() {
   const drops = useRef<THREE.Group>(null!);
   const blanket = useRef<THREE.Group>(null!);
   const fire = useRef<THREE.Group>(null!);
+  const fireK = useRef(0);
   const tv = useMemo(tvPainter, []);
   const pics = useMemo(paintings, []);
   const walls = useGame((s) => s.save.home?.walls);
@@ -2300,9 +2301,17 @@ export function House() {
     }
     // the fire flickers
     const t = clock.elapsedTime;
+    // (it grows up from the logs when lit and dies down when put out)
+    fireK.current += ((house.fire ? 1 : 0) - fireK.current) * Math.min(1, dt * (house.fire ? 1.6 : 2.5));
+    const fk = fireK.current;
+    fire.current.visible = fk > 0.02;
     fire.current.children.forEach((c, i) => {
-      c.scale.y = 1 + Math.sin(t * (7 + i * 2.3) + i) * 0.18 + Math.sin(t * 13.1 + i * 3) * 0.08;
-      c.scale.x = c.scale.z = 1 + Math.sin(t * 5.3 + i) * 0.06;
+      if ((c as THREE.PointLight).isPointLight) {
+        (c as THREE.PointLight).intensity = 1.6 * fk * (1 + Math.sin(t * 11 + i) * 0.12);
+        return;
+      }
+      c.scale.y = fk * (1 + Math.sin(t * (7 + i * 2.3) + i) * 0.18 + Math.sin(t * 13.1 + i * 3) * 0.08);
+      c.scale.x = c.scale.z = (0.4 + fk * 0.6) * (1 + Math.sin(t * 5.3 + i) * 0.06);
     });
     // the shower runs
     drops.current.visible = house.shower;
@@ -2360,9 +2369,9 @@ export function House() {
         <planeGeometry args={[2.85, 1.6]} />
       </mesh>
       <group ref={fire} position={[FIREPLACE.x + 0.2, F1 + 0.22, FIREPLACE.z]}>
-        {[-0.22, 0, 0.22].map((dz, i) => (
-          <mesh key={i} position={[0, 0.2, dz]} material={fireMats[i === 1 ? 1 : 0]}>
-            <coneGeometry args={[0.14 - (i === 1 ? 0.03 : 0), 0.45 - (i === 1 ? 0.12 : 0), 6]} />
+        {[-0.22, 0, 0.22, -0.1, 0.12].map((dz, i) => (
+          <mesh key={i} position={[i > 2 ? 0.06 : 0, i > 2 ? 0.14 : 0.2, dz]} material={fireMats[i === 1 || i > 2 ? 1 : 0]}>
+            <coneGeometry args={[i > 2 ? 0.07 : 0.14 - (i === 1 ? 0.03 : 0), i > 2 ? 0.28 : 0.45 - (i === 1 ? 0.12 : 0), 6]} />
           </mesh>
         ))}
         <pointLight color="#ffb35c" intensity={1.2} distance={5} decay={2} position={[0.4, 0.4, 0]} />

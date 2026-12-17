@@ -10,12 +10,17 @@ import { useEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { cameraState, player } from '../../systems/playerState';
-import { input } from '../../systems/input';
+import { cameraKeys, input } from '../../systems/input';
 import { getWorldPhysics, segmentHitFraction } from '../../systems/physics';
 import { useGame } from '../../systems/store';
 import { angleDelta, clamp, damp, easeInOut, smoothstep } from '../../utils/math';
 
 const lerpN = (a: number, b: number, t: number) => a + (b - a) * t;
+/** how far the camera can tilt: a little below Anet (looking up at the sky) to straight overhead */
+export const PITCH_MIN = -0.6;
+export const PITCH_MAX = 1.48;
+export const DIST_MIN = 2.2;
+export const DIST_MAX = 24;
 const tmpTarget = new THREE.Vector3();
 const desired = new THREE.Vector3();
 const lookPoint = new THREE.Vector3();
@@ -24,7 +29,7 @@ const cinePos = new THREE.Vector3();
 
 export function FollowCamera({ introCenter = new THREE.Vector3(0, 1, -2) }: { introCenter?: THREE.Vector3 }) {
   const { camera, gl } = useThree();
-  const st = useRef({ init: false, snapped: false, frames: 0, idle: 0, groundY: 0, groundInit: false, recenter: 0, indoorK: 0, dist: 6, target: new THREE.Vector3(), look: new THREE.Vector3() });
+  const st = useRef({ init: false, snapped: false, frames: 0, idle: 0, groundY: 0, groundInit: false, recenter: 0, indoorK: 0, dist: 6, indUser: false, indKey: '', pitchNow: 0.3, distNow: 6, target: new THREE.Vector3(), look: new THREE.Vector3() });
 
   // ---- pointer orbit & zoom (attached to the canvas only, so UI buttons never rotate the camera)
   useEffect(() => {
@@ -88,9 +93,25 @@ export function FollowCamera({ introCenter = new THREE.Vector3(0, 1, -2) }: { in
     const turn = camSet.camSpeed === 'slow' ? 0.55 : camSet.camSpeed === 'fast' ? 1.5 : 1;
     const autoCam = camSet.camMode !== 'fixed';
     if (!g.paused) {
+      // held camera keys feel like a slow drag
+      const ck = cameraKeys();
+      if (ck.yaw || ck.pitch || ck.zoom) {
+        input.lookDelta.x += ck.yaw * 420 * dt;
+        input.lookDelta.y += ck.pitch * 300 * dt;
+        input.zoomDelta += ck.zoom * 9 * dt;
+        input.lastLookTime = performance.now();
+      }
+      if (input.zoomDelta) input.lastLookTime = performance.now();
+      // the player steering the camera indoors takes over from the doll's-house view (no jump: start
+      // from what is on screen)
+      if (cameraState.indoor && !s.indUser && (input.lookDelta.x || input.lookDelta.y || input.zoomDelta)) {
+        s.indUser = true;
+        cameraState.pitch = s.pitchNow;
+        cameraState.distance = s.distNow;
+      }
       cameraState.yaw -= input.lookDelta.x * 0.0055 * turn;
-      cameraState.pitch = clamp(cameraState.pitch + input.lookDelta.y * 0.0035 * turn, -0.05, 1.05);
-      cameraState.distance = clamp(cameraState.distance + input.zoomDelta, 3.6, 11);
+      cameraState.pitch = clamp(cameraState.pitch + input.lookDelta.y * 0.0035 * turn, PITCH_MIN, PITCH_MAX);
+      cameraState.distance = clamp(cameraState.distance + input.zoomDelta, DIST_MIN, DIST_MAX);
     }
     input.lookDelta.x = 0;
     input.lookDelta.y = 0;
@@ -156,11 +177,21 @@ export function FollowCamera({ introCenter = new THREE.Vector3(0, 1, -2) }: { in
     s.target.y += (wantY - s.target.y) * damp(player.grounded ? 6 : 4, dt);
 
     // indoors the camera looks down from higher up and stays closer (the house opens like a doll's house)
+    // (once the player turns or zooms the camera in there, their own view is kept until a new indoor
+    // view is asked for, e.g. at the bathroom mirror)
     const ind = cameraState.indoor;
-    s.indoorK += ((ind ? 1 : 0) - s.indoorK) * damp(4, dt);
-    const pitch = ind ? Math.max(cameraState.pitch, lerpN(cameraState.pitch, ind.pitch, s.indoorK)) : lerpN(cameraState.pitch, Math.max(cameraState.pitch, 0.62), s.indoorK);
+    const key = ind ? `${ind.pitch}|${ind.dist}` : '';
+    if (key !== s.indKey) {
+      s.indKey = key;
+      s.indUser = false;
+    }
+    const auto = ind && !s.indUser;
+    s.indoorK += ((auto ? 1 : 0) - s.indoorK) * damp(4, dt);
+    const pitch = auto ? Math.max(cameraState.pitch, lerpN(cameraState.pitch, ind.pitch, s.indoorK)) : s.indUser ? cameraState.pitch : lerpN(cameraState.pitch, Math.max(cameraState.pitch, 0.62), s.indoorK);
     const cp = Math.cos(pitch);
-    let dist = ind ? Math.min(cameraState.distance, lerpN(cameraState.distance, ind.dist, s.indoorK)) : cameraState.distance;
+    let dist = auto ? Math.min(cameraState.distance, lerpN(cameraState.distance, ind.dist, s.indoorK)) : cameraState.distance;
+    s.pitchNow = pitch;
+    s.distNow = dist;
     const ox = Math.sin(cameraState.yaw) * cp;
     const oz = Math.cos(cameraState.yaw) * cp;
     const oy = Math.sin(pitch);
@@ -188,6 +219,7 @@ export function FollowCamera({ introCenter = new THREE.Vector3(0, 1, -2) }: { in
     const gh = world.height(desired.x, desired.z) + 0.45;
     if (desired.y < gh) desired.y = gh;
     lookPoint.copy(s.target);
+    if (pitch < 0.05) lookPoint.y += (0.05 - pitch) * 4.5;
 
     // ---- cinematics
     const c = g.cinematic;

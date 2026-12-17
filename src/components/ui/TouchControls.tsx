@@ -4,6 +4,10 @@ import { input, JOY_RUN, setTouchMove } from '../../systems/input';
 import { useGame } from '../../systems/store';
 import { useT } from '../../i18n/useT';
 import { Icon } from './Icons';
+import { cameraState } from '../../systems/playerState';
+
+/** the zoom button's steps (camera distance) */
+const ZOOMS = [3.2, 6, 11, 18];
 
 export function useIsTouch() {
   const [touch, setTouch] = useState(() => typeof window !== 'undefined' && (window.matchMedia?.('(pointer: coarse)').matches || 'ontouchstart' in window));
@@ -86,6 +90,18 @@ export function TouchControls() {
           </button>
           <button className="tbtn small cam" aria-label={t.touch.camera} onPointerDown={press(() => (input.recenter = true))}>
             <span style={{ fontSize: 22, lineHeight: 1 }}>🎥</span>
+          </button>
+          <button
+            className="tbtn small cam"
+            aria-label={t.touch.zoom}
+            onPointerDown={press(() => {
+              // near -> middle -> far -> very far, then back near
+              const d = cameraState.distance;
+              const next = ZOOMS.find((z) => z > d + 0.5) ?? ZOOMS[0];
+              input.zoomDelta += next - d;
+            })}
+          >
+            <span style={{ fontSize: 22, lineHeight: 1 }}>🔍</span>
           </button>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14, alignItems: 'center' }}>
