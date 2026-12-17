@@ -21,7 +21,7 @@ import { tr } from '../../../i18n';
 import { OUTFITS, outfitOf, type OutfitId } from '../../characters/Anett/outfits';
 import { BED, DEFAULT_WALLS, F2, FENCE_Z, YARD, HOME, HOME_Y, PAINT_SPOTS, SEATS, SHEET_BASKET, SHEET_COLORS, toLocal, VANITY, FIREPLACE, PIANO, F1, HOB, toWorld, toWorldHeading, TV, WALL_COLORS, WARDROBE, type Seat } from './houseLayout';
 import { house } from './houseState';
-import { BEAT, TUNE } from '../../../data/pianoTune';
+import { BEAT, SONGS } from '../../../data/pianoTune';
 
 const g = () => useGame.getState();
 function toast(title: string, text: string, icon: string, ms = 2600) {
@@ -55,17 +55,24 @@ const near = (lx: number, lz: number, floor: 1 | 2) => {
 let seat: Seat | null = null;
 
 // the piano tune lives in data/pianoTune (the piano panel shares it)
-const TUNE_STARTS = TUNE.reduce<number[]>((acc, _n, i) => (acc.push(i ? acc[i - 1] + TUNE[i - 1][1] * BEAT : 0), acc), []);
-const TUNE_LEN = TUNE_STARTS[TUNE.length - 1] + TUNE[TUNE.length - 1][1] * BEAT + 1.2;
-/** which note is playing at time t of the tune (loops with a little rest): index + how far into it */
+/** the song on the piano now, with when each note starts and how long it lasts (with a little rest) */
+const timings = SONGS.map(({ notes }) => {
+  const starts = notes.reduce<number[]>((acc, _n, i) => (acc.push(i ? acc[i - 1] + notes[i - 1][1] * BEAT : 0), acc), []);
+  const end = starts[notes.length - 1] + notes[notes.length - 1][1] * BEAT;
+  return { notes, starts, end, len: end + 1.2 };
+});
+const song = () => timings[house.piano.song] ?? timings[0];
+/** which note is playing at time t of the song (loops with a little rest): index + how far into it */
 function tuneAt(t: number) {
-  const c = t % TUNE_LEN;
-  let i = TUNE.length - 1;
-  while (i > 0 && TUNE_STARTS[i] > c) i--;
-  const f = Math.min(1, (c - TUNE_STARTS[i]) / (TUNE[i][1] * BEAT));
-  return { i, f, rest: c > TUNE_STARTS[TUNE.length - 1] + TUNE[TUNE.length - 1][1] * BEAT };
+  const { notes, starts, end, len } = song();
+  const c = t % len;
+  let i = notes.length - 1;
+  while (i > 0 && starts[i] > c) i--;
+  const f = Math.min(1, (c - starts[i]) / (notes[i][1] * BEAT));
+  return { i, f, rest: c > end };
 }
 let lastNote = -1;
+let lastSong = 0;
 
 /** light the living-room fire (with a puff of sparks) or put it out */
 function setFire(on: boolean) {
@@ -108,7 +115,7 @@ function sitDown(s: Seat) {
     audio.sfx('splash', { volume: 0.6 });
   } else if (s.kind === 'piano') {
     lastNote = -1;
-    Object.assign(house.piano, { mode: 'listen', lit: null, queue: [], hits: 0, hitAt: -9, step: 0 });
+    Object.assign(house.piano, { song: 0, mode: 'listen', lit: null, queue: [], hits: 0, hitAt: -9, step: 0 });
     toast('🎹', tr().home.pianoStart, '🎵', 3000);
     // the keys panel: listen, follow the glowing keys, or play freely
     house.wantUp = false;
@@ -346,7 +353,7 @@ function Hairbrush() {
 /** the pose's clock at the piano: the note index plus how far into it (rests hold the last note) */
 function pianoPhase(t: number) {
   const n = tuneAt(t);
-  return n.rest ? TUNE.length + 0.9 : n.i + n.f;
+  return n.rest ? song().notes.length + 0.9 : n.i + n.f;
 }
 
 /** a cookie in her hand and a glass of milk on the island while she has her snack */
@@ -767,15 +774,19 @@ export function HouseLife() {
       };
       if (pp.mode === 'listen') {
         // the tune plays itself: a note on each new step, and music notes floating up off the piano
+        // a new song (or the same one from the top) starts on its first note
+        if (pp.song !== lastSong) lastNote = -1;
+        lastSong = pp.song;
         const n = tuneAt(house.t);
         const id = n.rest ? -2 : n.i;
         if (id !== lastNote) {
           lastNote = id;
-          pp.lit = n.rest ? null : TUNE[n.i][0];
+          const notes = song().notes;
+          pp.lit = n.rest ? null : notes[n.i][0];
           pp.litAt = performance.now();
           if (!n.rest) {
-            audio.sfx('note', { pitch: Math.pow(2, TUNE[n.i][0] / 12), volume: 0.8 });
-            noteFx(TUNE[n.i][0], n.i);
+            audio.sfx('note', { pitch: Math.pow(2, notes[n.i][0] / 12), volume: 0.8 });
+            noteFx(notes[n.i][0], n.i);
           }
         }
       } else {

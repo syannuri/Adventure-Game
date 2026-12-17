@@ -9,7 +9,7 @@ import { writeSave } from '../../systems/save';
 import { useT } from '../../i18n/useT';
 import { audio } from '../audio/audioEngine';
 import { sparkleBurst } from './sparkleBurst';
-import { PIANO_KEYS, TUNE } from '../../data/pianoTune';
+import { PIANO_KEYS, SONGS } from '../../data/pianoTune';
 import { house } from '../worlds/EnchantedForest/houseState';
 
 type Mode = 'listen' | 'follow' | 'free';
@@ -17,6 +17,9 @@ type Mode = 'listen' | 'follow' | 'free';
 export function PianoPanel({ onClose }: { onClose: () => void }) {
   const t = useT().home.pianoPanel;
   const [mode, setModeState] = useState<Mode>(house.piano.mode);
+  const [song, setSongState] = useState(house.piano.song);
+  const TUNE = SONGS[song].notes;
+  const songRef = useRef(song);
   const [step, setStep] = useState(0);
   const [won, setWon] = useState(false);
   const [lit, setLit] = useState<number | null>(null);
@@ -38,6 +41,14 @@ export function PianoPanel({ onClose }: { onClose: () => void }) {
     setWon(false);
     setModeState(m);
     audio.sfx('click');
+  };
+
+  const pickSong = (i: number) => {
+    songRef.current = i;
+    house.piano.song = i;
+    setSongState(i);
+    // the same mode, from the top of the new song
+    setMode(modeRef.current === 'free' ? 'listen' : modeRef.current);
   };
 
   // while listening, light the key Anet is playing
@@ -64,7 +75,8 @@ export function PianoPanel({ onClose }: { onClose: () => void }) {
     setPressed(i);
     window.setTimeout(() => setPressed((p) => (p === i ? null : p)), 160);
     if (modeRef.current !== 'follow') return;
-    const want = TUNE[stepRef.current]?.[0];
+    const tune = SONGS[songRef.current].notes;
+    const want = tune[stepRef.current]?.[0];
     if (key.semi !== want) {
       setWrong(i);
       window.setTimeout(() => setWrong((w) => (w === i ? null : w)), 300);
@@ -74,7 +86,7 @@ export function PianoPanel({ onClose }: { onClose: () => void }) {
     const next = stepRef.current + 1;
     stepRef.current = next;
     setStep(next);
-    if (next >= TUNE.length) {
+    if (next >= tune.length) {
       setWon(true);
       audio.sfx('star', { pitch: 1.3 });
       const r = keysRef.current?.getBoundingClientRect();
@@ -101,7 +113,7 @@ export function PianoPanel({ onClose }: { onClose: () => void }) {
   }, []);
 
   const want = mode === 'follow' && !won ? TUNE[step]?.[0] : null;
-  const hello = mode === 'listen' ? t.helloListen : mode === 'follow' ? t.helloFollow : t.helloFree;
+  const hello = mode === 'listen' ? t.helloListen(t.songs[SONGS[song].id]) : mode === 'follow' ? t.helloFollow : t.helloFree;
   return (
     <div className="piano-panel panel">
       <div className="piano-top">
@@ -116,6 +128,13 @@ export function PianoPanel({ onClose }: { onClose: () => void }) {
         <button className="piano-done" onClick={onClose}>
           {t.done}
         </button>
+      </div>
+      <div className="piano-songs">
+        {SONGS.map((sg, i) => (
+          <button key={sg.id} className={'piano-song' + (song === i ? ' on' : '')} onClick={() => pickSong(i)}>
+            {sg.icon} {t.songs[sg.id]}
+          </button>
+        ))}
       </div>
       <p className="piano-hello">{won ? t.great : hello}</p>
       {mode === 'follow' && (
