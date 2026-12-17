@@ -14,7 +14,7 @@ export const house = {
   wantUp: false,
   /** the piano: how it is played (the panel picks), the key lit now (for the panel), and notes the
    *  panel played that the 3D side has not shown yet */
-  piano: { mode: 'listen' as 'listen' | 'follow' | 'free', lit: null as number | null, litAt: 0, queue: [] as number[], hits: 0, hitAt: -9, step: 0 },
+  piano: { song: 0, mode: 'listen' as 'listen' | 'follow' | 'free', lit: null as number | null, litAt: 0, queue: [] as number[], hits: 0, hitAt: -9, step: 0 },
   /** the marshmallow on a stick at the hearth: 0 (white) .. 1 (golden) */
   toast: 0,
   /** the pancake on the hob: stage, how cooked each side is (0..1), when it was flipped, and how
