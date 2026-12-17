@@ -278,6 +278,9 @@ export function HUD() {
             </div>
           )}
           <div className="hud-right">
+            <button className="icon-btn photo-btn" aria-label={t.photo.open} title={t.photo.open} onClick={() => useGame.getState().setOverlay('photo')}>
+              📷
+            </button>
             <button
               className="icon-btn"
               aria-label={t.hud.pause}
