@@ -1195,9 +1195,15 @@ function build() {
     box(g1, 6.1, 0.1, 0.62, '#dfe3e8', 5.75, F1, cz + 0.05);
     for (let i = 0; i < 7; i++) {
       const x = 3.13 + i * 0.86;
+      if (i === 2) continue; // the oven
       box(g1, 0.8, 0.72, 0.02, '#e7f5ec', x, F1 + 0.12, cz + 0.36);
       box(g1, 0.22, 0.03, 0.03, '#999999', x, F1 + 0.74, cz + 0.38);
     }
+    // the oven under the counter: a dark glass door with a chrome handle, and knobs above it
+    box(g1, 0.8, 0.62, 0.03, '#3a3f47', 4.85, F1 + 0.1, cz + 0.37);
+    box(g1, 0.6, 0.36, 0.01, '#15181c', 4.85, F1 + 0.2, cz + 0.388);
+    box(g1, 0.56, 0.03, 0.04, '#cfd8e0', 4.85, F1 + 0.64, cz + 0.41);
+    for (const k of [-0.25, -0.08, 0.08, 0.25]) cyl(g1, 0.025, 0.025, 0.03, '#cfd8e0', 4.85 + k, F1 + 0.8, cz + 0.39, 10, [Math.PI / 2, 0, 0]);
     // the backsplash (little tiles)
     for (let i = 0; i < 24; i++) for (let j = 0; j < 2; j++) box(g1, 0.24, 0.24, 0.01, (i + j) % 2 ? '#ffffff' : '#bfe8d0', 2.85 + i * 0.25, F1 + 0.97 + j * 0.25, -HD + 0.1);
     // sink + tap under the window

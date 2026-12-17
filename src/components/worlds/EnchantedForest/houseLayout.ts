@@ -265,6 +265,9 @@ export const VANITY = { x: 5.9, z: -6.65 };
 /** where Anet kneels on the hearth rug to toast a marshmallow, and where she stands at the hob */
 export const HEARTH = { x: -8.45, z: 3.15 };
 export const HOB = { x: 3.6, z: -5.82 };
+/** the oven under the counter, and the blender on the counter (where Anet stands for each) */
+export const OVEN = { x: 4.85, z: -5.82 };
+export const BLENDER = { x: 6.75, z: -5.82 };
 export const STEP_STOOL = { x: 5.9, z: -5.98, h: 0.22 };
 export const TENT = { x: 8.6, z: 5.6 };
 export const BALL_PIT = { x: 8.4, z: 1.9 };
@@ -448,7 +451,7 @@ export function nearHome(wx: number, wz: number) {
 
 // ------------------------------------------------------------------ seats and spots (local)
 
-export type SeatKind = 'sofa' | 'dining' | 'desk' | 'bench' | 'bed' | 'shower' | 'tub' | 'brush' | 'comb' | 'piano' | 'stool' | 'fireside' | 'marsh' | 'cook';
+export type SeatKind = 'sofa' | 'dining' | 'desk' | 'bench' | 'bed' | 'shower' | 'tub' | 'brush' | 'comb' | 'piano' | 'stool' | 'fireside' | 'marsh' | 'cook' | 'bake' | 'juice';
 export interface Seat {
   id: string;
   kind: SeatKind;
@@ -467,6 +470,8 @@ export const SEATS: Seat[] = [
   { id: 'sofa-2', kind: 'sofa', x: SOFA.x + 1.15, z: SOFA.z - 0.05, y: F1 - 0.12, facing: Math.PI, px: SOFA.x + 1.15, pz: SOFA.z - 0.85, floor: 1 },
   { id: 'armchair', kind: 'fireside', x: -7.45, z: 2.2, y: F1 - 0.12, facing: -Math.PI / 2, px: -6.6, pz: 2.2, floor: 1 },
   { id: 'marsh', kind: 'marsh', x: HEARTH.x, z: HEARTH.z, y: F1, facing: Math.atan2(FIREPLACE.x + 0.3 - HEARTH.x, FIREPLACE.z - HEARTH.z), px: -7.95, pz: 3.75, floor: 1 },
+  { id: 'bake', kind: 'bake', x: OVEN.x, z: OVEN.z, y: F1, facing: Math.PI, px: OVEN.x, pz: OVEN.z + 0.75, floor: 1 },
+  { id: 'juice', kind: 'juice', x: BLENDER.x, z: BLENDER.z, y: F1, facing: Math.PI, px: BLENDER.x, pz: BLENDER.z + 0.75, floor: 1 },
   { id: 'cook', kind: 'cook', x: HOB.x, z: HOB.z, y: F1, facing: Math.PI, px: HOB.x, pz: HOB.z + 0.75, floor: 1 },
   { id: 'piano', kind: 'piano', x: PIANO.x + 1.02, z: PIANO.z, y: F1 - 0.04, facing: -Math.PI / 2, px: PIANO.x + 1.85, pz: PIANO.z, floor: 1 },
   ...[-0.7, 0.7].map((dx, i) => ({ id: `stool-${i}`, kind: 'stool' as const, x: ISLAND.x + dx, z: ISLAND.z + 0.85, y: F1 + 0.15, facing: Math.PI, px: ISLAND.x + dx, pz: ISLAND.z + 1.55, floor: 1 as const })),

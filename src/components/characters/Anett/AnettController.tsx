@@ -340,6 +340,7 @@ export function AnettController({ spawn, onAfterMove }: AnettControllerProps) {
       idleTime: s.idleTime,
       crouch: s.crouchT > 0 ? Math.min(1, (s.crouchLen - s.crouchT) / (s.crouchLen * 0.45) + 0.35) : 0,
       airSpeed: s.grounded ? 0 : hs,
+      carry: player.carry,
     });
     ownMotion.act = action ?? (s.overlayTime > 0 ? 'collect' : null);
     ownMotion.phase = animator.phase;
