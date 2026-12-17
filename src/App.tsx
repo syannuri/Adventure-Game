@@ -12,6 +12,7 @@ import { ShopPanel } from './components/ui/ShopPanel';
 import { GaragePanel } from './components/ui/GaragePanel';
 import { KilauPanel } from './components/ui/KilauPanel';
 import { HairPanel } from './components/ui/HairPanel';
+import { PianoPanel } from './components/ui/PianoPanel';
 import { house } from './components/worlds/EnchantedForest/houseState';
 const WorldMapPanel = lazy(() => import('./components/ui/WorldMap').then((m) => ({ default: m.WorldMapPanel })));
 import { PassportPanel } from './components/ui/PassportPanel';
@@ -71,6 +72,7 @@ export default function App() {
     const onKey = (e: KeyboardEvent) => {
       const g = useGame.getState();
       if ((e.code === 'Escape' || e.code === 'KeyP') && g.screen === 'playing' && !g.paused && !g.overlay) g.setPaused(true);
+      if (e.code === 'KeyV' && g.screen === 'playing' && !g.paused && !g.overlay && !g.dialogue) g.setOverlay('photo');
     };
     window.addEventListener('keydown', onKey);
     const onVis = () => {
@@ -135,6 +137,14 @@ export default function App() {
           {overlay === 'kilau' && <KilauPanel onClose={() => setOverlay(null)} />}
           {overlay === 'hair' && (
             <HairPanel
+              onClose={() => {
+                setOverlay(null);
+                house.wantUp = true;
+              }}
+            />
+          )}
+          {overlay === 'piano' && (
+            <PianoPanel
               onClose={() => {
                 setOverlay(null);
                 house.wantUp = true;

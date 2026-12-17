@@ -19,8 +19,9 @@ import { spawnBurst } from '../../effects/Bursts';
 import { writeSave } from '../../../systems/save';
 import { tr } from '../../../i18n';
 import { OUTFITS, outfitOf, type OutfitId } from '../../characters/Anett/outfits';
-import { BED, DEFAULT_WALLS, F2, FENCE_Z, YARD, HOME, HOME_Y, PAINT_SPOTS, SEATS, SHEET_BASKET, SHEET_COLORS, toLocal, VANITY, FIREPLACE, PIANO, F1, toWorld, toWorldHeading, TV, WALL_COLORS, WARDROBE, type Seat } from './houseLayout';
+import { BED, DEFAULT_WALLS, F2, FENCE_Z, YARD, HOME, HOME_Y, PAINT_SPOTS, SEATS, SHEET_BASKET, SHEET_COLORS, toLocal, VANITY, FIREPLACE, PIANO, F1, HOB, toWorld, toWorldHeading, TV, WALL_COLORS, WARDROBE, type Seat } from './houseLayout';
 import { house } from './houseState';
+import { BEAT, TUNE } from '../../../data/pianoTune';
 
 const g = () => useGame.getState();
 function toast(title: string, text: string, icon: string, ms = 2600) {
@@ -53,13 +54,7 @@ const near = (lx: number, lz: number, floor: 1 | 2) => {
 
 let seat: Seat | null = null;
 
-/** the piano tune (a traditional twinkle-star melody): semitones above C5 and beats; one beat = 0.42 s */
-const TUNE: [number, number][] = (() => {
-  const a: [number, number][] = [[0, 1], [0, 1], [7, 1], [7, 1], [9, 1], [9, 1], [7, 2], [5, 1], [5, 1], [4, 1], [4, 1], [2, 1], [2, 1], [0, 2]];
-  const b: [number, number][] = [[7, 1], [7, 1], [5, 1], [5, 1], [4, 1], [4, 1], [2, 2]];
-  return [...a, ...b, ...b, ...a, [-12, 2]];
-})();
-const BEAT = 0.42;
+// the piano tune lives in data/pianoTune (the piano panel shares it)
 const TUNE_STARTS = TUNE.reduce<number[]>((acc, _n, i) => (acc.push(i ? acc[i - 1] + TUNE[i - 1][1] * BEAT : 0), acc), []);
 const TUNE_LEN = TUNE_STARTS[TUNE.length - 1] + TUNE[TUNE.length - 1][1] * BEAT + 1.2;
 /** which note is playing at time t of the tune (loops with a little rest): index + how far into it */
@@ -113,7 +108,20 @@ function sitDown(s: Seat) {
     audio.sfx('splash', { volume: 0.6 });
   } else if (s.kind === 'piano') {
     lastNote = -1;
+    Object.assign(house.piano, { mode: 'listen', lit: null, queue: [], hits: 0, hitAt: -9, step: 0 });
     toast('🎹', tr().home.pianoStart, '🎵', 3000);
+    // the keys panel: listen, follow the glowing keys, or play freely
+    house.wantUp = false;
+    g().setOverlay('piano');
+  } else if (s.kind === 'marsh') {
+    house.toast = 0;
+    window.setTimeout(() => setFire(true), 300);
+    toast('🍡', tr().home.marshStart, '🔥', 3000);
+    audio.sfx('pop', { pitch: 1.2 });
+  } else if (s.kind === 'cook') {
+    Object.assign(house.cook, { stage: 'empty', k1: 0, k2: 0, flipAt: 0 });
+    toast('🥞', tr().home.cookStart, '🍳', 3000);
+    audio.sfx('pop', { pitch: 1.1 });
   } else if (s.kind === 'stool') {
     toast('🍪', tr().home.stoolStart, '🥛', 2600);
     audio.sfx('pop', { pitch: 1.1 });
@@ -134,6 +142,10 @@ function sitDown(s: Seat) {
     audio.sfx('pop', { pitch: 0.9 });
     if (s.kind === 'sofa' && house.tv) toast('📺', tr().home.tvStart, '😄', 2200);
   }
+  if (s.kind === 'cook') {
+    rideAction.current = { label: cookLabel, verb: 'touch', onPress: cookPress };
+    return;
+  }
   rideAction.current = {
     label: () => (s.kind === 'bed' ? tr().home.wakeUp : s.kind === 'brush' || s.kind === 'comb' ? tr().home.brushStop : s.kind === 'shower' || s.kind === 'tub' ? tr().home.getOut : tr().home.standUp),
     verb: 'touch',
@@ -149,7 +161,8 @@ function standUp() {
   house.act = null;
   house.shower = false;
   house.wantUp = false;
-  if (g().overlay === 'hair') g().setOverlay(null);
+  if (g().overlay === 'hair' || g().overlay === 'piano') g().setOverlay(null);
+  house.piano.lit = null;
   rideAction.current = null;
   player.ride = null;
   const w = toWorld(s.px, s.pz);
@@ -177,6 +190,8 @@ function standUp() {
     toast('👏', tr().home.pianoDone, '🎵', 2400);
     spawnBurst(w.x, y + 1.3, w.z, '#ffd34d', 14, { speed: 1.2, up: 1.3, life: 0.8 });
     audio.sfx('star', { pitch: 1.2 });
+  } else if (s.kind === 'cook' && house.cook.stage !== 'empty') {
+    house.cook.stage = 'empty';
   } else if (s.kind === 'comb' && t > 2.5) {
     toast('💖', tr().home.combDone, '✨', 2600);
     spawnBurst(w.x, y + 1.25, w.z, '#ffd6e6', 18, { speed: 1.2, up: 1.2, life: 0.9 });
@@ -184,6 +199,54 @@ function standUp() {
   }
   before = null;
 }
+
+/** one marshmallow: toast 0-5 s, nibble 5-6.4 s, then a fresh one */
+const MARSH_CYCLE = 6.4;
+
+/** the pancake's next step, as the action button's label */
+function cookLabel() {
+  const c = house.cook;
+  const h = tr().home;
+  if (c.stage === 'empty') return h.cookPour;
+  if (c.stage === 'side1') return c.k1 >= 1 ? h.cookFlip : h.cookWait;
+  if (c.stage === 'side2') return c.k2 >= 1 ? h.cookServe : h.cookWait;
+  return h.cookWait;
+}
+/** the action button at the hob: pour, flip when golden, serve onto the stack */
+function cookPress() {
+  const c = house.cook;
+  const p = toWorld(HOB.x, HOB.z - 0.63);
+  if (c.stage === 'empty') {
+    Object.assign(c, { stage: 'side1', k1: 0, k2: 0 });
+    audio.sfx('splash', { volume: 0.35, pitch: 1.6 });
+    spawnBurst(p.x, HOME_Y + F1 + 1.1, p.z, '#fff3c4', 6, { speed: 0.4, up: 0.4, life: 0.4 });
+  } else if (c.stage === 'side1' && c.k1 >= 1) {
+    c.stage = 'flip';
+    c.flipAt = house.t;
+    audio.sfx('pop', { pitch: 1.4 });
+  } else if (c.stage === 'side2' && c.k2 >= 1) {
+    c.stage = 'empty';
+    c.stack = Math.min(5, c.stack + 1);
+    const n = (g().save.home?.pancakes ?? 0) + 1;
+    saveHome({ pancakes: n });
+    audio.sfx('star', { pitch: 1.2 + c.stack * 0.05 });
+    const pl = toWorld(PLATE.x, PLATE.z);
+    spawnBurst(pl.x, HOME_Y + F1 + 1.1 + c.stack * 0.04, pl.z, '#ffd34d', 12, { speed: 0.9, up: 1.0, life: 0.7 });
+    if (c.stack >= 5) {
+      toast('🥞', tr().home.cookDone, '💖', 3000);
+      standUp();
+    } else toast('🥞', tr().home.cookServed(c.stack), '🍓', 2200);
+  } else audio.sfx('tap', { volume: 0.4, pitch: 1.2 });
+}
+/** the roast pose's clock: how toasted (0..1), then 1+ while she nibbles it */
+const marshPhase = (t: number) => {
+  const c = t % MARSH_CYCLE;
+  return c < 5 ? c / 5 : 1 + (c - 5) / 1.4;
+};
+/** how long a pancake flip takes (s) */
+const FLIP = 0.7;
+/** where the pancakes are stacked (local, on the counter beside the hob) */
+const PLATE = { x: 4.12, z: -6.42 };
 
 /** the toothbrush in her right hand while she brushes, bristles at her mouth */
 function Toothbrush() {
@@ -339,6 +402,147 @@ function Snack() {
             <meshStandardMaterial color="#d9a066" roughness={0.8} />
           </mesh>
         ))}
+      </group>
+    </>
+  );
+}
+
+/** the marshmallow on its stick in her hand at the hearth, browning as it toasts */
+function MarshStick() {
+  const ref = useRef<THREE.Group>(null!);
+  const puff = useRef<THREE.Mesh>(null!);
+  const mat = useRef<THREE.MeshStandardMaterial>(null!);
+  const v = useMemo(() => ({ a: new THREE.Vector3(), c0: new THREE.Color('#fffaf0'), c1: new THREE.Color('#d9963d') }), []);
+  useFrame(() => {
+    const on = house.act === 'marsh';
+    ref.current.visible = on;
+    if (!on) return;
+    if (handsActive()) heroHands.R!.getWorldPosition(v.a);
+    else v.a.set(player.position.x, player.position.y + 0.6, player.position.z);
+    ref.current.position.copy(v.a);
+    const nib = house.toast < 0 || (house.t % 6.4) > 5;
+    if (nib) ref.current.lookAt(player.position.x, v.a.y + 0.6, player.position.z);
+    else {
+      const f = toWorld(FIREPLACE.x + 0.35, FIREPLACE.z);
+      ref.current.lookAt(f.x, HOME_Y + F1 + 0.35, f.z);
+    }
+    puff.current.visible = house.toast >= 0;
+    mat.current.color.copy(v.c0).lerp(v.c1, Math.max(0, house.toast));
+  });
+  return (
+    <group ref={ref} visible={false}>
+      <mesh position={[0, 0, 0.32]} rotation-x={Math.PI / 2}>
+        <cylinderGeometry args={[0.008, 0.01, 0.7, 6]} />
+        <meshStandardMaterial color="#9a6a3f" roughness={0.9} />
+      </mesh>
+      <mesh ref={puff} position={[0, 0, 0.66]} rotation-x={Math.PI / 2}>
+        <cylinderGeometry args={[0.058, 0.058, 0.085, 12]} />
+        <meshStandardMaterial ref={mat} color="#fffaf0" roughness={0.7} />
+      </mesh>
+    </group>
+  );
+}
+
+/** the pancake in the pan (browning, flipping), the spatula in her hand and the stack on the plate */
+function Pancakes() {
+  const cake = useRef<THREE.Group>(null!);
+  const spat = useRef<THREE.Group>(null!);
+  const stack = useRef<THREE.Group>(null!);
+  const top = useRef<THREE.Group>(null!);
+  const mats = useMemo(() => {
+    const m = (c: string) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.75 });
+    return [m('#e9c98a'), m('#f6e7b8'), m('#f6e7b8')];
+  }, []);
+  const v = useMemo(() => ({ a: new THREE.Vector3(), raw: new THREE.Color('#f6e7b8'), gold: new THREE.Color('#c97a2a') }), []);
+  useEffect(() => {
+    const pl = toWorld(PLATE.x, PLATE.z);
+    stack.current.position.set(pl.x, HOME_Y + F1 + 0.96, pl.z);
+  }, []);
+  useFrame(() => {
+    const c = house.cook;
+    const cooking = house.act === 'cook';
+    // the stack on the plate (stays there while she is home)
+    stack.current.children.forEach((m, i) => {
+      if (m.userData.cake) m.visible = i < c.stack;
+    });
+    top.current.visible = c.stack > 0;
+    top.current.position.y = 0.025 + c.stack * 0.032;
+    // the pancake in the pan
+    const inPan = cooking && c.stage !== 'empty';
+    cake.current.visible = inPan;
+    if (inPan) {
+      const p = toWorld(HOB.x, HOB.z - 0.63);
+      let lift = 0;
+      let rot = c.stage === 'side1' ? 0 : Math.PI;
+      if (c.stage === 'flip') {
+        const u = Math.min(1, (house.t - c.flipAt) / FLIP);
+        lift = Math.sin(u * Math.PI) * 0.32;
+        rot = u * Math.PI;
+      }
+      cake.current.position.set(p.x, HOME_Y + F1 + 1.045 + lift, p.z);
+      cake.current.rotation.set(rot, 0, 0);
+      // grows from a puddle of batter to a round pancake
+      const k = c.stage === 'side1' ? Math.min(1, 0.55 + c.k1 * 2.5) : 1;
+      cake.current.scale.set(k, 1, k);
+      mats[2].color.copy(v.raw).lerp(v.gold, c.k1);
+      mats[1].color.copy(v.raw).lerp(v.gold, c.k2);
+      mats[0].color.copy(v.raw).lerp(v.gold, Math.max(c.k1, c.k2) * 0.6);
+    }
+    // the spatula in her right hand, its blade toward the pan
+    spat.current.visible = cooking;
+    if (cooking) {
+      if (handsActive()) heroHands.R!.getWorldPosition(v.a);
+      else v.a.set(player.position.x, player.position.y + 0.9, player.position.z);
+      spat.current.position.copy(v.a);
+      const p = toWorld(HOB.x, HOB.z - 0.63);
+      spat.current.lookAt(p.x, HOME_Y + F1 + 1.04, p.z);
+    }
+  });
+  return (
+    <>
+      <group ref={cake} visible={false}>
+        <mesh material={mats}>
+          <cylinderGeometry args={[0.13, 0.13, 0.025, 20]} />
+        </mesh>
+      </group>
+      <group ref={spat} visible={false}>
+        <mesh position={[0, 0, 0.1]} rotation-x={Math.PI / 2}>
+          <cylinderGeometry args={[0.009, 0.011, 0.22, 6]} />
+          <meshStandardMaterial color="#ff8fb1" roughness={0.5} />
+        </mesh>
+        <mesh position={[0, -0.01, 0.25]}>
+          <boxGeometry args={[0.09, 0.008, 0.1]} />
+          <meshStandardMaterial color="#cfd8e0" roughness={0.3} metalness={0.4} />
+        </mesh>
+      </group>
+      <group ref={stack}>
+        <mesh position={[0, 0.006, 0]}>
+          <cylinderGeometry args={[0.2, 0.17, 0.014, 22]} />
+          <meshStandardMaterial color="#ffffff" roughness={0.35} />
+        </mesh>
+        {[0, 1, 2, 3, 4].map((i) => (
+          <mesh key={i} userData={{ cake: true }} position={[Math.sin(i * 2.3) * 0.008, 0.027 + i * 0.032, Math.cos(i * 1.7) * 0.008]} visible={false}>
+            <cylinderGeometry args={[0.13, 0.13, 0.03, 20]} />
+            <meshStandardMaterial color="#d9963d" roughness={0.75} />
+          </mesh>
+        ))}
+        <group ref={top} visible={false}>
+          {/* butter, a honey drizzle and strawberries */}
+          <mesh position={[0, 0.015, 0]}>
+            <boxGeometry args={[0.05, 0.022, 0.05]} />
+            <meshStandardMaterial color="#fff1a8" roughness={0.5} />
+          </mesh>
+          <mesh position={[0, 0.001, 0]}>
+            <cylinderGeometry args={[0.1, 0.1, 0.006, 18]} />
+            <meshStandardMaterial color="#e0942a" roughness={0.15} transparent opacity={0.85} />
+          </mesh>
+          {[0, 1, 2].map((i) => (
+            <mesh key={i} position={[Math.cos(i * 2.1 + 0.5) * 0.08, 0.02, Math.sin(i * 2.1 + 0.5) * 0.08]} scale={[1, 1.25, 1]}>
+              <sphereGeometry args={[0.022, 10, 8]} />
+              <meshStandardMaterial color="#ff4d6d" roughness={0.4} />
+            </mesh>
+          ))}
+        </group>
       </group>
     </>
   );
@@ -501,7 +705,7 @@ export function HouseLife() {
         });
       })(),
     ];
-    (window as unknown as { __anettHouse: unknown }).__anettHouse = { house, SEATS, sitDown, standUp, wearOutfit, toWorld, toLocal, HOME, HOME_Y };
+    (window as unknown as { __anettHouse: unknown }).__anettHouse = { house, SEATS, sitDown, standUp, cookPress, wearOutfit, toWorld, toLocal, HOME, HOME_Y };
     return () => {
       offs.forEach((o) => o());
       if (house.act) {
@@ -513,6 +717,8 @@ export function HouseLife() {
       }
       house.tv = false;
       house.fire = false;
+      house.cook.stack = 0;
+      house.cook.stage = 'empty';
     };
   }, []);
 
@@ -541,8 +747,8 @@ export function HouseLife() {
       return;
     }
     const w = toWorld(seat.x, seat.z);
-    const pose = seat.kind === 'bed' ? 'sleep' : seat.kind === 'shower' ? 'shower' : seat.kind === 'brush' ? 'brush' : seat.kind === 'comb' ? 'comb' : seat.kind === 'piano' ? 'piano' : seat.kind === 'stool' ? 'snack' : seat.kind === 'fireside' ? 'warm' : seat.kind === 'tub' ? 'bathe' : seat.kind === 'sofa' && house.tv ? 'watch' : 'sitChair';
-    player.ride = { x: w.x, y: HOME_Y + seat.y, z: w.z, facing: toWorldHeading(seat.facing), pose, phase: seat.kind === 'brush' || seat.kind === 'comb' ? house.t : seat.kind === 'piano' ? pianoPhase(house.t) : undefined, tilt: seat.kind === 'bed' ? -Math.PI / 2 : undefined };
+    const pose = seat.kind === 'bed' ? 'sleep' : seat.kind === 'shower' ? 'shower' : seat.kind === 'brush' ? 'brush' : seat.kind === 'comb' ? 'comb' : seat.kind === 'piano' ? 'piano' : seat.kind === 'stool' ? 'snack' : seat.kind === 'fireside' ? 'warm' : seat.kind === 'marsh' ? 'roast' : seat.kind === 'cook' ? 'cook' : seat.kind === 'tub' ? 'bathe' : seat.kind === 'sofa' && house.tv ? 'watch' : 'sitChair';
+    player.ride = { x: w.x, y: HOME_Y + seat.y, z: w.z, facing: toWorldHeading(seat.facing), pose, phase: seat.kind === 'brush' || seat.kind === 'comb' ? house.t : seat.kind === 'piano' ? (house.piano.mode === 'listen' ? pianoPhase(house.t) : house.piano.hits + Math.min(0.99, (house.t - house.piano.hitAt) / BEAT)) : seat.kind === 'marsh' ? marshPhase(house.t) : seat.kind === 'cook' ? (house.cook.stage === 'flip' ? (house.t - house.cook.flipAt) / FLIP : 0) : undefined, tilt: seat.kind === 'bed' ? -Math.PI / 2 : undefined };
     if (seat.kind === 'shower' && Math.random() < dt * 4) spawnBurst(w.x, HOME_Y + seat.y + 1.5, w.z, '#ffffff', 2, { speed: 0.5, up: 0.6, life: 0.6 });
     if (seat.kind === 'brush' || seat.kind === 'comb') {
       // keep the view over her shoulder so her reflection stays in the mirror (unless the player looks round)
@@ -554,17 +760,71 @@ export function HouseLife() {
       }
     }
     if (seat.kind === 'piano') {
-      // the tune: a note on each new step, and music notes floating up off the piano
-      const n = tuneAt(house.t);
-      const id = n.rest ? -2 : n.i;
-      if (id !== lastNote) {
-        lastNote = id;
-        if (!n.rest) {
-          audio.sfx('note', { pitch: Math.pow(2, TUNE[n.i][0] / 12), volume: 0.8 });
-          const k = toWorld(PIANO.x + 0.3, PIANO.z + (TUNE[n.i][0] - 4) * 0.06);
-          spawnBurst(k.x, HOME_Y + F1 + 1.25, k.z, ['#ff8fb1', '#ffd34d', '#7cc8f2', '#c3a6ff'][n.i % 4], 2, { speed: 0.35, up: 0.9, life: 1.1 });
+      const pp = house.piano;
+      const noteFx = (semi: number, i: number) => {
+        const k = toWorld(PIANO.x + 0.3, PIANO.z + (Math.max(-2, semi) - 4) * 0.06);
+        spawnBurst(k.x, HOME_Y + F1 + 1.25, k.z, ['#ff8fb1', '#ffd34d', '#7cc8f2', '#c3a6ff'][i % 4], 2, { speed: 0.35, up: 0.9, life: 1.1 });
+      };
+      if (pp.mode === 'listen') {
+        // the tune plays itself: a note on each new step, and music notes floating up off the piano
+        const n = tuneAt(house.t);
+        const id = n.rest ? -2 : n.i;
+        if (id !== lastNote) {
+          lastNote = id;
+          pp.lit = n.rest ? null : TUNE[n.i][0];
+          pp.litAt = performance.now();
+          if (!n.rest) {
+            audio.sfx('note', { pitch: Math.pow(2, TUNE[n.i][0] / 12), volume: 0.8 });
+            noteFx(TUNE[n.i][0], n.i);
+          }
+        }
+      } else {
+        // the panel played these (it makes the sound): her hands follow and the notes float up
+        lastNote = -1;
+        while (pp.queue.length) {
+          const semi = pp.queue.shift()!;
+          pp.hits++;
+          pp.hitAt = house.t;
+          noteFx(semi, pp.hits);
         }
       }
+    }
+    if (seat.kind === 'marsh') {
+      const c = house.t % MARSH_CYCLE;
+      const prev = (house.t - dt) % MARSH_CYCLE;
+      house.toast = c >= 5.5 ? -1 : Math.min(1, c / 5);
+      const tip = toWorld(FIREPLACE.x + 0.45, FIREPLACE.z + 0.35);
+      if (c < 5 && Math.random() < dt * 2.5) spawnBurst(tip.x, HOME_Y + F1 + 0.5, tip.z, '#ffb347', 1, { speed: 0.25, up: 0.8, life: 0.6 });
+      if (c >= 5.5 && prev < 5.5) {
+        const n = (g().save.marshmallows ?? 0) + 1;
+        const sv = { ...g().save, marshmallows: n };
+        writeSave(sv);
+        useGame.setState({ save: sv });
+        audio.sfx('star', { pitch: 1.25 });
+        spawnBurst(w.x, HOME_Y + seat.y + 0.9, w.z, '#ffe6a8', 12, { speed: 0.9, up: 1.0, life: 0.7 });
+        toast('🍡', tr().home.marshDone(n), '😋', 2400);
+      }
+    }
+    if (seat.kind === 'cook') {
+      const c = house.cook;
+      const pan = toWorld(HOB.x, HOB.z - 0.63);
+      if (c.stage === 'side1') {
+        const was = c.k1;
+        c.k1 = Math.min(1, c.k1 + dt / 3.2);
+        if (was < 1 && c.k1 >= 1) {
+          toast('🍳', tr().home.cookReady, '✨', 2200);
+          audio.sfx('magic', { volume: 0.4, pitch: 1.5 });
+        }
+      } else if (c.stage === 'flip' && house.t - c.flipAt > FLIP) {
+        c.stage = 'side2';
+        audio.sfx('splash', { volume: 0.25, pitch: 2 });
+      } else if (c.stage === 'side2') {
+        const was = c.k2;
+        c.k2 = Math.min(1, c.k2 + dt / 2.6);
+        if (was < 1 && c.k2 >= 1) audio.sfx('magic', { volume: 0.4, pitch: 1.7 });
+      }
+      // sizzle: a little steam off the pan while it cooks
+      if ((c.stage === 'side1' || c.stage === 'side2') && Math.random() < dt * 4) spawnBurst(pan.x + (Math.random() - 0.5) * 0.2, HOME_Y + F1 + 1.08, pan.z + (Math.random() - 0.5) * 0.2, '#ffffff', 1, { speed: 0.15, up: 0.6, life: 0.6 });
     }
     if (seat.kind === 'fireside' && house.fire && Math.random() < dt * 1.5) {
       const k = toWorld(FIREPLACE.x + 0.3, FIREPLACE.z);
@@ -606,6 +866,8 @@ export function HouseLife() {
       <RinseCup />
       <Hairbrush />
       <Snack />
+      <MarshStick />
+      <Pancakes />
     </>
   );
 }

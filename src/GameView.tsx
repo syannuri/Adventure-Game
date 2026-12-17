@@ -22,6 +22,7 @@ import { audio } from './components/audio/audioEngine';
 import { interactables } from './components/gameplay/interaction/interactions';
 import { RemotePlayers } from './components/gameplay/multiplayer/RemotePlayers';
 import { FriendsHud } from './components/ui/FriendsHud';
+import { PhotoMode } from './components/ui/PhotoMode';
 import { preloadAnettHD } from './components/characters/Anett/AnettHD';
 import './systems/safeShaders';
 
@@ -84,6 +85,7 @@ export default function GameView({ review = false }: { review?: boolean }) {
   const runId = useGame((s) => s.runId);
   const overlay = useGame((s) => s.overlay);
   const paused = useGame((s) => s.paused);
+  const photo = overlay === 'photo';
   const quality = useGame((s) => s.save.settings.quality);
   const dialogue = useGame((s) => s.dialogue);
   const cinematic = useGame((s) => s.cinematic);
@@ -135,11 +137,12 @@ export default function GameView({ review = false }: { review?: boolean }) {
       {!review && (
         <div className="ui-layer passthrough">
           <div className="passthrough" style={{ position: 'absolute', inset: 0 }}>
-            {playing && <HUD />}
-            {playing && <DialogueBox />}
-            {playing && !paused && <FriendsHud />}
-            {playing && !dialogue && !paused && (!cinematic || cinematic.kind === 'finale') && <ControlsCard isTouch={isTouch} />}
-            {playing && isTouch && !dialogue && (!cinematic || cinematic.kind === 'finale') && !paused && <TouchControls />}
+            {playing && !photo && <HUD />}
+            {playing && !photo && <DialogueBox />}
+            {playing && !paused && !photo && <FriendsHud />}
+            {playing && !dialogue && !paused && !photo && (!cinematic || cinematic.kind === 'finale') && <ControlsCard isTouch={isTouch} />}
+            {playing && isTouch && !dialogue && !photo && (!cinematic || cinematic.kind === 'finale') && !paused && <TouchControls />}
+            {playing && photo && !paused && <PhotoMode />}
             {screen === 'complete' && <LevelComplete />}
             {paused && playing && !overlay && <PauseMenu />}
           </div>

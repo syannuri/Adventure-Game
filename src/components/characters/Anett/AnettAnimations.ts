@@ -78,6 +78,8 @@ export type AnimState =
   | 'piano'
   | 'snack'
   | 'warm'
+  | 'roast'
+  | 'cook'
   | 'bathe';
 
 const S = Math.sin;
@@ -675,6 +677,50 @@ export const POSES: Record<AnimState, (t: number, phase: number) => Pose> = {
     p.mouth = 0.3;
     p.squint = 0.6;
     p.brow = 0.35;
+    return p;
+  },
+
+  /**
+   * toasting a marshmallow at the hearth: kneeling, the stick held out to the fire in her right hand
+   * and turned slowly; `ph` 0..1 is how toasted it is, 1..2 she pulls it back and nibbles it
+   */
+  roast: (t, ph) => {
+    const p = emptyPose();
+    const eat = ph > 1 ? Math.sin(Math.min(1, ph - 1) * Math.PI) : 0;
+    const turn = S(t * 2.2) * 0.05;
+    p.joints.legL = [-0.25, 0, 0.1];
+    p.joints.kneeL = [1.9, 0, 0];
+    p.joints.legR = [-0.25, 0, -0.1];
+    p.joints.kneeR = [1.9, 0, 0];
+    p.bodyY = -0.34;
+    p.joints.spine = [0.22 - eat * 0.15, 0, 0];
+    p.joints.neck = [-0.05 + eat * 0.1, S(t * 0.5) * 0.08, 0];
+    p.joints.shoulderR = [-1.25 - eat * 0.6, turn, -0.1 + eat * 0.7];
+    p.joints.elbowR = [-0.3 - eat * 1.4, 0, 0];
+    p.joints.shoulderL = [-0.5, 0, 0.35];
+    p.joints.elbowL = [-1.4, 0, 0];
+    p.mouth = eat > 0.5 ? 0.6 + S(t * 12) * 0.2 : 0.3;
+    p.squint = 0.4 + eat * 0.4;
+    p.brow = 0.45;
+    return p;
+  },
+
+  /**
+   * at the hob with a spatula: the right hand forward over the pan, the left on the handle; `ph` > 0
+   * is a flip (0..1), a quick scoop and toss
+   */
+  cook: (t, ph) => {
+    const p = base(t);
+    const f = ph > 0 && ph < 1 ? Math.sin(ph * Math.PI) : 0;
+    p.joints.spine = [0.12, 0, 0];
+    p.joints.neck = [0.22, S(t * 0.6) * 0.05, 0];
+    p.joints.shoulderR = [-1.05 - f * 0.55, 0, -0.05 + S(t * 3) * 0.03 * (1 - f)];
+    p.joints.elbowR = [-0.55 + f * 0.25, 0, 0];
+    p.joints.shoulderL = [-0.85, 0, 0.12];
+    p.joints.elbowL = [-0.75, 0, 0];
+    p.mouth = 0.25 + f * 0.45;
+    p.squint = 0.3;
+    p.brow = 0.35 + f * 0.3;
     return p;
   },
 
