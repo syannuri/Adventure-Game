@@ -38,6 +38,19 @@ export function joystickSpeed(mag: number) {
   return 1 + t * t * (3 - 2 * t);
 }
 
+/**
+ * Held keys that steer the camera: J / L turn it round, I / K tilt it up and down, U / O (or - / +)
+ * zoom out and in. Each -1..1.
+ */
+export function cameraKeys() {
+  const k = (a: string, b: string) => (keys.has(a) ? 1 : 0) - (keys.has(b) ? 1 : 0);
+  return {
+    yaw: k('KeyL', 'KeyJ'),
+    pitch: k('KeyI', 'KeyK'),
+    zoom: k('KeyU', 'KeyO') + k('Minus', 'Equal') + k('NumpadSubtract', 'NumpadAdd'),
+  };
+}
+
 function recompute() {
   let x = 0;
   let y = 0;

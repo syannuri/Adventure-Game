@@ -75,6 +75,9 @@ export type AnimState =
   | 'shower'
   | 'brush'
   | 'comb'
+  | 'piano'
+  | 'snack'
+  | 'warm'
   | 'bathe';
 
 const S = Math.sin;
@@ -602,6 +605,76 @@ export const POSES: Record<AnimState, (t: number, phase: number) => Pose> = {
     p.joints.neck = [-0.05, look * 0.4, 0];
     p.mouth = 0.15;
     p.brow = 0.2;
+    return p;
+  },
+
+  /**
+   * playing the piano on its bench: both hands out on the keys, a hand dipping on every note
+   * (`ph` counts notes; even notes the left hand, odd the right), swaying to the music, humming
+   */
+  piano: (_t, ph) => {
+    const p = emptyPose();
+    const n = Math.floor(ph);
+    const f = ph - n;
+    const hit = Math.max(0, 1 - f * 3.5);
+    const left = n % 2 === 0;
+    const sway = S(ph * Math.PI * 0.5) * 0.08;
+    p.joints.legL = [-1.5, 0, 0.08];
+    p.joints.kneeL = [1.4, 0, 0];
+    p.joints.legR = [-1.5, 0, -0.08];
+    p.joints.kneeR = [1.4, 0, 0];
+    p.joints.spine = [0.12, sway, sway * 0.4];
+    p.joints.neck = [0.12 + hit * 0.05, -sway * 1.5, sway * 1.2];
+    p.joints.shoulderL = [-1.05 + (left ? hit * 0.18 : -0.05), 0, 0.32];
+    p.joints.elbowL = [-0.85 - (left ? hit * 0.12 : 0), 0, 0];
+    p.joints.shoulderR = [-1.05 + (!left ? hit * 0.18 : -0.05), 0, -0.32];
+    p.joints.elbowR = [-0.85 - (!left ? hit * 0.12 : 0), 0, 0];
+    p.mouth = 0.25 + hit * 0.25;
+    p.squint = 0.35;
+    p.brow = 0.35;
+    return p;
+  },
+
+  /** on a kitchen stool with a snack: legs swinging, a cookie to the mouth now and then, munching */
+  snack: (t) => {
+    const p = emptyPose();
+    const c = t % 4;
+    const bite = c > 2.6 ? Math.sin(((c - 2.6) / 1.4) * Math.PI) : 0;
+    const swing = S(t * 2.4) * 0.25;
+    p.joints.legL = [-1.4, 0, 0.06];
+    p.joints.kneeL = [1.2 + swing, 0, 0];
+    p.joints.legR = [-1.4, 0, -0.06];
+    p.joints.kneeR = [1.2 - swing, 0, 0];
+    p.joints.spine = [0.08, 0, 0];
+    p.joints.neck = [-0.05 + bite * 0.08, S(t * 0.5) * 0.25, 0];
+    p.joints.shoulderL = [-0.75, 0, 0.18];
+    p.joints.elbowL = [-1.2, 0, 0];
+    p.joints.shoulderR = [-0.75 - bite * 1.1, 0, -0.18 + bite * 0.9];
+    p.joints.elbowR = [-1.2 - bite * 0.75, 0, 0];
+    p.mouth = bite > 0.6 ? 0.6 : 0.15 + Math.abs(S(t * 9)) * 0.25 * (c < 1.2 ? 1 : 0);
+    p.squint = 0.3 + bite * 0.4;
+    p.brow = 0.25;
+    return p;
+  },
+
+  /** in the armchair by the fire: leaning in, hands held out to the warmth, rocking a little, cosy */
+  warm: (t) => {
+    const p = emptyPose();
+    const rub = Math.max(0, S(t * 0.7)) ** 3;
+    const rock = S(t * 1.1) * 0.05;
+    p.joints.legL = [-1.5, 0, 0.06];
+    p.joints.kneeL = [1.45, 0, 0];
+    p.joints.legR = [-1.5, 0, -0.06];
+    p.joints.kneeR = [1.45, 0, 0];
+    p.joints.spine = [0.18 + rock, 0, 0];
+    p.joints.neck = [-0.1, S(t * 0.4) * 0.12, 0];
+    p.joints.shoulderL = [-1.25, 0, 0.12 - rub * 0.25 + S(t * 9) * rub * 0.06];
+    p.joints.elbowL = [-0.55, 0, 0];
+    p.joints.shoulderR = [-1.25, 0, -0.12 + rub * 0.25 - S(t * 9) * rub * 0.06];
+    p.joints.elbowR = [-0.55, 0, 0];
+    p.mouth = 0.3;
+    p.squint = 0.6;
+    p.brow = 0.35;
     return p;
   },
 

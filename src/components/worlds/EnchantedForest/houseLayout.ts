@@ -251,6 +251,8 @@ export const TV = { x: -6.25, z: -6.6, px: -6.25, pz: -5.5 };
 export const FIREPLACE = { x: -9.55, z: 2.2 };
 export const DINING = { x: 6.25, z: 3.4 };
 export const ISLAND = { x: 6.0, z: -3.6 };
+/** the upright piano against the west wall (its bench is in front, toward +x) */
+export const PIANO = { x: -9.55, z: 5.3 };
 export const BED = { x: -6.6, z: -5.2 };
 export const WARDROBE = { x: -9.45, z: 0.8, px: -8.5, pz: 0.8 };
 export const DESK = { x: -3.0, z: 3.4 };
@@ -275,7 +277,8 @@ export const FURNITURE: SolidBox[] = [
   b(FIREPLACE.x, FIREPLACE.z, 0.8, 2.0, F1, 1.3),
   b(-7.4, 2.2, 0.95, 0.95, F1, 0.8),
   b(-3.3, 6.65, 1.6, 0.5, F1, 2.0),
-  b(-9.55, 5.3, 0.6, 1.4, F1, 1.1),
+  b(PIANO.x, PIANO.z, 0.6, 1.4, F1, 1.1),
+  b(PIANO.x + 1.0, PIANO.z, 0.5, 0.8, F1, 0.5),
   b(-3.1, -6.45, 0.6, 0.6, F1, 1.4),
   b(-9.45, -6.45, 0.6, 0.6, F1, 1.4),
   // ---- hall: shoe bench, the play corner (toy piano, rocking horse, toy chest), console table
@@ -442,7 +445,7 @@ export function nearHome(wx: number, wz: number) {
 
 // ------------------------------------------------------------------ seats and spots (local)
 
-export type SeatKind = 'sofa' | 'dining' | 'desk' | 'bench' | 'bed' | 'shower' | 'tub' | 'brush' | 'comb';
+export type SeatKind = 'sofa' | 'dining' | 'desk' | 'bench' | 'bed' | 'shower' | 'tub' | 'brush' | 'comb' | 'piano' | 'stool' | 'fireside';
 export interface Seat {
   id: string;
   kind: SeatKind;
@@ -459,7 +462,9 @@ export interface Seat {
 export const SEATS: Seat[] = [
   { id: 'sofa', kind: 'sofa', x: SOFA.x, z: SOFA.z - 0.05, y: F1 - 0.12, facing: Math.PI, px: SOFA.x, pz: SOFA.z - 0.85, floor: 1 },
   { id: 'sofa-2', kind: 'sofa', x: SOFA.x + 1.15, z: SOFA.z - 0.05, y: F1 - 0.12, facing: Math.PI, px: SOFA.x + 1.15, pz: SOFA.z - 0.85, floor: 1 },
-  { id: 'armchair', kind: 'sofa', x: -7.45, z: 2.2, y: F1 - 0.12, facing: -Math.PI / 2, px: -6.6, pz: 2.2, floor: 1 },
+  { id: 'armchair', kind: 'fireside', x: -7.45, z: 2.2, y: F1 - 0.12, facing: -Math.PI / 2, px: -6.6, pz: 2.2, floor: 1 },
+  { id: 'piano', kind: 'piano', x: PIANO.x + 1.02, z: PIANO.z, y: F1 - 0.04, facing: -Math.PI / 2, px: PIANO.x + 1.85, pz: PIANO.z, floor: 1 },
+  ...[-0.7, 0.7].map((dx, i) => ({ id: `stool-${i}`, kind: 'stool' as const, x: ISLAND.x + dx, z: ISLAND.z + 0.85, y: F1 + 0.15, facing: Math.PI, px: ISLAND.x + dx, pz: ISLAND.z + 1.55, floor: 1 as const })),
   ...[-0.75, 0, 0.75].flatMap((dx, i) => [
     { id: `dining-${i}a`, kind: 'dining' as const, x: DINING.x + dx, z: DINING.z - 0.82, y: F1 - 0.09, facing: 0, px: DINING.x + dx, pz: DINING.z - 1.45, floor: 1 as const },
     { id: `dining-${i}b`, kind: 'dining' as const, x: DINING.x + dx, z: DINING.z + 0.82, y: F1 - 0.09, facing: Math.PI, px: DINING.x + dx, pz: DINING.z + 1.45, floor: 1 as const },
